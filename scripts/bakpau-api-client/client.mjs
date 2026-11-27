@@ -33,9 +33,11 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const ENV_BASE = 'BAKPAU_API_BASE_URL'
 const ENV_TOKEN = 'BAKPAU_API_TOKEN'
+const ENV_KASBON_TOKEN = 'BAKPAU_KASBON_API_TOKEN'
 const ENV_TIMEOUT = 'BAKPAU_API_TIMEOUT_MS'
 
 const DEFAULTS = Object.freeze({
@@ -46,7 +48,7 @@ const DEFAULTS = Object.freeze({
 })
 
 // Daftar putih perintah. `read` butuh resource; `create` butuh file.
-export const COMMANDS = Object.freeze(['read', 'create', 'doctor'])
+export const COMMANDS = Object.freeze(['read', 'create', 'kasbon', 'doctor'])
 
 export const RESOURCES = Object.freeze([
   'masters/projects', 'masters/materials', 'masters/vendors',
@@ -80,11 +82,11 @@ class RemoteError extends Error {
 // ------------------------------------------------------------
 // Konfigurasi: hanya dari env. Nilai TIDAK pernah dicetak.
 // ------------------------------------------------------------
-export function loadConfig(env = process.env) {
+export function loadConfig(env = process.env, { tokenName = ENV_TOKEN } = {}) {
   const baseRaw = String(env[ENV_BASE] || '').trim()
-  const token = String(env[ENV_TOKEN] || '').trim()
+  const token = String(env[tokenName] || '').trim()
   if (!baseRaw) throw new ConfigError(`${ENV_BASE} belum diset.`)
-  if (!token) throw new ConfigError(`${ENV_TOKEN} belum diset.`)
+  if (!token) throw new ConfigError(`${tokenName} belum diset.`)
 
   let url
   try { url = new URL(baseRaw) } catch { throw new ConfigError(`${ENV_BASE} bukan URL yang sah.`) }
@@ -106,7 +108,7 @@ export function loadConfig(env = process.env) {
 
   const parts = token.split('.')
   if (parts.length !== 3 || parts[0] !== 'bpk' || parts[2].length < 32) {
-    throw new ConfigError(`${ENV_TOKEN} tidak berformat bpk.<keyId>.<secret>.`)
+    throw new ConfigError(`${tokenName} tidak berformat bpk.<keyId>.<secret>.`)
   }
 
   const t = Number(env[ENV_TIMEOUT] || DEFAULTS.timeoutMs)
@@ -259,7 +261,7 @@ async function main(argv) {
     throw new UsageError(`perintah "${command}" tidak dikenal. Pilihan: ${COMMANDS.join(', ')}`)
   }
 
-  const cfg = loadConfig(process.env)
+  const cfg = loadConfig(process.env, { tokenName: command === 'kasbon' ? ENV_KASBON_TOKEN : ENV_TOKEN })
 
   if (command === 'doctor') {
     // TIDAK melakukan request; hanya memastikan konfigurasi terbaca & aman.
@@ -306,12 +308,25 @@ async function main(argv) {
     for await (const c of process.stdin) chunks.push(c)
     payload = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
   }
-  const out = await createPurchase(cfg, payload, { log })
+  let out
+  if (command === 'kasbon') {
+    const requestId = crypto.randomUUID()
+    try {
+      const { status, body } = await postOnce(cfg, '/api/bakpau/v1/kasbon', payload, requestId)
+      const accepted = (status === 201 || status === 200) && body?.ok === true && typeof body.id === 'string'
+      out = { httpStatus: status, accepted, id: accepted ? body.id : undefined,
+        replayed: accepted ? status === 200 : undefined, code: accepted ? undefined : (body?.code || 'kasbon_save_unconfirmed'), requestId }
+    } catch {
+      out = { accepted: false, code: 'transport_unknown', requestId }
+    }
+  } else {
+    out = await createPurchase(cfg, payload, { log })
+  }
   process.stdout.write(JSON.stringify(out, null, 2) + '\n')
   return out.accepted ? 0 : 3
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)
+const isMain = process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))
 if (isMain) {
   main(process.argv.slice(2)).then(code => process.exit(code)).catch(err => {
     if (err instanceof UsageError) { process.stderr.write(`PEMAKAIAN: ${err.message}\n`); process.exit(2) }

@@ -810,7 +810,7 @@ group('G. CLIENT RUNNABLE — KONTRAK DASAR')
   try { loadConfig({ ...goodEnv, BAKPAU_API_TOKEN: 'bukan-token' }) } catch { threw = true }
   ok('G6 token bukan format bpk ditolak', threw)
 
-  ok('G7 perintah whitelist', COMMANDS.join(',') === 'read,create,doctor')
+  ok('G7 perintah whitelist', COMMANDS.join(',') === 'read,create,kasbon,doctor')
   ok('G8 tidak ada perintah SQL/query bebas', !COMMANDS.includes('sql') && !COMMANDS.includes('query'))
   ok('G9 resource whitelist lengkap', RESOURCES.length === 8)
 }
