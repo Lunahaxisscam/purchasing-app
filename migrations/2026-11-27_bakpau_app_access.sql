@@ -58,6 +58,10 @@ begin
     or (p_operation = 'delete' and p_patch <> '{}'::jsonb)
   then raise exception using errcode='BA004', message='Invalid app mutation'; end if;
 
+  if p_resource = 'upah-kasbon' then
+    raise exception using errcode='BA004', message='Kasbon requires the dedicated API';
+  end if;
+
   -- Request is normalized in the API. Store a digest, not copies of customer data.
   v_fingerprint := encode(sha256(convert_to(jsonb_build_array(p_resource,p_operation,p_id,p_patch,p_reason)::text,'UTF8')), 'hex');
   perform pg_advisory_xact_lock(hashtextextended('bakpau-app:'||p_key_id||':'||p_request_key,0));
@@ -84,7 +88,6 @@ begin
     when 'upah-workers' then v_table:='upah_tukang'; v_fields:=array['kode','nama','unit_bisnis','aktif'];
     when 'upah-projects' then v_table:='upah_projects'; v_fields:=array['tukang_id','project_name','project_id','status','arsip_manual','total_manual','sort_order'];
     when 'upah-items' then v_table:='upah_items'; v_fields:=array['project_id','pekerjaan','ukuran','satuan_ukuran','harga_satuan','upah_rincian','catatan','sort_order'];
-    when 'upah-kasbon' then v_table:='upah_kasbon'; v_fields:=array['tukang_id','tanggal','jenis','deskripsi','metode','nominal','bukti','sort_order'];
     when 'handovers', 'project-closings' then
       if p_operation <> 'create' or p_actor_id is null or not exists(select 1 from public.profiles where id=p_actor_id and role='admin') then
         raise exception using errcode='BA005', message='Dedicated app actor not configured';
@@ -132,8 +135,8 @@ begin
     end if;
     -- The browser also writes Upah directly. Serialize with totalan/junction writes
     -- while checking membership, so an already-linked row cannot change mid-check.
-    if v_table in ('upah_projects','upah_items','upah_kasbon') then
-      lock table public.upah_totalan_projects, public.upah_totalan_kasbon in share mode;
+    if v_table in ('upah_projects','upah_items') then
+      lock table public.upah_totalan_projects in share mode;
     end if;
     if p_operation<>'create' then
       execute format('select to_jsonb(t) from public.%I t where id=$1::%s for update', v_table, v_pk) into v_before using v_id;
@@ -210,13 +213,9 @@ begin
         if p_patch ? 'nominal' then p_patch:=p_patch||jsonb_build_object('nominal',v_nominal); end if;
         p_patch:=p_patch||jsonb_build_object('tax_amount',v_tax,'grand_total',v_nominal+v_tax,'updated_at',now());
       end if;
-    elsif v_table in ('upah_projects','upah_items','upah_kasbon') then
-      if v_table='upah_kasbon' then
-        select exists(select 1 from public.upah_totalan_kasbon where kasbon_id=v_id::uuid) into v_exists;
-      else
-        v_parent:=case when v_table='upah_items' then ((coalesce(v_before,'{}'::jsonb)||p_patch)->>'project_id')::uuid else v_id::uuid end;
-        select exists(select 1 from public.upah_totalan_projects where project_id=v_parent) into v_exists;
-      end if;
+    elsif v_table in ('upah_projects','upah_items') then
+      v_parent:=case when v_table='upah_items' then ((coalesce(v_before,'{}'::jsonb)||p_patch)->>'project_id')::uuid else v_id::uuid end;
+      select exists(select 1 from public.upah_totalan_projects where project_id=v_parent) into v_exists;
       if v_exists then raise exception using errcode='BA001', message='Upah entry belongs to a totalan'; end if;
     end if;
 

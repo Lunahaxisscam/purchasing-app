@@ -147,7 +147,16 @@ Tombol **Perbarui** di Project Finance membaca ulang hasil sync terakhir. Untuk 
 
 Gunakan ID tepat dari `list`/`get`. Untuk `update` kirim `id` dan hanya field yang diubah; untuk `delete` kirim `id` tanpa `data`. Sertakan `reason` dan `idempotencyKey` untuk setiap mutasi. Saat hasil tidak pasti, ulangi payload dan key yang sama; jangan membuat transaksi kedua. `409` berarti ada konflik atau catatan terkunci: periksa status, jangan mencoba menghapus relasinya untuk memaksa.
 
-- Master proyek, vendor, material, CRM, draf PR/baris, Budgeting, draf invoice, dan entri Upah & Kasbon yang belum terikat totalan mendukung tambah/edit/hapus sesuai katalog. Entri dengan dependensi tidak dihapus otomatis.
+- Master proyek, vendor, material, CRM, draf PR/baris, Budgeting, draf invoice, dan entri upah yang belum terikat totalan mendukung tambah/edit/hapus sesuai katalog. Entri dengan dependensi tidak dihapus otomatis.
+  Kasbon hanya bisa dibaca lewat `/app`. Untuk mencari tukang, membaca riwayat kasbon, mencatat kasbon, atau mengoreksi kasbon yang belum masuk totalan (termasuk draf), gunakan `POST /api/bakpau/v1/kasbon` atau `client.mjs kasbon --file <payload.json>` dengan token kasbon terpisah. Pelunasan, penghapusan kasbon, dan totalan tidak tersedia lewat endpoint kasbon.
 - Nota lewat `/purchases` dan `/purchases/edit` (koreksi/void baris). Stok aktual berubah lewat Serah Terima FIFO, bukan lewat edit material. Serah Terima final dan snapshot closing tidak bisa ditimpa atau dihapus. Invoice terbit hanya bisa dibatalkan jika statusnya mengizinkan; penerbitan dan pembayaran tetap lewat alur Invoice.
 - Finance/Project Finance membaca snapshot. Koreksi biaya di sumber `COST ITEMS` dan sinkronkan; `/app` tidak menulis ke Google Sheets. Totalan memakai alur Upah & Kasbon. Menu turunan dan Settings bukan resource CRUD.
+
+## 9. Catat dan koreksi kasbon tukang
+
+1. Cari tukang dengan `{"action":"workers"}`; gunakan kode tukang aktif yang sudah dikonfirmasi. Baca riwayat dengan `{"action":"list","tukangKode":"kode-terkonfirmasi"}`. Bisa filter `id`; lanjutkan halaman dengan `nextOffset` jika ada.
+2. Untuk kasbon yang sudah dibayarkan, kirim `action: "create"`, `tukangKode`, `tanggal` (`YYYY-MM-DD`), `nominal` (rupiah bulat positif), dan `idempotencyKey` (UUID v4). Opsional: `metode` (`Tunai`, `Transfer`, `Lainnya`), `deskripsi`, `bukti` (URL HTTPS). API mencatat, bukan mengirim uang.
+3. Untuk koreksi, kirim `action: "update"`, `id`, `expectedUpdatedAt` dari `updated_at` (salin persis), UUID v4 baru untuk tindakan koreksi, dan hanya field yang berubah: `tanggal`, `nominal`, `metode`, `deskripsi`, atau `bukti`. Jika `record_changed`, baca ulang sebelum memutuskan. Jika `kasbon_linked`, lanjutkan lewat operator, bukan lewat API.
+
+Simpan UUID per tindakan. Jika hasil belum jelas, kirim ulang payload dan UUID yang sama; UUID berbeda tidak mencegah duplikat. Jangan laporkan sukses sebelum CLI mengembalikan `accepted: true` dengan ID. Untuk koreksi, baca kembali baris itu sebelum melaporkan nilai akhirnya.
 

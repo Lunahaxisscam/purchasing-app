@@ -8,8 +8,8 @@
 //
 // KONTRAK KEAMANAN CLIENT:
 //   * Base URL DIKUNCI ke HTTPS. Skema lain (http/file/ftp) DITOLAK.
-//   * Token HANYA dari env `BAKPAU_API_TOKEN` — tidak pernah argumen CLI,
-//     tidak pernah URL, tidak pernah dicetak. `--token` sengaja tidak ada.
+//   * `BAKPAU_API_TOKEN` untuk pembelian; `BAKPAU_KASBON_API_TOKEN` khusus
+//     kasbon. Token tidak pernah menjadi argumen CLI, URL, atau keluaran log.
 //   * Perintah adalah DAFTAR PUTIH (lihat COMMANDS). Tidak ada perintah
 //     "query bebas"/"SQL".
 //   * Timeout dan retry TERBATAS. Retry HANYA untuk READ dan untuk
@@ -24,6 +24,7 @@
 //     node client.mjs read masters/projects --limit 5
 //   node client.mjs read purchases --vendor-id <uuid> --limit 20
 //   node client.mjs create --file payload.json
+//   node client.mjs kasbon --file payload.json
 //   node client.mjs doctor            # cek konfigurasi TANPA mencetak token
 //
 // Keluaran JSON ke stdout; diagnostik ke stderr. Exit code: 0 sukses,
@@ -34,9 +35,11 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import * as util from 'node:util'
 
 const ENV_BASE = 'BAKPAU_API_BASE_URL'
 const ENV_TOKEN = 'BAKPAU_API_TOKEN'
+const ENV_KASBON_TOKEN = 'BAKPAU_KASBON_API_TOKEN'
 const ENV_TIMEOUT = 'BAKPAU_API_TIMEOUT_MS'
 
 const DEFAULTS = Object.freeze({
@@ -46,7 +49,7 @@ const DEFAULTS = Object.freeze({
   maxBodyBytes: 256 * 1024
 })
 
-export const COMMANDS = Object.freeze(['read', 'warehouse-issue', 'create', 'app', 'doctor'])
+export const COMMANDS = Object.freeze(['read', 'warehouse-issue', 'create', 'app', 'kasbon', 'doctor'])
 
 export const RESOURCES = Object.freeze([
   'masters/projects', 'masters/materials', 'masters/vendors',
@@ -80,11 +83,11 @@ class RemoteError extends Error {
 // ------------------------------------------------------------
 // Konfigurasi: hanya dari env. Nilai TIDAK pernah dicetak.
 // ------------------------------------------------------------
-export function loadConfig(env = process.env) {
+export function loadConfig(env = process.env, { tokenName = ENV_TOKEN } = {}) {
   const baseRaw = String(env[ENV_BASE] || '').trim()
-  const token = String(env[ENV_TOKEN] || '').trim()
+  const token = String(env[tokenName] || '').trim()
   if (!baseRaw) throw new ConfigError(`${ENV_BASE} belum diset.`)
-  if (!token) throw new ConfigError(`${ENV_TOKEN} belum diset.`)
+  if (!token) throw new ConfigError(`${tokenName} belum diset.`)
 
   let url
   try { url = new URL(baseRaw) } catch { throw new ConfigError(`${ENV_BASE} bukan URL yang sah.`) }
@@ -106,7 +109,7 @@ export function loadConfig(env = process.env) {
 
   const parts = token.split('.')
   if (parts.length !== 3 || parts[0] !== 'bpk' || parts[2].length < 32) {
-    throw new ConfigError(`${ENV_TOKEN} tidak berformat bpk.<keyId>.<secret>.`)
+    throw new ConfigError(`${tokenName} tidak berformat bpk.<keyId>.<secret>.`)
   }
 
   const t = Number(env[ENV_TIMEOUT] || DEFAULTS.timeoutMs)
@@ -259,7 +262,18 @@ async function main(argv) {
     throw new UsageError(`perintah "${command}" tidak dikenal. Pilihan: ${COMMANDS.join(', ')}`)
   }
 
-  const cfg = loadConfig(process.env)
+  let env = process.env
+  if (command === 'kasbon' && env.HERMES_HOME && (!env[ENV_BASE] || !env[ENV_KASBON_TOKEN])) {
+    if (typeof util.parseEnv !== 'function') throw new ConfigError('Gunakan Node 22+ untuk membaca .env profil, atau set konfigurasi kasbon di environment.')
+    try {
+      const profile = util.parseEnv(fs.readFileSync(path.join(env.HERMES_HOME, '.env'), 'utf8'))
+      env = { ...env, [ENV_BASE]: env[ENV_BASE] || profile[ENV_BASE],
+        [ENV_KASBON_TOKEN]: env[ENV_KASBON_TOKEN] || profile[ENV_KASBON_TOKEN] }
+    } catch (err) {
+      if (err?.code !== 'ENOENT') throw new ConfigError('Konfigurasi profil aktif tidak bisa dibaca.')
+    }
+  }
+  const cfg = loadConfig(env, { tokenName: command === 'kasbon' ? ENV_KASBON_TOKEN : ENV_TOKEN })
 
   if (command === 'doctor') {
     // TIDAK melakukan request; hanya memastikan konfigurasi terbaca & aman.
@@ -321,6 +335,10 @@ async function main(argv) {
       ('file' in opts && (!opts.file || 'json' in opts)) || ('json' in opts && !opts.json))) {
     throw new UsageError('Pemakaian: app catalog | app --file <payload.json> | app --json <json> | app < payload.json')
   }
+  if (command === 'kasbon' && (opts._.length || Object.keys(opts).some(k => !['_', 'file', 'json'].includes(k)) ||
+      ('file' in opts && (!opts.file || 'json' in opts)) || ('json' in opts && !opts.json))) {
+    throw new UsageError('Pemakaian: kasbon --file <payload.json> | kasbon --json <json> | kasbon < payload.json')
+  }
   let payload
   if (opts.file) {
     const p = path.resolve(opts.file)
@@ -344,6 +362,25 @@ async function main(argv) {
     const ok = result.status >= 200 && result.status < 300 && result.body?.ok === true
     process.stdout.write(JSON.stringify({ status: result.status, ...result.body, ok, requestId }, null, 2) + '\n')
     return ok ? 0 : 3
+  }
+  if (command === 'kasbon') {
+    const requestId = crypto.randomUUID()
+    let out
+    try {
+      const { status, body } = await postOnce(cfg, '/api/bakpau/v1/kasbon', payload, requestId)
+      const reading = payload?.action === 'workers' || payload?.action === 'list'
+      const accepted = body?.ok === true && (reading
+        ? status === 200 && Array.isArray(body.rows)
+        : (status === 201 || status === 200) && typeof body.id === 'string')
+      out = { httpStatus: status, accepted, requestId,
+        ...(accepted ? (reading ? { rows: body.rows, nextOffset: body.nextOffset }
+          : { id: body.id, updatedAt: body.updatedAt, replayed: body.replayed === true })
+          : { code: body?.code || 'kasbon_request_unconfirmed' }) }
+    } catch {
+      out = { accepted: false, code: 'transport_unknown', requestId }
+    }
+    process.stdout.write(JSON.stringify(out, null, 2) + '\n')
+    return out.accepted ? 0 : 3
   }
   const out = await createPurchase(cfg, payload, { log })
   process.stdout.write(JSON.stringify(out, null, 2) + '\n')

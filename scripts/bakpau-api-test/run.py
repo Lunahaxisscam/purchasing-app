@@ -125,4 +125,5 @@ env = dict(os.environ, BAKPAU_TEST_SANDBOX=SB)
 r = subprocess.run(['node', os.path.join(HERE, 'intake_regression.mjs')], env=env)
 if r.returncode:
     sys.exit(r.returncode)
-sys.exit(r.returncode)
+print('\n=== kasbon.test.mjs (SINTETIS) ===')
+sys.exit(subprocess.run(['node', '--test', os.path.join(HERE, 'kasbon.test.mjs')], env=env).returncode)

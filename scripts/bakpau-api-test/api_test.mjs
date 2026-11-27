@@ -833,6 +833,7 @@ group('H. BAKPAU APP — SCOPES DAN MUTASI')
   ok('app discovery lists invoice draft operations, not settings', catalog.code === 200 &&
     catalog.data.data.resources.find(row => row.resource === 'sales-invoices').operations.includes('create') &&
     !catalog.data.data.resources.some(row => row.resource === 'settings'))
+  eq('app catalog lists kasbon as read-only', catalog.data.data.resources.find(row => row.resource === 'upah-kasbon')?.operations.join(','), 'list,get')
   const mutation = { operation: 'create', resource: 'vendors', data: { name: 'Toko Uji' }, idempotencyKey: 'create-vendor-1', reason: 'Perintah DAT' }
   const removal = { operation: 'delete', resource: 'vendors', id, idempotencyKey: 'delete-vendor-1', reason: 'Perintah DAT' }
   eq('app:read cannot write', (await call(mutation, 'app:read')).code, 403)
@@ -840,6 +841,13 @@ group('H. BAKPAU APP — SCOPES DAN MUTASI')
   eq('missing write switch blocks mutations', (await call(mutation, scopes, 'false')).data.code, 'app_writes_disabled')
   eq('arbitrary resources are rejected', (await call({ ...mutation, resource: 'profiles' })).code, 404)
   eq('system fields are rejected', (await call({ ...mutation, data: { name: 'Toko Uji', role: 'admin' } })).code, 422)
+  for (const operation of ['create', 'update', 'delete']) {
+    const request = { operation, resource: 'upah-kasbon', reason: 'Perintah DAT', idempotencyKey: `kasbon-${operation}-1`,
+      ...(operation === 'create' ? {} : { id }),
+      ...(operation === 'delete' ? {} : { data: { tukang_id: id, tanggal: '2026-11-27', nominal: 10000 } }) }
+    const blocked = await call(request)
+    eq(`app cannot ${operation} kasbon`, blocked.data.code, 'app_operation_not_supported')
+  }
   eq('blocked requests made no database calls', calls.length, 0)
   eq('authorized add succeeds', (await call(mutation)).code, 201)
   eq('authorized delete succeeds', (await call(removal)).data.deleted, true)
