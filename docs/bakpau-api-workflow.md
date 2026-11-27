@@ -128,3 +128,13 @@ sudah valid. Itu disengaja. Bakpau boleh menyiapkan payload dan menguji
 * Tidak mengubah parser menjadi fuzzy project name.
 * Notifikasi hasil hanya ke Telegram DM DAT (bukan WA, bukan Novi).
 * File asli tidak dipindah/diarsipkan oleh API.
+
+## 7. Stok workshop keluar → Project Finance
+
+1. PIC konfirmasi **Serah Terima → Ambil dari Gudang**, lalu kirim **ID untuk Bakpau** dari Riwayat. Nota masuk gudang adalah stok, bukan biaya proyek. Untuk pembelian langsung proyek, pertahankan alur nota Finance yang sudah ada, tanpa syarat PR.
+2. Jalankan `node scripts/bakpau-api-client/client.mjs warehouse-issue <transferId>`. API `POST /api/bakpau/v1/warehouse-issue` menerima `{ "transferId": "<uuid>" }` dan membutuhkan scope `finance:warehouse-issue:read`. Hasilnya berisi material, proyek, jumlah, total nilai FIFO, serta lot dan nota sumber. `404`: jangan pakai harga master atau Rp0 sebagai pengganti; minta PIC rekonsiliasi stok lama, bukti, atau kode proyek. `503`: cek deployment/akses dan jangan mencatat dari tebakan.
+3. Di `COST ITEMS`, cari `Document Reference` yang sama dengan `data.documentRef` (`WS:<uuid>`), termasuk baris pending. Pakai baris yang sudah ada; jangan buat lagi baik sebagai biaya nota baru maupun biaya stok keluar kedua. Satu transfer = satu baris agregat, bukan satu baris per lot. Isi kode proyek, tanggal, jumlah, dan **Total Biaya** dari `projectNo`, `date`, `quantity`, dan `amount`. Jangan gunakan harga acuan atau membulatkan harga rata-rata untuk menghitung ulang total. Konfirmasi di alur Finance yang sudah ada; hanya `CONFIRMED` tampil di Project Finance setelah sinkronisasi.
+
+**Aktivasi:** pastikan migrasi Compact Ops 24 Okt sudah aktif, terapkan migrasi `2026-11-27_project_finance_cost_items.sql`, lalu jalankan daemon Drive dengan kedua modul Python (`drive_cost_sync.py` dan `project_finance_items.py`) dan env `DRIVE_SYNC_PROJECT_FINANCE_ITEMS=1`. Verifikasi header/format aktual `COST ITEMS` dan satu sinkronisasi berhasil sebelum deploy UI. Scope Finance hanya untuk token Bakpau yang berwenang; service key tetap di server, hanya dipakai endpoint ini untuk memanggil RPC satu transfer. Endpoint baca Purchasing lama tetap tunduk pada RLS. Pada Hermes, gunakan CLI terbaru dan instruksi pencatatan di atas. Uji ulang satu ID dua kali; hanya satu biaya boleh muncul.
+
+Tombol **Perbarui** di Project Finance membaca ulang hasil sync terakhir. Untuk meminta sync dari Google Sheets, gunakan **Finance → Cost Drive → Refresh dari Drive**. Bila suatu snapshot ditolak karena referensi ganda atau data tidak sah, snapshot terakhir tetap utuh; cek status sync dan koreksi baris di Sheet.

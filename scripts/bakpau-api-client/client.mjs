@@ -33,6 +33,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const ENV_BASE = 'BAKPAU_API_BASE_URL'
 const ENV_TOKEN = 'BAKPAU_API_TOKEN'
@@ -45,8 +46,7 @@ const DEFAULTS = Object.freeze({
   maxBodyBytes: 256 * 1024
 })
 
-// Daftar putih perintah. `read` butuh resource; `create` butuh file.
-export const COMMANDS = Object.freeze(['read', 'create', 'doctor'])
+export const COMMANDS = Object.freeze(['read', 'warehouse-issue', 'create', 'doctor'])
 
 export const RESOURCES = Object.freeze([
   'masters/projects', 'masters/materials', 'masters/vendors',
@@ -293,6 +293,26 @@ async function main(argv) {
     return 0
   }
 
+  if (command === 'warehouse-issue') {
+    const [transferId] = opts._
+    if (!transferId || opts._.length !== 1 || Object.keys(opts).length !== 1) {
+      throw new UsageError('Pemakaian: warehouse-issue <transferId>')
+    }
+    const requestId = crypto.randomUUID()
+    log(`warehouse-issue request_id=${requestId}`)
+    let result
+    try {
+      result = await postOnce(cfg, '/api/bakpau/v1/warehouse-issue', { transferId }, requestId)
+    } catch (err) {
+      throw new RemoteError(`gagal menghubungi server: ${err?.message || err}`, { requestId })
+    }
+    if (result.status !== 200 || !result.body?.ok) {
+      throw new RemoteError(result.body?.error || 'Bukti nilai stok tidak tersedia.', { ...result, requestId })
+    }
+    process.stdout.write(JSON.stringify({ ...result.body, requestId }, null, 2) + '\n')
+    return 0
+  }
+
   // create
   let payload
   if (opts.file) {
@@ -311,7 +331,7 @@ async function main(argv) {
   return out.accepted ? 0 : 3
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 if (isMain) {
   main(process.argv.slice(2)).then(code => process.exit(code)).catch(err => {
     if (err instanceof UsageError) { process.stderr.write(`PEMAKAIAN: ${err.message}\n`); process.exit(2) }

@@ -22,6 +22,8 @@ import time
 import urllib.request
 import urllib.error
 
+from project_finance_items import fetch_cost_values, parse_cost_items
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TOKEN_FILE = os.environ.get('DRIVE_SYNC_TOKEN_FILE', '/home/ubuntu/.hermes/drive_sync_token.txt')
 SB_URL_FILE = os.path.join(BASE_DIR, 'sb_url.txt')
@@ -61,13 +63,7 @@ def http_json(url, method='GET', headers=None, body=None, timeout=60):
 def google_access_token():
     """Refresh OAuth access token dari google_token.json."""
     tok = json.load(open(GOOGLE_TOKEN_FILE))
-    status, data = http_json(
-        'https://oauth2.googleapis.com/token',
-        method='POST',
-        headers={'Content-Type': 'application/x-www-form-urlencoded'},
-        body=None,
-    )
-    # urllib tak mendukung form langsung di http_json; pakai manual di bawah.
+    # urllib sends the form body below; no preliminary request is needed.
     import urllib.parse
     body = urllib.parse.urlencode({
         'client_id': tok['client_id'],
@@ -303,6 +299,23 @@ def run_sync(trigger):
                         'p_rows': 0, 'p_trigger': trigger})
         return False, msg, 0
 
+    # Keep legacy summary consumers independent. An invalid item snapshot never
+    # replaces the last good one, or silently falls back to Purchasing totals.
+    item_info = ''
+    item_error = None
+    if os.environ.get('DRIVE_SYNC_PROJECT_FINANCE_ITEMS') == '1':
+        try:
+            from datetime import datetime, timezone
+            fetched_at = datetime.now(timezone.utc).isoformat()
+            values = fetch_cost_values(http_json, SPREADSHEET_ID, access_token)
+            items = parse_cost_items(values)
+            st_i, data_i = http_json(f'{sb_url}/rest/v1/rpc/sync_write_project_finance_items', method='POST',
+                                   headers=headers, body={'p_token': sync_token, 'p_items': items, 'p_fetched_at': fetched_at})
+            if st_i != 200 or not isinstance(data_i, dict) or not data_i.get('ok'):
+                raise RuntimeError(f'DB menolak snapshot (HTTP {st_i}): {str(data_i)[:200]}')
+            item_info = ' Snapshot COST ITEMS sudah lebih baru.' if data_i.get('stale') else f' {len(items)} biaya proyek tersinkron.'
+        except Exception as e:
+            item_error = f'Ringkasan tersinkron; snapshot COST ITEMS ditahan: {e}'
     n = data.get('rows', len(rows))
     extras = []
     if rev_ok: extras.append(f'{len(revenue_map)} revenue')
@@ -329,7 +342,13 @@ def run_sync(trigger):
     except Exception as e:
         print(f'[sync] WARN alert cost error: {e}', flush=True)
 
-    msg = f'Sinkron sukses: {n} project dibaca dari tab {SHEET_NAME}' + (f' (+ {", ".join(extras)})' if extras else '') + '.' + alert_info
+    if item_error:
+        http_json(f'{sb_url}/rest/v1/rpc/sync_status_write', method='POST', headers=headers,
+                  body={'p_token': sync_token, 'p_status': 'ERROR', 'p_message': item_error[:500],
+                        'p_rows': n, 'p_trigger': trigger})
+        return False, item_error, n
+
+    msg = f'Sinkron sukses: {n} project dibaca dari tab {SHEET_NAME}' + (f' (+ {", ".join(extras)})' if extras else '') + '.' + alert_info + item_info
     http_json(f'{sb_url}/rest/v1/rpc/sync_status_write', method='POST', headers=headers,
               body={'p_token': sync_token, 'p_status': 'OK', 'p_message': msg[:500],
                     'p_rows': n, 'p_trigger': trigger})

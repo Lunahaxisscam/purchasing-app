@@ -21,7 +21,7 @@ import { pathToFileURL } from 'node:url'
 
 const require = createRequire(import.meta.url)
 const SB = process.cwd()
-const { JSDOM } = require('/home/ubuntu/.hermes/hermes-agent/node_modules/jsdom')
+const { JSDOM } = require(process.env.JSDOM_MODULE || '/home/ubuntu/.hermes/hermes-agent/node_modules/jsdom')
 
 // ---------- 1) Transform Finance.js & ProjectFinance.js via SWC ----------
 const swc = require(path.join(SB, 'node_modules/next/dist/build/swc'))
@@ -122,6 +122,14 @@ const DRIVE = [
 const ALL_PROJECTS = [...PROJECTS, ...DONE_PROJECTS]
 const ROWS = { projects: PROJECTS, requests: [], pr_items: [], receivings: [] }
 const ROWS_WITH_DONE = { ...ROWS, projects: ALL_PROJECTS }
+const material = (projectId, items) => ({
+  ok: true, projectId, items, total: items.reduce((total, row) => total + row.amount, 0),
+  weekTotal: 1000000, syncedAt: '2026-11-27T10:00:00Z'
+})
+const activeMaterial = material('p1', [
+  { cost_id: 'COST-1', amount: 14600000, document_ref: 'DOC-123', item_name: 'Sekrup' },
+  { cost_id: 'COST-2', amount: 400000, document_ref: 'WS:issue-1', warehouse_transfer_id: 'issue-1', item_name: 'Multipleks' }
+])
 
 console.log('=== VERIFIKASI OPSI C — Finance & ProjectFinance (React SSR) ===\n')
 
@@ -180,6 +188,7 @@ console.log('\nE. ProjectFinance — 4 kartu murni tanpa petty cash')
   const html = renderToStaticMarkup(React.createElement(ProjectFinance, {
     rows: ROWS,
     initialDriveRows: DRIVE,
+    initialMaterial: activeMaterial,
     initialPlans: PLANS
   }))
   const dom = new JSDOM(`<!DOCTYPE html><html><body>${html}</body></html>`)
@@ -219,6 +228,7 @@ console.log('\nF. FN-EST_LABEL — estimasi WBS vs aktual tukang_projects')
   const html = renderToStaticMarkup(React.createElement(ProjectFinance, {
     rows: { ...ROWS, tukang_projects: TUKANG },
     initialDriveRows: DRIVE,
+    initialMaterial: activeMaterial,
     initialPlans: PLANS
   }))
   const dom = new JSDOM(`<!DOCTYPE html><html><body>${html}</body></html>`)
@@ -297,7 +307,8 @@ console.log('\nI. t_57f6a3f9 — filter status proyek di ProjectFinance')
   // I.2 — initialStatusFilter='done': langsung proyek selesai, angka benar
   {
     const html = renderToStaticMarkup(React.createElement(ProjectFinance, {
-      rows, initialDriveRows: DRIVE, initialPlans: PLANS, initialStatusFilter: 'done'
+      rows, initialDriveRows: DRIVE, initialPlans: PLANS, initialStatusFilter: 'done',
+      initialMaterial: material('p4', [{ cost_id: 'COST-3', amount: 28000000 }])
     }))
     const dom = new JSDOM(`<!DOCTYPE html><html><body>${html}</body></html>`)
     const doc = dom.window.document
@@ -355,6 +366,25 @@ console.log('\nI. t_57f6a3f9 — filter status proyek di ProjectFinance')
     check('revenue kosong tidak ditulis "Rp 0" (menghindari angka karangan)',
       !text.includes('Rp 0'))
   }
+}
+
+{
+  const props = {
+    rows: { ...ROWS, receivings: [{ id: 'r1', invoice_no: 'PURCHASING-ONLY' }] },
+    initialView: 'material', initialPlans: PLANS,
+    initialDriveRows: [{ ...DRIVE[0], cumulative_cost: 30000000 }]
+  }
+  const render = initialMaterial => new JSDOM(renderToStaticMarkup(React.createElement(ProjectFinance, { ...props, initialMaterial }))).window.document
+  const doc = render(activeMaterial)
+  check('Finance details include the direct receipt and valued workshop issue', /DOC-123.*Stok WS · WS:issue-1/s.test(doc.body.textContent))
+  check('material card and detail total match, excluding Purchasing and summary',
+    doc.querySelectorAll('.card')[1].textContent.includes('Rp 15.000.000') &&
+    doc.querySelector('tfoot').textContent.includes('Rp 15.000.000') &&
+    !/PURCHASING-ONLY|Rp 30\.000\.000/.test(doc.body.textContent))
+  const unavailable = render({ projectId: 'p1', ok: false, reason: 'not_synced' })
+  check('missing cost snapshot withholds margin instead of substituting zero or summary',
+    unavailable.querySelectorAll('.card')[3].querySelector('strong').textContent === '—' &&
+    unavailable.body.textContent.includes('COST ITEMS belum pernah tersinkron'))
 }
 
 console.log(`\n=== HASIL: ${pass} pass, ${fail} fail ===`)

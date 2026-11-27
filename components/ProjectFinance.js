@@ -14,8 +14,7 @@ import CompactRoot from './CompactRoot'
 // lewat filter status di toolbar, t_57f6a3f9) dengan 3 komponen:
 //   💰 Revenue  — nilai kontrak proyek (sync REV PROJECT.xlsx via Drive)
 //   👷 Tukang   — estimasi upah dari modul Budgeting (project_plans)
-//   🧱 Material — cost material (sync REKAP COST 2026) + rincian pengadaan
-//                 internal (estimasi PR vs purchase riil dari nota)
+//   🧱 Material — baris CONFIRMED dari COST ITEMS (Finance / Bakpau).
 // Plus kartu ringkasan — Project Margin (Gross Profit) MURNI sesuai keputusan
 // brainstorm DAT:
 //   Gross Profit = Revenue − Actual Material − Estimasi Upah WBS.
@@ -25,24 +24,12 @@ import CompactRoot from './CompactRoot'
 //   Petty cash / operasional TIDAK lagi memotong margin proyek — pos itu
 //   dilaporkan sebagai Beban Operasional WS (pos umum) di modul Finance.
 // TIDAK ada input di modul ini — semua angka berasal dari sumbernya
-// (Google Drive sync & modul Budgeting). Jangan tambahkan form tulis di sini
-// tanpa permintaan eksplisit dari user.
+// (Google Drive sync & modul Budgeting).
 //
 // CATATAN KALKULASI (t_57f6a3f9): memilih proyek SELESAI (DONE) tidak
-// mengubah satu pun rumus. Revenue/Cost Material datang dari baris Drive
-// yang cocok dengan project.kode, upah dari project_plans.project_id, PR
-// dari purchase_requests.project_id — semuanya sudah terisi penuh saat
-// proyek ditutup, jadi angka proyek selesai justru biasanya lebih lengkap
-// daripada proyek yang masih jalan.
+// mengubah satu pun rumus. Biaya material dipetakan berdasarkan nomor proyek,
+// upah berdasarkan project_plans.project_id.
 // ============================================================
-
-function parseNominalFromNote(note) {
-  const s = String(note || '')
-  const m = s.match(/\[Nominal:\s*Rp\s*([\d.,]+)\s*\]/i)
-  if (!m) return null
-  const digits = m[1].replace(/[^\d]/g, '')
-  return digits ? Number(digits) : null
-}
 
 // ============================================================
 // FILTER STATUS PROYEK (t_57f6a3f9 — arahan DAT 22 Okt 2026)
@@ -62,7 +49,7 @@ const PROJECT_STATUS_FILTERS = [
   { value: 'all', label: 'Semua Proyek', emptyText: 'belum ada proyek terdaftar' }
 ]
 
-export default function ProjectFinance({ rows, initialDriveRows, initialPlans, initialView, initialStatusFilter }) {
+export default function ProjectFinance({ rows, initialDriveRows, initialPlans, initialMaterial, initialView, initialStatusFilter }) {
   const [projectId, setProjectId] = useState('')
   const [view, setView] = useState(initialView || 'revenue')
   // t_57f6a3f9: filter status proyek — 'active' | 'done' | 'all'.
@@ -80,6 +67,8 @@ export default function ProjectFinance({ rows, initialDriveRows, initialPlans, i
   const [sync, setSync] = useState(null)
   const [loading, setLoading] = useState(!initialDriveRows)
   const [error, setError] = useState('')
+  const [materialResult, setMaterialResult] = useState(initialMaterial || null)
+  const [materialRefresh, setMaterialRefresh] = useState(0)
 
   // Semua proyek + daftar proyek selesai — dipakai toolbar (jumlah per pill)
   // dan penghitungan daftar pilihan di bawah.
@@ -146,6 +135,33 @@ export default function ProjectFinance({ rows, initialDriveRows, initialPlans, i
     || visibleProjects[0]
     || null
 
+  const selectedProjectId = project?.id
+  useEffect(() => {
+    if (!supabase || !selectedProjectId) return
+    let active = true
+    const finish = (data) => {
+      if (active) setMaterialResult({ ...data, projectId: selectedProjectId, refresh: materialRefresh })
+    }
+    async function loadMaterial() {
+      try {
+        const { data, error } = await supabase.rpc('project_finance_material', { p_project_id: selectedProjectId })
+        finish(error || !data ? { ok: false, reason: 'load_failed' } : data)
+      } catch {
+        finish({ ok: false, reason: 'load_failed' })
+      }
+    }
+    loadMaterial()
+    return () => { active = false }
+  }, [selectedProjectId, materialRefresh])
+  const finance = materialResult && materialResult.projectId === selectedProjectId &&
+    (materialResult.refresh ?? 0) === materialRefresh ? materialResult : null
+  const materialTotal = finance?.ok ? Number(finance.total) : null
+  const materialMessage = finance?.reason === 'project_code_unresolved'
+    ? 'Kode proyek kosong atau tidak unik; biaya tidak dapat dipetakan.'
+    : finance?.reason === 'not_synced' ? 'COST ITEMS belum pernah tersinkron.'
+    : finance?.reason === 'load_failed' ? 'Gagal memuat COST ITEMS. Coba Perbarui.'
+    : 'Memuat biaya material…'
+
   // Baris cost dari Drive yang cocok dengan kode proyek ini.
   const drive = useMemo(() => {
     if (!project) return null
@@ -179,13 +195,9 @@ export default function ProjectFinance({ rows, initialDriveRows, initialPlans, i
   const breakdown = useMemo(
     () => buildCostBreakdown({
       projects: rows.projects || [],
-      laborRows: rows.tukang_projects || [],
-      receivings: rows.receivings || [],
-      receivingItems: rows.receiving_items || [],
-      vendors: rows.vendors || [],
-      summaryRows: driveRows || []
+      laborRows: rows.tukang_projects || []
     }),
-    [rows, driveRows]
+    [rows]
   )
   const breakdownProject = project && project.kode ? breakdown.forProject(project.kode) : null
   const actualLabor = useMemo(() => {
@@ -193,44 +205,6 @@ export default function ProjectFinance({ rows, initialDriveRows, initialPlans, i
     if (!labor || labor.entitlement === null) return null
     return { actual: labor.entitlement, rows: labor.rows }
   }, [breakdownProject])
-
-  // 🧱 Material — rincian pengadaan internal proyek ini: estimasi PR vs
-  // purchase riil (nominal dari nota penerimaan), per nomor PR.
-  const materialPrRows = useMemo(() => {
-    if (!project) return []
-    const prs = (rows.requests || []).filter(pr => pr.project_id === project.id)
-    const prItems = rows.pr_items || []
-    const receivings = rows.receivings || []
-    return prs.map(pr => {
-      const items = prItems.filter(it => it.pr_id === pr.id)
-      const est = items.reduce((sum, it) => {
-        const p = Number(it.estimated_price)
-        const q = Number(it.quantity)
-        if (!isFinite(p) || p <= 0) return sum
-        return sum + p * (isFinite(q) && q > 0 ? q : 1)
-      }, 0)
-      let real = null
-      for (const r of receivings.filter(r => r.purchase_request_id === pr.id)) {
-        const n = parseNominalFromNote(r.note)
-        if (n !== null) real = (real || 0) + n
-      }
-      return {
-        id: pr.id,
-        pr_number: pr.pr_number || '—',
-        title: pr.title || '—',
-        status: pr.status || '—',
-        est,
-        real,
-        diff: (real !== null && est > 0) ? real - est : null
-      }
-    }).sort((a, b) => String(a.pr_number).localeCompare(String(b.pr_number), 'id', { numeric: true }))
-  }, [rows, project])
-
-  const materialPrTotals = useMemo(() => {
-    const est = materialPrRows.reduce((s, p) => s + p.est, 0)
-    const real = materialPrRows.reduce((s, p) => s + (p.real || 0), 0)
-    return { est, real, count: materialPrRows.length }
-  }, [materialPrRows])
 
   // Ringkasan margin — Project Margin (Gross Profit) murni sesuai keputusan
   // brainstorm DAT:
@@ -240,10 +214,10 @@ export default function ProjectFinance({ rows, initialDriveRows, initialPlans, i
   //   di modul Finance (Net Margin Perusahaan).
   const summary = useMemo(() => {
     const revenue = Number(drive?.revenue) || 0
-    const material = Number(drive?.cumulative_cost) || 0
+    const material = materialTotal
     const labor = Math.round(laborTotal)
-    const total = material + labor
-    const margin = revenue - total
+    const total = material === null ? null : material + labor
+    const margin = total === null ? null : revenue - total
     // FN-TARGET70 (REVIEW-03): target 70% dihitung di lib/money.js —
     // revenue*7/10 lalu dibulatkan SEKALI ke rupiah utuh, supaya angka yang
     // dibandingkan (HEMAT/OVER) sama persis dengan yang ditampilkan dan
@@ -251,13 +225,13 @@ export default function ProjectFinance({ rows, initialDriveRows, initialPlans, i
     const target = targetBudget70(revenue)
     return {
       revenue, material, labor, total, margin,
-      marginPct: revenue > 0 ? (margin / revenue) * 100 : null,
+      marginPct: revenue > 0 && margin !== null ? (margin / revenue) * 100 : null,
       target,
-      underBudget: revenue > 0 ? total <= target : null
+      underBudget: revenue > 0 && total !== null ? total <= target : null
     }
-  }, [drive, laborTotal])
+  }, [drive, laborTotal, materialTotal])
 
-  const hasDriveData = !!(drive && (summary.revenue > 0 || summary.material > 0))
+  const hasDriveData = !!(drive && summary.revenue > 0)
 
   return (
     <CompactRoot className="project-finance-compact">
@@ -328,7 +302,7 @@ export default function ProjectFinance({ rows, initialDriveRows, initialPlans, i
           )}
         </div>
         <div className="toolbar-actions">
-          <button type="button" className="outline" onClick={() => load(false)} style={{ padding: '9px 14px', fontSize: '13px' }}>
+          <button type="button" className="outline" onClick={() => { load(false); setMaterialRefresh(n => n + 1) }} style={{ padding: '9px 14px', fontSize: '13px' }}>
             ↻ Perbarui
           </button>
         </div>
@@ -363,9 +337,10 @@ export default function ProjectFinance({ rows, initialDriveRows, initialPlans, i
               <span>💰 Revenue</span>
               <strong style={{ fontSize: '22px' }}>{summary.revenue > 0 ? rupiah(summary.revenue) : '—'}</strong>
             </div>
-            <div className="card" title="Cost material kumulatif — sumber: REKAP COST 2026 via sync Google Drive">
+            <div className="card" title="Biaya dari COST ITEMS (hanya baris CONFIRMED)">
               <span>🧱 Actual Material</span>
-              <strong style={{ fontSize: '22px' }}>{drive ? rupiah(summary.material) : '—'}</strong>
+              <strong style={{ fontSize: '22px' }}>{summary.material === null ? '—' : rupiah(summary.material)}</strong>
+              {!finance?.ok && <small className="muted">{materialMessage}</small>}
             </div>
             <div className="card" title={WBS_ESTIMATE_NOTE}>
               <span>👷 {WBS_ESTIMATE_LABEL}</span>
@@ -403,7 +378,7 @@ export default function ProjectFinance({ rows, initialDriveRows, initialPlans, i
                 👷 Tukang ({laborRows.length})
               </button>
               <button type="button" className={`pill ${view === 'material' ? 'active' : ''}`} onClick={() => setView('material')}>
-                🧱 Material ({materialPrTotals.count})
+                🧱 Material {finance?.ok ? `(${finance.items.length})` : ''}
               </button>
             </div>
           </div>
@@ -425,11 +400,11 @@ export default function ProjectFinance({ rows, initialDriveRows, initialPlans, i
                         {summary.revenue > 0 ? (
                           <>
                             <b>{rupiah(summary.target)}</b>
-                            <span style={{ marginLeft: '8px', fontSize: '11px', fontWeight: 700, color: summary.underBudget ? 'var(--ok)' : 'var(--danger)' }}>
+                            {summary.underBudget !== null && <span style={{ marginLeft: '8px', fontSize: '11px', fontWeight: 700, color: summary.underBudget ? 'var(--ok)' : 'var(--danger)' }}>
                               {summary.underBudget ? '✓ HEMAT' : '⚠ OVER-BUDGET'}
-                            </span>
+                            </span>}
                             <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                              total cost saat ini {rupiah(summary.total)} (Material + Tukang)
+                              {summary.total === null ? 'Biaya material belum tersedia' : `total cost saat ini ${rupiah(summary.total)} (Material + Tukang)`}
                             </div>
                           </>
                         ) : '—'}
@@ -561,114 +536,57 @@ export default function ProjectFinance({ rows, initialDriveRows, initialPlans, i
                   <tbody>
                     <tr>
                       <td style={{ fontWeight: 600, width: '240px' }}>Cost Material Kumulatif</td>
-                      <td style={{ fontWeight: 800, fontSize: '16px' }}>{drive ? rupiah(summary.material) : '—'}</td>
+                      <td style={{ fontWeight: 800, fontSize: '16px' }}>{summary.material === null ? '—' : rupiah(summary.material)}</td>
                     </tr>
                     <tr>
                       <td style={{ fontWeight: 600 }}>Pengeluaran Minggu Ini</td>
-                      <td>{drive ? rupiah(drive.current_week_expense || 0) : '—'}</td>
+                      <td>{finance?.ok && finance.weekTotal != null ? rupiah(finance.weekTotal) : '—'}</td>
                     </tr>
                     <tr>
                       <td style={{ fontWeight: 600 }}>Sumber Data</td>
                       <td className="muted">
-                        REKAP COST 2026 — tab PROJECT SUMMARY (Google Drive)
-                        {sync?.last_synced_at ? ` · terakhir sync ${timeAgo(sync.last_synced_at)}` : ''}
+                        Finance · COST ITEMS (CONFIRMED)
+                        {finance?.ok ? ` · terakhir sync ${timeAgo(finance.syncedAt)}` : ` · ${materialMessage}`}
                       </td>
                     </tr>
                   </tbody>
                 </table>
               </div>
 
-              <div className="panel table desktop-table-view">
+              <div className="panel" style={{ marginTop: '16px', overflowX: 'auto' }}>
+                <h2>Rincian biaya material Finance</h2>
                 <table>
                   <thead>
                     <tr>
-                      <th>No. PR</th>
-                      <th>Judul Kebutuhan</th>
-                      <th>Status</th>
-                      <th style={{ textAlign: 'right' }}>Estimasi</th>
-                      <th style={{ textAlign: 'right' }}>Purchase Riil</th>
-                      <th style={{ textAlign: 'right' }}>Selisih</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {materialPrRows.length ? materialPrRows.map(p => (
-                      <tr key={p.id}>
-                        <td><b>{p.pr_number}</b></td>
-                        <td style={{ whiteSpace: 'normal', maxWidth: '220px' }}>{p.title}</td>
-                        <td><span className={`badge status-${p.status}`} style={{ fontSize: '11px' }}>{p.status}</span></td>
-                        <td style={{ textAlign: 'right' }}>{p.est > 0 ? rupiah(p.est) : '—'}</td>
-                        <td style={{ textAlign: 'right' }}>{p.real !== null ? rupiah(p.real) : '—'}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 700, color: p.diff === null ? 'var(--text-muted)' : (p.diff > 0 ? 'var(--danger)' : 'var(--ok)') }}>
-                          {p.diff === null ? '—' : rupiah(p.diff)}
-                        </td>
-                      </tr>
-                    )) : (
-                      <tr><td colSpan={6} className="empty">
-                        Belum ada Purchase Request untuk proyek ini. Rincian pengadaan muncul di sini setelah PR dibuat di modul Purchase Request.
-                      </td></tr>
-                    )}
-                  </tbody>
-                  {materialPrRows.length > 0 && (
-                    <tfoot>
-                      <tr style={{ background: 'var(--olive-50)', fontWeight: 800 }}>
-                        <td colSpan={3} style={{ textAlign: 'right' }}>TOTAL</td>
-                        <td style={{ textAlign: 'right' }}>{materialPrTotals.est > 0 ? rupiah(materialPrTotals.est) : '—'}</td>
-                        <td style={{ textAlign: 'right' }}>{materialPrTotals.real > 0 ? rupiah(materialPrTotals.real) : '—'}</td>
-                        <td></td>
-                      </tr>
-                    </tfoot>
-                  )}
-                </table>
-              </div>
-
-              {/* ============================================================
-                  RINCIAN COST AKTUAL PER NOTA (t_da4a9ef8 Tahap B/B2)
-                  ============================================================
-                  Sumber: receiving_items (nota belanja yang SUDAH DIBELI).
-                  - alokasi PER BARIS/qty, bukan total header ke semua proyek;
-                  - baris tanpa proyek / tanpa harga TIDAK dihitung sebagai
-                    biaya proyek ini (muncul di daftar celah di bawah);
-                  - upah = hak tercatat (tukang_projects), kasbon/pelunasan
-                    adalah pembayaran atas hak yang sama -> tidak dijumlahkan;
-                  - saldo upah per proyek = null (pembayaran di sumber bersifat
-                    per tukang) -> ditulis "belum teralokasi", bukan Rp 0;
-                  - revenue/rasio/margin TIDAK dihitung di sini (masih HOLD). */}
-              <div className="panel" style={{ marginTop: '16px' }}>
-                <h2>🧾 Rincian Cost Aktual — nota per proyek</h2>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>No. Nota</th>
-                      <th>Vendor</th>
+                      <th>Barang</th>
                       <th>Tanggal</th>
-                      <th>Baris</th>
-                      <th style={{ textAlign: 'right' }}>Alokasi proyek ini</th>
-                      <th style={{ textAlign: 'right' }}>Total nota</th>
+                      <th>Referensi</th>
+                      <th style={{ textAlign: 'right' }}>Jumlah</th>
+                      <th style={{ textAlign: 'right' }}>Biaya</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {breakdownProject && breakdownProject.material.notes.length ? breakdownProject.material.notes.map((n, i) => (
-                      <tr key={`${n.noteId}-${i}`}>
-                        <td><b>{n.invoiceNo || '—'}</b></td>
-                        <td>{n.vendorName || '—'}</td>
-                        <td>{n.date || '—'}</td>
-                        <td>{n.itemCount}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 700 }}>{rupiah(n.allocated)}</td>
-                        <td style={{ textAlign: 'right' }}>{rupiah(n.noteTotal)}</td>
+                    {finance?.ok && finance.items.length ? finance.items.map(item => (
+                      <tr key={item.cost_id}>
+                        <td><b>{item.item_name || '—'}</b></td>
+                        <td>{item.cost_date || '—'}</td>
+                        <td style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
+                          {item.warehouse_transfer_id ? 'Stok WS · ' : ''}{item.document_ref || item.purchase_ref || item.cost_id}
+                        </td>
+                        <td style={{ textAlign: 'right' }}>{item.quantity ?? '—'}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 700 }}>{rupiah(item.amount)}</td>
                       </tr>
                     )) : (
-                      <tr><td colSpan={6} className="empty">
-                        Belum ada nota belanja yang teralokasi ke proyek ini. Angka ini tidak diisi 0 —
-                        artinya belum ada catatan nota (bukan "biaya nol").
+                      <tr><td colSpan={5} className="empty">
+                        {finance?.ok ? 'Belum ada biaya material terkonfirmasi untuk proyek ini.' : materialMessage}
                       </td></tr>
                     )}
                   </tbody>
-                  {breakdownProject && breakdownProject.material.notes.length > 0 && (
+                  {finance?.ok && finance.items.length > 0 && (
                     <tfoot>
                       <tr style={{ background: 'var(--olive-50)', fontWeight: 800 }}>
                         <td colSpan={4} style={{ textAlign: 'right' }}>TOTAL MATERIAL TERCATAT</td>
-                        <td style={{ textAlign: 'right' }}>{rupiah(breakdownProject.material.total || 0)}</td>
-                        <td></td>
+                        <td style={{ textAlign: 'right' }}>{rupiah(summary.material)}</td>
                       </tr>
                     </tfoot>
                   )}
@@ -695,36 +613,7 @@ export default function ProjectFinance({ rows, initialDriveRows, initialPlans, i
                       {g.count ? ` (${g.count} baris)` : ''}
                     </li>
                   ))}
-                  <li>Revenue, rasio cost/revenue, dan margin final masih HOLD sesuai arahan DAT.</li>
                 </ul>
-              </div>
-
-              {/* Kartu mobile */}
-              <div className="mobile-cards-view">
-                <div className="panel">
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>Cost Material (Drive):</span><b>{drive ? rupiah(summary.material) : '—'}</b>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '6px' }}>
-                    <span>Minggu Ini:</span><span>{drive ? rupiah(drive.current_week_expense || 0) : '—'}</span>
-                  </div>
-                </div>
-                {materialPrRows.length ? materialPrRows.map(p => (
-                  <div className="mobile-card" key={p.id}>
-                    <div className="mobile-card-header">
-                      <div>
-                        <b className="mobile-card-title">{p.pr_number}</b>
-                        <div className="mobile-card-sub">{p.title}</div>
-                      </div>
-                    </div>
-                    <div className="mobile-card-body">
-                      <div className="mobile-card-row"><span className="mobile-label">Status:</span><span className="mobile-val">{p.status}</span></div>
-                      <div className="mobile-card-row"><span className="mobile-label">Estimasi:</span><span className="mobile-val">{p.est > 0 ? rupiah(p.est) : '—'}</span></div>
-                      <div className="mobile-card-row"><span className="mobile-label">Purchase Riil:</span><span className="mobile-val" style={{ fontWeight: 700 }}>{p.real !== null ? rupiah(p.real) : '—'}</span></div>
-                      <div className="mobile-card-row"><span className="mobile-label">Selisih:</span><span className="mobile-val" style={{ fontWeight: 700, color: p.diff === null ? 'var(--text-muted)' : (p.diff > 0 ? 'var(--danger)' : 'var(--ok)') }}>{p.diff === null ? '—' : rupiah(p.diff)}</span></div>
-                    </div>
-                  </div>
-                )) : <div className="panel empty">Belum ada Purchase Request untuk proyek ini.</div>}
               </div>
             </>
           )}
