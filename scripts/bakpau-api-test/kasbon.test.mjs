@@ -37,6 +37,48 @@ async function invoke(factory, { payload = body, credential = kasbon, env = conf
   return { r, calls }
 }
 
+test('ops key can edit kasbon; create-only key cannot', async () => {
+  const ops = key('syntheticops', 'kasbon:read+kasbon:create+kasbon:update')
+  const env = { ...config, BAKPAU_API_TOKENS: `${config.BAKPAU_API_TOKENS},${ops.entry}` }
+  const payload = { action: 'update', idempotencyKey: body.idempotencyKey,
+    id: body.idempotencyKey, expectedUpdatedAt: '2026-11-27T10:00:00+00:00', nominal: 120000 }
+  const rpc = async (fn, args) => {
+    assert.equal(fn, 'bakpau_update_kasbon')
+    assert.equal(args.p_patch.nominal, 120000)
+    return { data: { status: 'updated', id: body.idempotencyKey, updated_at: payload.expectedUpdatedAt }, error: null }
+  }
+  const allow = await invoke(api.createBakpauKasbonHandler, { payload, credential: ops, env, rpc })
+  assert.equal(allow.r.statusCode, 200)
+  const deny = await invoke(api.createBakpauKasbonHandler, { payload, env })
+  assert.equal(deny.r.statusCode, 403)
+  assert.equal(deny.calls, 0)
+})
+
+test('read scope only lists allowed worker fields and KASBON rows', async () => {
+  const read = key('syntheticread', 'kasbon:read')
+  const env = { BAKPAU_API_TOKENS: read.entry }
+  for (const [action, table, columns] of [
+    ['workers', 'upah_tukang', 'kode,nama,aktif'],
+    ['list', 'upah_kasbon', 'id,tanggal,nominal,metode,deskripsi,bukti,updated_at,upah_tukang!inner(kode,nama)']
+  ]) {
+    const r = res()
+    const filters = []
+    const db = { from(t) { assert.equal(t, table); return this }, select(s) { assert.equal(s, columns); return this },
+      eq(k, v) { filters.push([k, v]); return this }, order() { return this },
+      async range(a, b) { assert.deepEqual([a, b], [0, 1]); return { data: [{ id: 'a' }, { id: 'b' }] } } }
+    await api.createBakpauKasbonHandler({ env, rateLimiter: createRateLimiter(), getServerClient: () => db })(
+      { method: 'POST', headers: { authorization: read.header }, body: { action, tukangKode: 'demo', limit: 1 } }, r)
+    assert.equal(r.statusCode, 200)
+    assert.deepEqual(r.body, { ok: true, rows: [{ id: 'a' }], nextOffset: 1 })
+    assert.deepEqual(filters, action === 'workers' ? [['kode', 'demo']] : [['jenis', 'KASBON'], ['upah_tukang.kode', 'demo']])
+  }
+  for (const action of ['create', 'update', 'delete']) {
+    const { r, calls } = await invoke(api.createBakpauKasbonHandler, { credential: read, env, payload: { action } })
+    assert.equal(r.statusCode, action === 'delete' ? 422 : 403)
+    assert.equal(calls, 0)
+  }
+})
+
 test('scoped key adds only kasbon and returns exact committed id', async () => {
   const { r, calls } = await invoke(api.createBakpauKasbonHandler)
   assert.equal(calls, 1)

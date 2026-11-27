@@ -8,8 +8,8 @@
 //
 // KONTRAK KEAMANAN CLIENT:
 //   * Base URL DIKUNCI ke HTTPS. Skema lain (http/file/ftp) DITOLAK.
-//   * Token HANYA dari env `BAKPAU_API_TOKEN` — tidak pernah argumen CLI,
-//     tidak pernah URL, tidak pernah dicetak. `--token` sengaja tidak ada.
+//   * Token dari `BAKPAU_API_TOKEN` untuk pembelian; `BAKPAU_KASBON_API_TOKEN`
+//     khusus kasbon. Tidak pernah argumen CLI, URL, atau keluaran log.
 //   * Perintah adalah DAFTAR PUTIH (lihat COMMANDS). Tidak ada perintah
 //     "query bebas"/"SQL".
 //   * Timeout dan retry TERBATAS. Retry HANYA untuk READ dan untuk
@@ -34,6 +34,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseEnv } from 'node:util'
 
 const ENV_BASE = 'BAKPAU_API_BASE_URL'
 const ENV_TOKEN = 'BAKPAU_API_TOKEN'
@@ -261,7 +262,17 @@ async function main(argv) {
     throw new UsageError(`perintah "${command}" tidak dikenal. Pilihan: ${COMMANDS.join(', ')}`)
   }
 
-  const cfg = loadConfig(process.env, { tokenName: command === 'kasbon' ? ENV_KASBON_TOKEN : ENV_TOKEN })
+  let env = process.env
+  if (command === 'kasbon' && env.HERMES_HOME && (!env[ENV_BASE] || !env[ENV_KASBON_TOKEN])) {
+    try {
+      const profile = parseEnv(fs.readFileSync(path.join(env.HERMES_HOME, '.env'), 'utf8'))
+      env = { ...env, [ENV_BASE]: env[ENV_BASE] || profile[ENV_BASE],
+        [ENV_KASBON_TOKEN]: env[ENV_KASBON_TOKEN] || profile[ENV_KASBON_TOKEN] }
+    } catch (error) {
+      if (error?.code !== 'ENOENT') throw new ConfigError('Konfigurasi profil aktif tidak bisa dibaca.')
+    }
+  }
+  const cfg = loadConfig(env, { tokenName: command === 'kasbon' ? ENV_KASBON_TOKEN : ENV_TOKEN })
 
   if (command === 'doctor') {
     // TIDAK melakukan request; hanya memastikan konfigurasi terbaca & aman.
@@ -313,9 +324,14 @@ async function main(argv) {
     const requestId = crypto.randomUUID()
     try {
       const { status, body } = await postOnce(cfg, '/api/bakpau/v1/kasbon', payload, requestId)
-      const accepted = (status === 201 || status === 200) && body?.ok === true && typeof body.id === 'string'
-      out = { httpStatus: status, accepted, id: accepted ? body.id : undefined,
-        replayed: accepted ? status === 200 : undefined, code: accepted ? undefined : (body?.code || 'kasbon_save_unconfirmed'), requestId }
+      const reading = payload.action === 'workers' || payload.action === 'list'
+      const accepted = body?.ok === true && (reading
+        ? status === 200 && Array.isArray(body.rows)
+        : (status === 201 || status === 200) && typeof body.id === 'string')
+      out = { httpStatus: status, accepted, requestId,
+        ...(accepted ? (reading ? { rows: body.rows, nextOffset: body.nextOffset }
+          : { id: body.id, updatedAt: body.updatedAt, replayed: body.replayed === true })
+          : { code: body?.code || 'kasbon_request_unconfirmed' }) }
     } catch {
       out = { accepted: false, code: 'transport_unknown', requestId }
     }
