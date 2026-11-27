@@ -63,6 +63,15 @@ baca semua"; itu justru menghapus satu-satunya batas yang tersisa.
 Tanpa keduanya, create menjawab `503 atomic_rpc_unavailable` dan **nol baris
 ditulis**. Tidak ada fallback multipart.
 
+## Akses lintas modul (`POST /api/bakpau/v1/app`)
+
+- Tambahkan `app:read+app:write+app:delete` pada **entri yang sama** di `BAKPAU_API_TOKENS`. Pertahankan hash, key ID, scope yang sudah ada, dan token lain. Jangan membuat entri kedua dengan key ID yang sama.
+- Ia juga bisa memakai endpoint Purchasing yang sudah ada jika entri yang sama memiliki `purchasing:read+purchasing:create+purchasing:edit`; buat/koreksi nota tetap mengikuti saklar Purchasing masing-masing.
+- `BAKPAU_API_APP_WRITES_ENABLED=true` membuka mutasi di `/app`; tanpa nilai persis ini, hanya baca yang berjalan. `app:delete` tidak tersirat oleh `app:write`.
+- `BAKPAU_API_APP_ACTOR_ID` adalah UUID profil operasional khusus Bakpau (role admin), hanya dikonfigurasi di server. Dibutuhkan khusus oleh mutasi Serah Terima dan Closing yang memakai RPC beridentitas. Jangan memakai kredensial atau identitas admin manusia sebagai pengganti.
+- Terapkan migrasi Compact Ops dan `2026-11-27_project_finance_cost_items.sql` sebelum `2026-11-27_bakpau_app_access.sql`. Cocokkan migrasi setiap modul, termasuk Invoice. Endpoint menggunakan service key **di server saja**, dengan daftar resource dan kolom tetap. Rute Purchasing baca yang lama tetap memakai key yang tunduk pada RLS.
+- Setelah deploy, uji `app catalog` dan baca satu entri sebelum mengaktifkan saklar mutasi. Menonaktifkan saklar menghentikan tulis `/app`; `BAKPAU_API_REVOKED` mencabut key di seluruh rute Bakpau.
+
 ## Klien (profil bakpau-finance)
 
 | Nama | Isi |

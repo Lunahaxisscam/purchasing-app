@@ -35,6 +35,7 @@ REL_FILES = [
     'modules/receivings/purchaseSave.js',
     'modules/receivings/purchaseLogic.js',
     'modules/requests/leanRequest.js',
+    'modules/sales-invoice/contract.js',
 ]
 for f in sorted(os.listdir(os.path.join(REPO, 'lib', 'bakpau'))):
     if f.endswith('.js'):

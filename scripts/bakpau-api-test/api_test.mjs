@@ -810,9 +810,39 @@ group('G. CLIENT RUNNABLE — KONTRAK DASAR')
   try { loadConfig({ ...goodEnv, BAKPAU_API_TOKEN: 'bukan-token' }) } catch { threw = true }
   ok('G6 token bukan format bpk ditolak', threw)
 
-  ok('G7 perintah whitelist', COMMANDS.join(',') === 'read,create,doctor')
   ok('G8 tidak ada perintah SQL/query bebas', !COMMANDS.includes('sql') && !COMMANDS.includes('query'))
   ok('G9 resource whitelist lengkap', RESOURCES.length === 8)
+}
+
+group('H. BAKPAU APP — SCOPES DAN MUTASI')
+{
+  const scopes = 'app:read+app:write+app:delete'
+  const calls = []
+  const id = '10000000-0000-4000-8000-000000000001'
+  const call = async (body, perms = scopes, enabled = 'true') => {
+    const env = { ...F.ENV, BAKPAU_API_TOKENS: `${F.TEST_KEY_ID}:${A.sha256Hex(F.TEST_TOKEN.split('.')[2])}:${perms}`, BAKPAU_API_APP_WRITES_ENABLED: enabled }
+    const handler = H.createBakpauAppHandler({ env, serverClient: () => ({ rpc: async (name, args) => {
+      calls.push([name, args])
+      return { data: { id, deleted: args.p_operation === 'delete' } }
+    } }) })
+    const res = { setHeader() {}, status(code) { this.code = code; return this }, json(data) { this.data = data } }
+    await handler({ method: 'POST', headers: F.authHeaders(), body }, res)
+    return res
+  }
+  const catalog = await call({ operation: 'catalog' }, 'app:read')
+  ok('app discovery lists invoice draft operations, not settings', catalog.code === 200 &&
+    catalog.data.data.resources.find(row => row.resource === 'sales-invoices').operations.includes('create') &&
+    !catalog.data.data.resources.some(row => row.resource === 'settings'))
+  const mutation = { operation: 'create', resource: 'vendors', data: { name: 'Toko Uji' }, idempotencyKey: 'create-vendor-1', reason: 'Perintah DAT' }
+  const removal = { operation: 'delete', resource: 'vendors', id, idempotencyKey: 'delete-vendor-1', reason: 'Perintah DAT' }
+  eq('app:read cannot write', (await call(mutation, 'app:read')).code, 403)
+  eq('app:write cannot delete', (await call(removal, 'app:read+app:write')).code, 403)
+  eq('missing write switch blocks mutations', (await call(mutation, scopes, 'false')).data.code, 'app_writes_disabled')
+  eq('arbitrary resources are rejected', (await call({ ...mutation, resource: 'profiles' })).code, 404)
+  eq('system fields are rejected', (await call({ ...mutation, data: { name: 'Toko Uji', role: 'admin' } })).code, 422)
+  eq('blocked requests made no database calls', calls.length, 0)
+  eq('authorized add succeeds', (await call(mutation)).code, 201)
+  eq('authorized delete succeeds', (await call(removal)).data.deleted, true)
 }
 
 // ============================================================

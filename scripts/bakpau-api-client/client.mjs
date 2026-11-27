@@ -46,7 +46,7 @@ const DEFAULTS = Object.freeze({
   maxBodyBytes: 256 * 1024
 })
 
-export const COMMANDS = Object.freeze(['read', 'warehouse-issue', 'create', 'doctor'])
+export const COMMANDS = Object.freeze(['read', 'warehouse-issue', 'create', 'app', 'doctor'])
 
 export const RESOURCES = Object.freeze([
   'masters/projects', 'masters/materials', 'masters/vendors',
@@ -313,7 +313,14 @@ async function main(argv) {
     return 0
   }
 
-  // create
+  if (command === 'app' && opts._[0] === 'catalog' && Object.keys(opts).length === 1 && opts._.length === 1) {
+    opts._ = []
+    opts.json = '{"operation":"catalog"}'
+  }
+  if (command === 'app' && (opts._.length || Object.keys(opts).some(k => !['_', 'file', 'json'].includes(k)) ||
+      ('file' in opts && (!opts.file || 'json' in opts)) || ('json' in opts && !opts.json))) {
+    throw new UsageError('Pemakaian: app catalog | app --file <payload.json> | app --json <json> | app < payload.json')
+  }
   let payload
   if (opts.file) {
     const p = path.resolve(opts.file)
@@ -325,6 +332,18 @@ async function main(argv) {
     const chunks = []
     for await (const c of process.stdin) chunks.push(c)
     payload = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
+  }
+  if (command === 'app') {
+    const requestId = crypto.randomUUID()
+    let result
+    try {
+      result = await postOnce(cfg, '/api/bakpau/v1/app', payload, requestId)
+    } catch (err) {
+      throw new RemoteError(`gagal menghubungi server: ${err?.message || err}`, { requestId })
+    }
+    const ok = result.status >= 200 && result.status < 300 && result.body?.ok === true
+    process.stdout.write(JSON.stringify({ status: result.status, ...result.body, ok, requestId }, null, 2) + '\n')
+    return ok ? 0 : 3
   }
   const out = await createPurchase(cfg, payload, { log })
   process.stdout.write(JSON.stringify(out, null, 2) + '\n')

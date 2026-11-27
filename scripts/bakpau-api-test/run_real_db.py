@@ -88,7 +88,7 @@ print('\n=== 4. Sandbox modul aplikasi VERBATIM ===')
 if os.path.exists(SB):
     shutil.rmtree(SB)
 
-REL_FILES = ['lib/purchaseNote.js', 'modules/requests/leanRequest.js']
+REL_FILES = ['lib/purchaseNote.js', 'modules/requests/leanRequest.js', 'modules/sales-invoice/contract.js']
 for root, dirs, files in os.walk(os.path.join(REPO, 'modules', 'receivings')):
     dirs.sort()
     for f in sorted(files):

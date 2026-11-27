@@ -122,9 +122,7 @@ sudah valid. Itu disengaja. Bakpau boleh menyiapkan payload dan menguji
 
 ## 6. Batas yang tetap berlaku
 
-* Tidak ada akses SQL, admin, user-listing, role/password, DDL, delete,
-  invoice, payment, atau handover otomatis lewat token ini.
-* Tidak ada tabel bebas: hanya 8 resource di kontrak.
+* Endpoint Purchasing lama tidak menerima SQL, DDL, user-listing, role/password, atau operasi di luar kontraknya. Untuk izin lintas modul yang terpisah, lihat bagian 8.
 * Tidak mengubah parser menjadi fuzzy project name.
 * Notifikasi hasil hanya ke Telegram DM DAT (bukan WA, bukan Novi).
 * File asli tidak dipindah/diarsipkan oleh API.
@@ -138,3 +136,18 @@ sudah valid. Itu disengaja. Bakpau boleh menyiapkan payload dan menguji
 **Aktivasi:** pastikan migrasi Compact Ops 24 Okt sudah aktif, terapkan migrasi `2026-11-27_project_finance_cost_items.sql`, lalu jalankan daemon Drive dengan kedua modul Python (`drive_cost_sync.py` dan `project_finance_items.py`) dan env `DRIVE_SYNC_PROJECT_FINANCE_ITEMS=1`. Verifikasi header/format aktual `COST ITEMS` dan satu sinkronisasi berhasil sebelum deploy UI. Scope Finance hanya untuk token Bakpau yang berwenang; service key tetap di server, hanya dipakai endpoint ini untuk memanggil RPC satu transfer. Endpoint baca Purchasing lama tetap tunduk pada RLS. Pada Hermes, gunakan CLI terbaru dan instruksi pencatatan di atas. Uji ulang satu ID dua kali; hanya satu biaya boleh muncul.
 
 Tombol **Perbarui** di Project Finance membaca ulang hasil sync terakhir. Untuk meminta sync dari Google Sheets, gunakan **Finance → Cost Drive → Refresh dari Drive**. Bila suatu snapshot ditolak karena referensi ganda atau data tidak sah, snapshot terakhir tetap utuh; cek status sync dan koreksi baris di Sheet.
+
+## 8. Operasi lintas modul atas instruksi DAT
+
+`node scripts/bakpau-api-client/client.mjs app catalog` menampilkan resource, filter, field, dan operasi yang tersedia. Kirim payload dengan `app --file <payload.json>` atau lewat stdin. Contoh bentuk payload tambah draf:
+
+```json
+{"operation":"create","resource":"purchase-requests","data":{"title":"Pengadaan plywood"},"reason":"Instruksi DAT: siapkan draf PR plywood","idempotencyKey":"pr-plywood-001"}
+```
+
+Gunakan ID tepat dari `list`/`get`. Untuk `update` kirim `id` dan hanya field yang diubah; untuk `delete` kirim `id` tanpa `data`. Sertakan `reason` dan `idempotencyKey` untuk setiap mutasi. Saat hasil tidak pasti, ulangi payload dan key yang sama; jangan membuat transaksi kedua. `409` berarti ada konflik atau catatan terkunci: periksa status, jangan mencoba menghapus relasinya untuk memaksa.
+
+- Master proyek, vendor, material, CRM, draf PR/baris, Budgeting, draf invoice, dan entri Upah & Kasbon yang belum terikat totalan mendukung tambah/edit/hapus sesuai katalog. Entri dengan dependensi tidak dihapus otomatis.
+- Nota lewat `/purchases` dan `/purchases/edit` (koreksi/void baris). Stok aktual berubah lewat Serah Terima FIFO, bukan lewat edit material. Serah Terima final dan snapshot closing tidak bisa ditimpa atau dihapus. Invoice terbit hanya bisa dibatalkan jika statusnya mengizinkan; penerbitan dan pembayaran tetap lewat alur Invoice.
+- Finance/Project Finance membaca snapshot. Koreksi biaya di sumber `COST ITEMS` dan sinkronkan; `/app` tidak menulis ke Google Sheets. Totalan memakai alur Upah & Kasbon. Menu turunan dan Settings bukan resource CRUD.
+
