@@ -150,7 +150,7 @@ Gunakan ID tepat dari `list`/`get`. Untuk `update` kirim `id` dan hanya field ya
 - Master proyek, vendor, material, CRM, draf PR/baris, Budgeting, draf invoice, dan entri upah yang belum terikat totalan mendukung tambah/edit/hapus sesuai katalog. Entri dengan dependensi tidak dihapus otomatis.
   Kasbon hanya bisa dibaca lewat `/app`. Untuk mencari tukang, membaca riwayat kasbon, mencatat kasbon, atau mengoreksi kasbon yang belum masuk totalan (termasuk draf), gunakan `POST /api/bakpau/v1/kasbon` atau `client.mjs kasbon --file <payload.json>` dengan `BAKPAU_API_TOKEN` yang sama. Pelunasan, penghapusan kasbon, dan totalan tidak tersedia lewat endpoint kasbon.
 - Nota lewat `/purchases` dan `/purchases/edit` (koreksi/void baris). Stok aktual berubah lewat Serah Terima FIFO, bukan lewat edit material. Serah Terima final dan snapshot closing tidak bisa ditimpa atau dihapus. Invoice terbit hanya bisa dibatalkan jika statusnya mengizinkan; penerbitan dan pembayaran tetap lewat alur Invoice.
-- Finance/Project Finance membaca snapshot. Koreksi biaya di sumber `COST ITEMS` dan sinkronkan; `/app` tidak menulis ke Google Sheets. Totalan memakai alur Upah & Kasbon. Menu turunan dan Settings bukan resource CRUD.
+- Finance/Project Finance membaca snapshot. Koreksi biaya di sumber `COST ITEMS` dan sinkronkan; `/app` tidak menulis ke Google Sheets. Totalan bisa dibuat sebagai draf (§10). Menu turunan dan Settings bukan resource CRUD.
 
 ## 9. Catat dan koreksi kasbon tukang
 
@@ -159,4 +159,16 @@ Gunakan ID tepat dari `list`/`get`. Untuk `update` kirim `id` dan hanya field ya
 3. Untuk koreksi, kirim `action: "update"`, `id`, `expectedUpdatedAt` dari `updated_at` (salin persis), UUID v4 baru untuk tindakan koreksi, dan hanya field yang berubah: `tanggal`, `nominal`, `metode`, `deskripsi`, atau `bukti`. Jika `record_changed`, baca ulang sebelum memutuskan. Jika `kasbon_linked`, lanjutkan lewat operator, bukan lewat API.
 
 Simpan UUID per tindakan. Jika hasil belum jelas, kirim ulang payload dan UUID yang sama; UUID berbeda tidak mencegah duplikat. Jangan laporkan sukses sebelum CLI mengembalikan `accepted: true` dengan ID. Untuk koreksi, baca kembali baris itu sebelum melaporkan nilai akhirnya.
+
+## 10. Buat draf Totalan upah
+
+Gunakan `POST /api/bakpau/v1/app` atau `client.mjs app --file <payload.json>` dengan `BAKPAU_API_TOKEN` yang sama (`app:read` dan `app:write`). Ambil ID tukang dari `upah-workers`, ID proyek dari `upah-projects` (bukan master `projects`), dan ID kasbon dari `upah-kasbon`. Gunakan hanya proyek selesai, belum diarsipkan, dan belum ditotal untuk tukang tersebut. Pilih hanya entri KASBON yang belum terpotong dengan tanggal paling lambat tanggal Totalan; kosongkan `kasbon_ids` jika tidak ada potongan.
+
+```json
+{"operation":"create","resource":"upah-totalan","data":{"tukang_id":"10000000-0000-4000-8000-000000000001","tanggal":"2026-11-30","project_ids":["10000000-0000-4000-8000-000000000002"],"kasbon_ids":[]},"reason":"Instruksi DAT: siapkan draf Totalan","idempotencyKey":"totalan-draft-001"}
+```
+
+Server menentukan nomor dan menghitung upah serta potongan dari data tersimpan. Hasil memuat ID, nomor, nilai bersih, dan `final: false`; `pembayaran_aktual` dimulai dari nol. API tidak bisa mengubah, menghapus, finalisasi, atau mencatat pembayaran dan penyesuaian Totalan. Baca ulang lewat `get` menggunakan ID hasil `create`. Jika respons tidak pasti, ulangi payload dan `idempotencyKey` yang sama.
+
+Untuk aktivasi, pasang migrasi `2026-11-30_bakpau_totalan_draft.sql` setelah skema Upah & Kasbon dan ledger `bakpau_app_events` tersedia, sebelum merilis API. Migrasi akan menolak data lama yang menautkan proyek atau kasbon yang sama ke lebih dari satu Totalan; rekonsiliasi duplikat terlebih dahulu jika ada.
 

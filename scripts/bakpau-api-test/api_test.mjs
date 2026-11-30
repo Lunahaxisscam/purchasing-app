@@ -834,6 +834,19 @@ group('H. BAKPAU APP — SCOPES DAN MUTASI')
     catalog.data.data.resources.find(row => row.resource === 'sales-invoices').operations.includes('create') &&
     !catalog.data.data.resources.some(row => row.resource === 'settings'))
   eq('app catalog lists kasbon as read-only', catalog.data.data.resources.find(row => row.resource === 'upah-kasbon')?.operations.join(','), 'list,get')
+  const totalan = catalog.data.data.resources.find(row => row.resource === 'upah-totalan')
+  eq('app catalog only allows list, get and create for totalan', totalan?.operations, ['list', 'get', 'create'])
+  const draft = { operation: 'create', resource: 'upah-totalan', reason: 'Siapkan draf atas instruksi DAT',
+    idempotencyKey: 'totalan-draft-1', data: { tukang_id: id, tanggal: '2026-11-27', project_ids: ['10000000-0000-4000-8000-000000000002'] } }
+  eq('app:read cannot create totalan', (await call(draft, 'app:read')).code, 403)
+  eq('write switch also blocks totalan', (await call(draft, scopes, 'false')).data.code, 'app_writes_disabled')
+  for (const data of [{ final: true }, { pembayaran_aktual: 1000 }, { total_upah: 1000 },
+    { project_ids: [id, id] }, { project_ids: [] }, { kasbon_ids: null }, { tanggal: '2026-02-30' }]) {
+    eq(`totalan rejects ${JSON.stringify(data)}`, (await call({ ...draft, data: { ...draft.data, ...data } })).code, 422)
+  }
+  for (const operation of ['update', 'delete']) {
+    eq(`app cannot ${operation} totalan`, (await call({ ...draft, operation, id })).code, 405)
+  }
   const mutation = { operation: 'create', resource: 'vendors', data: { name: 'Toko Uji' }, idempotencyKey: 'create-vendor-1', reason: 'Perintah DAT' }
   const removal = { operation: 'delete', resource: 'vendors', id, idempotencyKey: 'delete-vendor-1', reason: 'Perintah DAT' }
   eq('app:read cannot write', (await call(mutation, 'app:read')).code, 403)
@@ -851,6 +864,7 @@ group('H. BAKPAU APP — SCOPES DAN MUTASI')
   eq('blocked requests made no database calls', calls.length, 0)
   eq('authorized add succeeds', (await call(mutation)).code, 201)
   eq('authorized delete succeeds', (await call(removal)).data.deleted, true)
+  eq('same app:write scope can create totalan without app:delete', (await call(draft, 'app:read+app:write')).code, 201)
 }
 
 // ============================================================
