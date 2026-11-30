@@ -8,8 +8,8 @@
 //
 // KONTRAK KEAMANAN CLIENT:
 //   * Base URL DIKUNCI ke HTTPS. Skema lain (http/file/ftp) DITOLAK.
-//   * `BAKPAU_API_TOKEN` untuk pembelian; `BAKPAU_KASBON_API_TOKEN` khusus
-//     kasbon. Token tidak pernah menjadi argumen CLI, URL, atau keluaran log.
+//   * `BAKPAU_API_TOKEN` dipakai semua perintah. Token tidak pernah menjadi
+//     argumen CLI, URL, atau keluaran log.
 //   * Perintah adalah DAFTAR PUTIH (lihat COMMANDS). Tidak ada perintah
 //     "query bebas"/"SQL".
 //   * Timeout dan retry TERBATAS. Retry HANYA untuk READ dan untuk
@@ -39,7 +39,6 @@ import * as util from 'node:util'
 
 const ENV_BASE = 'BAKPAU_API_BASE_URL'
 const ENV_TOKEN = 'BAKPAU_API_TOKEN'
-const ENV_KASBON_TOKEN = 'BAKPAU_KASBON_API_TOKEN'
 const ENV_TIMEOUT = 'BAKPAU_API_TIMEOUT_MS'
 
 const DEFAULTS = Object.freeze({
@@ -83,11 +82,11 @@ class RemoteError extends Error {
 // ------------------------------------------------------------
 // Konfigurasi: hanya dari env. Nilai TIDAK pernah dicetak.
 // ------------------------------------------------------------
-export function loadConfig(env = process.env, { tokenName = ENV_TOKEN } = {}) {
+export function loadConfig(env = process.env) {
   const baseRaw = String(env[ENV_BASE] || '').trim()
-  const token = String(env[tokenName] || '').trim()
+  const token = String(env[ENV_TOKEN] || '').trim()
   if (!baseRaw) throw new ConfigError(`${ENV_BASE} belum diset.`)
-  if (!token) throw new ConfigError(`${tokenName} belum diset.`)
+  if (!token) throw new ConfigError(`${ENV_TOKEN} belum diset.`)
 
   let url
   try { url = new URL(baseRaw) } catch { throw new ConfigError(`${ENV_BASE} bukan URL yang sah.`) }
@@ -109,7 +108,7 @@ export function loadConfig(env = process.env, { tokenName = ENV_TOKEN } = {}) {
 
   const parts = token.split('.')
   if (parts.length !== 3 || parts[0] !== 'bpk' || parts[2].length < 32) {
-    throw new ConfigError(`${tokenName} tidak berformat bpk.<keyId>.<secret>.`)
+    throw new ConfigError(`${ENV_TOKEN} tidak berformat bpk.<keyId>.<secret>.`)
   }
 
   const t = Number(env[ENV_TIMEOUT] || DEFAULTS.timeoutMs)
@@ -263,17 +262,17 @@ async function main(argv) {
   }
 
   let env = process.env
-  if (command === 'kasbon' && env.HERMES_HOME && (!env[ENV_BASE] || !env[ENV_KASBON_TOKEN])) {
-    if (typeof util.parseEnv !== 'function') throw new ConfigError('Gunakan Node 22+ untuk membaca .env profil, atau set konfigurasi kasbon di environment.')
+  if (env.HERMES_HOME && (!env[ENV_BASE] || !env[ENV_TOKEN])) {
+    if (typeof util.parseEnv !== 'function') throw new ConfigError('Gunakan Node 22+ untuk membaca .env profil, atau set konfigurasi Bakpau di environment.')
     try {
       const profile = util.parseEnv(fs.readFileSync(path.join(env.HERMES_HOME, '.env'), 'utf8'))
       env = { ...env, [ENV_BASE]: env[ENV_BASE] || profile[ENV_BASE],
-        [ENV_KASBON_TOKEN]: env[ENV_KASBON_TOKEN] || profile[ENV_KASBON_TOKEN] }
+        [ENV_TOKEN]: env[ENV_TOKEN] || profile[ENV_TOKEN] }
     } catch (err) {
       if (err?.code !== 'ENOENT') throw new ConfigError('Konfigurasi profil aktif tidak bisa dibaca.')
     }
   }
-  const cfg = loadConfig(env, { tokenName: command === 'kasbon' ? ENV_KASBON_TOKEN : ENV_TOKEN })
+  const cfg = loadConfig(env)
 
   if (command === 'doctor') {
     // TIDAK melakukan request; hanya memastikan konfigurasi terbaca & aman.

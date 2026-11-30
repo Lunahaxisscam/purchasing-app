@@ -74,17 +74,16 @@ ditulis**. Tidak ada fallback multipart.
 
 ## Kasbon tukang (`POST /api/bakpau/v1/kasbon`)
 
-- Gunakan entri token terpisah di `BAKPAU_API_TOKENS`: `<keyId>:<sha256 dari secret>:kasbon:read+kasbon:create+kasbon:update`. Jangan mengganti token pembelian atau menggabungkan scope pembelian dengan token kasbon. Token lama tetap digunakan untuk Purchasing.
+- Tambahkan `kasbon:read+kasbon:create+kasbon:update` pada entri Bakpau yang sudah ada di `BAKPAU_API_TOKENS`. `BAKPAU_API_TOKEN` yang sama dipakai untuk Purchasing dan Kasbon; entri milik integrasi lain tidak berubah.
 - `BAKPAU_API_KASBON_ENABLED=true` membuka tambah dan koreksi; tanpa nilai persis ini, hanya baca yang berjalan. `/app` tidak dapat menambah, mengoreksi, atau menghapus kasbon meskipun izin dan flag tulis `/app` aktif.
-- Verifikasi skema dan grants Upah & Kasbon di lingkungan terpisah, lalu terapkan `2026-11-27_bakpau_kasbon.DRAFT.sql` sebelum `2026-11-27_bakpau_kasbon_update.DRAFT.sql`. Gunakan service key hanya di server. Setelah rilis, uji baca dengan token kasbon, penolakan token di `/purchases`, dan payload tulis tidak valid (`422` setelah flag aktif) tanpa transaksi uji produksi.
+- Terapkan `2026-11-27_bakpau_kasbon.DRAFT.sql` sebelum `2026-11-27_bakpau_kasbon_update.DRAFT.sql`. Service key hanya di server. Setelah rilis, cek baca dan penolakan payload tulis tidak valid (`422` setelah flag aktif), tanpa transaksi uji produksi.
 
 ## Klien (profil bakpau-finance)
 
 | Nama | Isi |
 |---|---|
 | `BAKPAU_API_BASE_URL` | `https://<host>` (wajib https; token tidak boleh di URL) |
-| `BAKPAU_API_TOKEN` | `bpk.<keyId>.<secret>` |
-| `BAKPAU_KASBON_API_TOKEN` | token khusus `client.mjs kasbon`; tidak menggunakan token pembelian sebagai cadangan |
+| `BAKPAU_API_TOKEN` | `bpk.<keyId>.<secret>` untuk semua perintah, termasuk `kasbon` |
 | `BAKPAU_API_TIMEOUT_MS` | opsional, default 15000 |
 | `BAKPAU_API_ALLOW_LOOPBACK` | **hanya untuk harness lokal** (`1` = izinkan `http://127.0.0.1`); tidak boleh dipakai di produksi |
 
