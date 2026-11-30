@@ -28,6 +28,7 @@
     return '<article class="history-document" data-history-id="' + escape(t.id) + '">' +
       '<div class="history-header"><div><h3>' + escape(t.no) + ' <span>/</span> ' + escape(d.name) + '</h3><p>Dicatat ' + escape(date(t.tanggal)) + ' · Periode: ' + escape(period) + '</p></div>' +
       '<div class="history-actions"><span class="badge ' + (v.carried ? 'grey' : t.status === 'Lunas' ? 'lunas' : 'cek') + '">' + escape(v.status) + '</span>' + (t.final ? '<span class="badge grey">Final · Dikunci</span>' : '') +
+      (helpers.canRecordPayment && !t.final && !number(t.carriedResidual) && t.status !== 'Nomor duplikat' ? '<button type="button" class="small" data-record-payment="' + escape(t.id) + '">' + (number(t.pembayaranAktual) > 0 ? 'Ubah pembayaran' : 'Catat pembayaran') + '</button>' : '') +
       '<button type="button" class="small" data-slip="' + escape(t.id) + '">Lihat / cetak slip</button></div></div>' +
       '<div class="history-columns"><div class="history-panel"><h4>Upah / Pekerjaan</h4><p class="note">' + projects.length + ' proyek · nilai per proyek</p>' +
       '<div class="history-scroll" tabindex="0" role="region" aria-label="Rincian upah per proyek"><table><thead><tr><th>Proyek</th><th class="num">Upah bruto</th></tr></thead><tbody>' + (projects.join('') || '<tr><td colspan="2">Tidak ada proyek.</td></tr>') + '</tbody></table></div>' +

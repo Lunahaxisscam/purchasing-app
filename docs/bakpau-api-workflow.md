@@ -170,5 +170,7 @@ Gunakan `POST /api/bakpau/v1/app` atau `client.mjs app --file <payload.json>` de
 
 Server menentukan nomor dan menghitung upah serta potongan dari data tersimpan. Hasil memuat ID, nomor, nilai bersih, dan `final: false`; `pembayaran_aktual` dimulai dari nol. API tidak bisa mengubah, menghapus, finalisasi, atau mencatat pembayaran dan penyesuaian Totalan. Baca ulang lewat `get` menggunakan ID hasil `create`. Jika respons tidak pasti, ulangi payload dan `idempotencyKey` yang sama.
 
+Setelah uang benar-benar dibayarkan, operator admin membuka **Upah & Kasbon → Totalan & Slip → Daftar Riwayat Totalan** dan memilih **Catat pembayaran** pada draf yang sama. Masukkan total rupiah yang sudah dibayar untuk slip itu, bukan nominal tambahan. **Ubah pembayaran** mengoreksi total tersebut. Saldo dan status slip diperbarui tanpa mengirim uang, membuat Totalan baru, atau mengubah alokasi proyek dan kasbon. Totalan final atau yang saldonya sudah dialihkan tidak dapat diedit lewat aksi ini.
+
 Untuk aktivasi, pasang migrasi `2026-11-30_bakpau_totalan_draft.sql` setelah skema Upah & Kasbon dan ledger `bakpau_app_events` tersedia, sebelum merilis API. Migrasi akan menolak data lama yang menautkan proyek atau kasbon yang sama ke lebih dari satu Totalan; rekonsiliasi duplikat terlebih dahulu jika ada.
 

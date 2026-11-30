@@ -50,6 +50,12 @@
   label.f input,label.f select,label.f textarea{font:inherit;font-weight:400;padding:8px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
   label.f input:focus,label.f select:focus{outline:2px solid var(--olive-200);border-color:var(--olive)}
   .formbtns{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+  #totalanPaymentDialog{width:min(440px,calc(100% - 24px));border:1px solid var(--line);border-radius:var(--radius);padding:16px;color:var(--ink)}
+  #totalanPaymentDialog::backdrop{background:#23281e66}
+  #totalanPaymentDialog form{grid-template-columns:minmax(0,1fr);margin:0}
+  #totalanPaymentDialog .wide{grid-column:1;margin:0}
+  #totalanPaymentError{color:var(--danger)}
+  #totalanPaymentError:empty{display:none}
   .table-responsive{width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:10px;min-width:0}
   table{width:100%;border-collapse:collapse;margin-top:0}
   th{background:var(--olive);color:#fff;text-align:left;padding:10px 14px;font-size:13px;font-weight:600;position:sticky;top:0;z-index:2;box-shadow:0 1px 0 var(--line)}
@@ -281,6 +287,20 @@
       </div>
     </form>
     <div id="totalanTableWrap"></div>
+    <dialog id="totalanPaymentDialog" aria-labelledby="totalanPaymentTitle">
+      <form id="totalanPaymentForm" class="grid">
+        <h3 id="totalanPaymentTitle" class="wide">Catat pembayaran aktual</h3>
+        <p class="wide note">Isi total yang sudah betul-betul dibayar untuk slip ini, bukan tambahan. Form ini tidak mengirim uang.</p>
+        <label class="f wide">Pembayaran Aktual (Rp)
+          <input id="totalanPaymentAmount" inputmode="numeric" autocomplete="off" required>
+        </label>
+        <p class="wide note" id="totalanPaymentError" role="alert"></p>
+        <div class="formbtns">
+          <button id="totalanPaymentCancel" type="button" class="small">Batal</button>
+          <button id="totalanPaymentSave" type="submit" class="primary">Simpan pembayaran</button>
+        </div>
+      </form>
+    </dialog>
     <div class="slipwrap" id="slipWrap" style="display:none">
       <div class="rowflex"><h2>Slip Pembayaran</h2><button id="btnPrintSlip" class="primary">🖨 Cetak Slip</button></div>
       <div id="slip"></div>
@@ -292,7 +312,7 @@
 
 <script src="/upah-kasbon-sync.js"></script>
 <script src="/upah-penyesuaian.js"></script>
-<script src="/upah-totalan-history.js?v=totalan-layout-1"></script>
+<script src="/upah-totalan-history.js?v=totalan-payment-1"></script>
 <script>
 'use strict'
 if(window.parent.__UPAH_READ_ONLY__){
@@ -1118,6 +1138,7 @@ function renderTotalans(){
   const tots = hitungTotalans(d)
   if(!tots.length){ wrap.innerHTML = '<div class="empty">Belum ada totalan untuk tukang ini.</div>'; return }
   const helpers = { money:fmtRp, date:fmtTgl,
+    canRecordPayment: MASTER.ok && !window.parent.__UPAH_READ_ONLY__,
     projectTotal: id => totalUpahProyek(d.upahItems, id, (d.projectOverrides || {})[id]) }
   wrap.innerHTML = '<h3>Daftar Riwayat Totalan (' + tots.length + ')</h3>' +
     tots.map(t => window.UpahTotalanHistory.render(t, d, helpers)).join('')
@@ -1271,6 +1292,73 @@ function resetFormKasbon(){
 document.getElementById('kCancel').addEventListener('click', resetFormKasbon)
 
 /* ---------- Events: totalan ---------- */
+const paymentDialog = document.getElementById('totalanPaymentDialog')
+const paymentAmount = document.getElementById('totalanPaymentAmount')
+const paymentError = document.getElementById('totalanPaymentError')
+const paymentSave = document.getElementById('totalanPaymentSave')
+const paymentCancel = document.getElementById('totalanPaymentCancel')
+let paymentTarget = null
+function openTotalanPayment(id){
+  if(!MASTER.ok || window.parent.__UPAH_READ_ONLY__ || paymentDialog.open) return
+  const d = D()
+  const t = hitungTotalans(d).find(x => x.id === id)
+  if(!t || t.final || t.carriedResidual || t.status === 'Nomor duplikat') return
+  paymentTarget = { id, tukangKey:d.key, previous:t.pembayaranAktual, net:t.hakBersih }
+  document.getElementById('totalanPaymentTitle').textContent = 'Catat pembayaran — ' + t.no + ' / ' + d.name
+  paymentAmount.value = t.pembayaranAktual ? t.pembayaranAktual.toLocaleString('id-ID') : ''
+  paymentError.textContent = ''
+  paymentDialog.showModal()
+  paymentAmount.focus()
+}
+paymentCancel.addEventListener('click', () => paymentDialog.close())
+paymentDialog.addEventListener('cancel', e => { if(paymentSave.disabled) e.preventDefault() })
+document.getElementById('totalanPaymentForm').addEventListener('submit', async e => {
+  e.preventDefault()
+  if(!paymentTarget || !MASTER.ok || !paymentDialog.open || paymentSave.disabled || window.parent.__UPAH_READ_ONLY__) return
+  const { id, tukangKey, previous, net } = paymentTarget
+  const value = paymentAmount.value.trim()
+  const amount = Number(value.replace(/\./g, ''))
+  if(!/^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(value) || !Number.isSafeInteger(amount)){
+    paymentError.textContent = 'Masukkan total pembayaran aktual dalam rupiah bulat, misalnya 330.000.'
+    return
+  }
+  if(MASTER.busy || JSON.stringify(MASTER.last) !== JSON.stringify(state)){
+    paymentError.textContent = 'Tunggu perubahan lain selesai disimpan, lalu coba lagi.'
+    return
+  }
+  if(amount === previous){ paymentDialog.close(); return }
+  const balance = net - amount
+  paymentSave.disabled = paymentCancel.disabled = paymentAmount.disabled = MASTER.busy = true
+  paymentError.textContent = ''
+  try{
+    // Guard against another operator changing the amount, net wage, or final status.
+    let update = MASTER.client.from('upah_totalan').update({
+      pembayaran_aktual:amount, saldo_akhir:balance, status:balance === 0 ? 'Lunas' : 'Perlu cek'
+    }).eq('id',id).eq('final',false).eq('hak_bersih',net)
+    const openDraft = 'carried_residual.eq.0,carried_residual.is.null'
+    update = previous === 0
+      ? update.or('and(or(' + openDraft + '),or(pembayaran_aktual.eq.0,pembayaran_aktual.is.null))')
+      : update.eq('pembayaran_aktual',previous).or(openDraft)
+    const { data, error } = await update.select('id').maybeSingle()
+    if(error) throw error
+    if(!data){
+      paymentError.textContent = 'Pembayaran tidak tersimpan. Data sudah berubah atau akses tidak tersedia. Muat ulang sebelum mencoba lagi.'
+      return
+    }
+    for(const store of [state, MASTER.last]){
+      const t = store.tukangs.find(d => d.key === tukangKey)?.totalans.find(t => t.id === id)
+      if(t) t.pembayaranAktual = amount
+    }
+    paymentDialog.close()
+    slipTotalanId = id
+    render()
+    notice('Pembayaran aktual tercatat: ' + fmtRp(amount) + '. Saldo akhir: ' + fmtRp(balance) + '.')
+  }catch(err){
+    paymentError.textContent = 'Penyimpanan tidak bisa dikonfirmasi. Muat ulang dan cek nominal tercatat sebelum mencoba lagi.'
+  }finally{
+    paymentSave.disabled = paymentCancel.disabled = paymentAmount.disabled = MASTER.busy = false
+  }
+})
 const tBayar = document.getElementById('tBayar')
 tBayar.addEventListener('input', () => { formatMoneyInput(tBayar); updatePreview() })
 document.getElementById('tTanggal').addEventListener('change', () => renderTotalanForm())
@@ -1308,6 +1396,8 @@ document.getElementById('btnPrintSlip').addEventListener('click', () => {
 
 /* ---------- Events: tabel (delegasi) ---------- */
 document.addEventListener('click', e => {
+  const payment = e.target.closest('[data-record-payment]')
+  if(payment){ openTotalanPayment(payment.dataset.recordPayment); return }
   if(e.target.closest('[data-project-status]')) return
   const op = e.target.closest('[data-open-proyek]')
   const eu = e.target.closest('[data-edit-upah]'), du = e.target.closest('[data-del-upah]')
