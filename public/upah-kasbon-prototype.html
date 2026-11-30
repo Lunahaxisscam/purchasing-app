@@ -50,6 +50,10 @@
   label.f input,label.f select,label.f textarea{font:inherit;font-weight:400;padding:8px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
   label.f input:focus,label.f select:focus{outline:2px solid var(--olive-200);border-color:var(--olive)}
   .formbtns{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+  .history-filter{display:flex;flex-wrap:wrap;align-items:end;gap:8px 14px;margin:16px 0 8px}
+  .history-filter-dates:not([hidden]){display:flex;flex-wrap:wrap;gap:8px 14px}
+  .history-filter-status{flex-basis:100%}
+  .history-filter-status.invalid{color:var(--danger)}
   #totalanPaymentDialog{width:min(440px,calc(100% - 24px));border:1px solid var(--line);border-radius:var(--radius);padding:16px;color:var(--ink)}
   #totalanPaymentDialog::backdrop{background:#23281e66}
   #totalanPaymentDialog form{grid-template-columns:minmax(0,1fr);margin:0}
@@ -248,6 +252,22 @@
         <button type="button" id="kCancel" style="display:none">Batal Edit</button>
       </div>
     </form>
+    <div class="history-filter" role="group" aria-label="Filter riwayat kasbon">
+      <label class="f">Periode riwayat
+        <select id="kasbonHistoryPeriod">
+          <option value="month">Bulan ini</option>
+          <option value="quarter" selected>3 bulan terakhir</option>
+          <option value="year">Tahun ini</option>
+          <option value="all">Semua periode</option>
+          <option value="custom">Rentang tanggal</option>
+        </select>
+      </label>
+      <div class="history-filter-dates" id="kasbonHistoryDates" hidden>
+        <label class="f">Tanggal mulai<input id="kasbonHistoryStart" type="date"></label>
+        <label class="f">Tanggal akhir<input id="kasbonHistoryEnd" type="date"></label>
+      </div>
+      <div class="note history-filter-status" id="kasbonHistoryStatus" role="status"></div>
+    </div>
     <div id="kasbonTableWrap"></div>
     <h2 style="margin-top:22px">Rekap Kasbon Bulanan</h2>
     <div id="rekapKasbonWrap"></div>
@@ -286,6 +306,22 @@
         <button type="submit" class="primary">Simpan Totalan</button>
       </div>
     </form>
+    <div class="history-filter" role="group" aria-label="Filter riwayat totalan">
+      <label class="f">Periode riwayat
+        <select id="totalanHistoryPeriod">
+          <option value="month">Bulan ini</option>
+          <option value="quarter" selected>3 bulan terakhir</option>
+          <option value="year">Tahun ini</option>
+          <option value="all">Semua periode</option>
+          <option value="custom">Rentang tanggal</option>
+        </select>
+      </label>
+      <div class="history-filter-dates" id="totalanHistoryDates" hidden>
+        <label class="f">Tanggal mulai<input id="totalanHistoryStart" type="date"></label>
+        <label class="f">Tanggal akhir<input id="totalanHistoryEnd" type="date"></label>
+      </div>
+      <div class="note history-filter-status" id="totalanHistoryStatus" role="status"></div>
+    </div>
     <div id="totalanTableWrap"></div>
     <dialog id="totalanPaymentDialog" aria-labelledby="totalanPaymentTitle">
       <form id="totalanPaymentForm" class="grid">
@@ -963,6 +999,40 @@ function render(){
   saveState()
 }
 
+// Filter tampilan saja; hitungan dan status potongan selalu memakai riwayat penuh.
+function filterHistory(rows, tab, unit){
+  const read = suffix => document.getElementById(tab + 'History' + suffix)
+  const period = read('Period').value
+  const custom = period === 'custom'
+  read('Dates').hidden = !custom
+  let visible = rows
+  let invalid = false
+  if(custom){
+    const start = read('Start').value, end = read('End').value
+    invalid = !!(start && end && start > end)
+    if(invalid) visible = []
+    else if(start || end) visible = rows.filter(r => r.tanggal && (!start || r.tanggal >= start) && (!end || r.tanggal <= end))
+  }else if(period === 'month' || period === 'quarter' || period === 'year'){
+    const end = todayISO().slice(0,7)
+    let start = end
+    if(period === 'year') start = end.slice(0,4) + '-01'
+    if(period === 'quarter'){
+      const [year, month] = end.split('-').map(Number)
+      const first = new Date(year, month - 3, 1)
+      start = first.getFullYear() + '-' + String(first.getMonth() + 1).padStart(2, '0')
+    }
+    visible = rows.filter(r => {
+      const month = String(r.tanggal || '').slice(0,7)
+      return month >= start && month <= end
+    })
+  }
+  const status = read('Status')
+  status.classList.toggle('invalid', invalid)
+  status.textContent = invalid ? 'Tanggal akhir tidak boleh sebelum tanggal mulai.'
+    : 'Menampilkan ' + visible.length + ' dari ' + rows.length + ' ' + unit + '. Filter hanya untuk riwayat.'
+  return visible
+}
+
 /* ================================================================
    MODUL 1 — LIST PROYEK (modul tersendiri)
    Tanggung jawab: daftar proyek aktif + arsip, tambah/hapus proyek,
@@ -1056,14 +1126,12 @@ function renderKasbon(){
   const finalLocks = totalanFinalLocks(d)
   const finalNoByKasbon = new Map()
   for(const t of d.totalans || []) if(t.final === true) for(const id of t.kasbonIds || []) finalNoByKasbon.set(id, t.no)
-  const rows = [...d.kasbon].sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)))
-  if(!rows.length){ wrap.innerHTML = '<div class="empty">Belum ada kasbon untuk tukang ini.</div>' }
+  const rows = [...filterHistory(d.kasbon, 'kasbon', 'transaksi')].sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)))
+  if(!rows.length){ wrap.innerHTML = '<div class="empty">' + (d.kasbon.length ? 'Tidak ada transaksi pada periode ini.' : 'Belum ada kasbon untuk tukang ini.') + '</div>' }
   else{
     let html = '<div class="table-responsive"><table class="kasbon-table"><thead><tr><th class="col-tanggal">Tanggal</th><th class="col-jenis">Jenis</th><th class="col-deskripsi">Deskripsi</th><th class="col-metode">Metode</th><th class="col-nominal num">Nominal</th><th class="col-bukti">Bukti</th><th class="col-status-potongan">Status Potongan</th><th class="col-aksi"></th></tr></thead><tbody>'
     const petaStatus = new Map(statusKasbon(d).map(k => [k.id, k]))
-    let totK = 0
     for(const k of rows){
-      if(k.jenis === 'Kasbon') totK += toNum(k.nominal)
       const stK = petaStatus.get(k.id)
       const selStatus = k.jenis !== 'Kasbon' ? '<span style="color:var(--muted)">—</span>'
         : (stK && stK.terpotong ? '<span class="badge lunas">Terpotong — ' + esc(stK.totalanNo) + '</span>' + (stK.modeAlokasi === 'otomatis' ? ' <span class="badge grey">totalan lama</span>' : '')
@@ -1074,7 +1142,7 @@ function renderKasbon(){
     html += '</tbody></table></div>'
     wrap.innerHTML = html
   }
-  const rek = rekapKasbonBulanan(d.kasbon)
+  const rek = rekapKasbonBulanan(rows)
   document.getElementById('rekapKasbonWrap').innerHTML = rek.length
     ? '<div class="table-responsive"><table><thead><tr><th>Bulan / Periode</th><th class="num">Jumlah Transaksi</th><th class="num">Total Kasbon</th></tr></thead><tbody>' + rek.map(r => '<tr><td>' + esc(r.bulan) + '</td><td class="num">' + r.jumlah + '</td><td class="num">' + fmtRp(r.total) + '</td></tr>').join('') + '</tbody></table></div>'
     : '<div class="empty">Belum ada rekap.</div>'
@@ -1135,8 +1203,8 @@ function updatePreview(){
 
 function renderTotalans(){
   const d = D(); const wrap = document.getElementById('totalanTableWrap')
-  const tots = hitungTotalans(d)
-  if(!tots.length){ wrap.innerHTML = '<div class="empty">Belum ada totalan untuk tukang ini.</div>'; return }
+  const tots = filterHistory(hitungTotalans(d), 'totalan', 'slip')
+  if(!tots.length){ wrap.innerHTML = '<h3>Daftar Riwayat Totalan</h3><div class="empty">' + (d.totalans.length ? 'Tidak ada Totalan pada periode ini.' : 'Belum ada totalan untuk tukang ini.') + '</div>'; return }
   const helpers = { money:fmtRp, date:fmtTgl,
     canRecordPayment: MASTER.ok && !window.parent.__UPAH_READ_ONLY__,
     projectTotal: id => totalUpahProyek(d.upahItems, id, (d.projectOverrides || {})[id]) }
@@ -1179,6 +1247,14 @@ document.getElementById('btnGoList').addEventListener('click', () => switchTab('
 document.querySelectorAll('nav.tabs button').forEach(b => {
   b.addEventListener('click', () => switchTab(b.dataset.tab))
 })
+for(const suffix of ['Period', 'Start', 'End']){
+  document.getElementById('kasbonHistory' + suffix).addEventListener('change', renderKasbon)
+  document.getElementById('totalanHistory' + suffix).addEventListener('change', () => {
+    slipTotalanId = null
+    renderTotalans()
+    renderSlip()
+  })
+}
 
 /* ---------- Events: tukang ---------- */
 document.getElementById('tukangSwitch').addEventListener('change', e => {
