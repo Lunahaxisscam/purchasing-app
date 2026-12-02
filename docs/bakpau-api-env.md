@@ -63,6 +63,12 @@ baca semua"; itu justru menghapus satu-satunya batas yang tersisa.
 Tanpa keduanya, create menjawab `503 atomic_rpc_unavailable` dan **nol baris
 ditulis**. Tidak ada fallback multipart.
 
+## Token agent dari Admin Suite → API Settings
+
+Terapkan migrasi `2026-12-02_api_settings.sql` sebelum merilis modul. Sesi admin Supabase dan `SUPABASE_SERVICE_ROLE_KEY` di server diperlukan. Modul menyimpan hash token dan izin per aksi; token asli hanya dikembalikan saat dibuat. Token lama dari `BAKPAU_API_TOKENS` tetap memakai konfigurasi lama. Tidak perlu menambah token terkelola ke env.
+
+Pilih izin tiap modul: **Read** untuk baca, **Write** untuk tambah/ubah tanpa baca atau hapus, **Full access** untuk baca dan tulis termasuk hapus/batal jika didukung. Operasi tulis tetap mengikuti saklar server dan aturan data masing-masing. `POST /api/bakpau/v1/app` dengan `{"operation":"catalog"}` hanya mengembalikan resource dan aksi `/app` yang diizinkan untuk token tersebut; rute khusus tercantum di katalog admin. Perubahan izin dan pencabutan berlaku pada permintaan berikutnya. Untuk mengganti token, buat token baru, pindahkan integrasi, lalu cabut yang lama.
+
 ## Akses lintas modul (`POST /api/bakpau/v1/app`)
 
 - Tambahkan `app:read+app:write+app:delete` pada **entri yang sama** di `BAKPAU_API_TOKENS`. Pertahankan hash, key ID, scope yang sudah ada, dan token lain. Jangan membuat entri kedua dengan key ID yang sama.

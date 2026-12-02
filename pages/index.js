@@ -11,6 +11,7 @@ import TukangUpah from '../components/TukangUpah'
 // TukangUpah yang read-only. Tahap 1 = prototipe DAT via iframe.
 import UpahKasbonPage from '../modules/upah-kasbon/view'
 import Settings from '../components/Settings'
+import ApiSettings from '../components/ApiSettings'
 import Module from '../components/ModuleView'
 import BoqModule from '../modules/rab-boq/view'
 import SalesInvoiceModule from '../modules/sales-invoice/view'
@@ -839,7 +840,7 @@ export default function App() {
               Resolusi konflik port Marketing (7ce9414): daftar HEAD dipertahankan
               UTUH (termasuk 'rap' yang ditambahkan integrasi S3) dan 'marketing'
               ditambahkan — jangan sampai port modul baru menghapus rute lain. */}
-          {!['planning', 'project_finance', 'finance', 'tukang_upah', 'rab_boq', 'sales_invoice', 'rap_compare', 'crm', 'labor_stock', 'marketing', 'settings', 'upah_kasbon'].includes(page) && (
+          {!['planning', 'project_finance', 'finance', 'tukang_upah', 'rab_boq', 'sales_invoice', 'rap_compare', 'crm', 'labor_stock', 'marketing', 'settings', 'api_settings', 'upah_kasbon'].includes(page) && (
             <button className="outline" onClick={loadAll}>↻ Perbarui</button>
           )}
         </header>
@@ -1040,6 +1041,10 @@ export default function App() {
               say={setNotice}
             />
           ) : (
+            <div className="panel empty">Halaman ini khusus administrator.</div>
+          )
+        ) : page === 'api_settings' ? (
+          role === 'admin' ? <ApiSettings key={session.user.id} session={session} /> : (
             <div className="panel empty">Halaman ini khusus administrator.</div>
           )
         ) : page === 'settings' ? (
