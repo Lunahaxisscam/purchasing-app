@@ -11,7 +11,7 @@ di-render via iframe — seluruh logika di-port ke React + CSS scoped.
 |---|---|
 | `modules/rab-boq/boqCalc.js` | Rumus VERBATIM dari source: `num`, `calcCostArea`, `calcCostPart`, `calcItem`, `breakdownTotal`, `calcTotals` (core `calculateTotals`), `normalizeItem`, formatter `thousand`/`rupiahFromK`, `csvCell`, `safeFileName` + **sanitizer import** (limits/type validation). |
 | `modules/rab-boq/lib.js` | Seed verbatim: `templates` (Plain/Preliminary/Interior/Civil), `plainChoiceSeed`, `standardNoteSeed`, `buildTemplateChoiceSeed`, `itemOptionsFor`, `incrementReference` (BOQ-001→BOQ-002), `todayJakarta`, `masterProjectReff` (run 58). |
-| `modules/rab-boq/pdf.js` | Port PDF binary builder (A4, multi-page, notes, summary) — verbatim, hanya menerima payload+items. Mengembalikan `Uint8Array`. |
+| `modules/rab-boq/pdf.js` | Export PDF A4 dengan catatan dan ringkasan. General Specs mempertahankan baris baru dan dapat berlanjut ke halaman berikutnya. Mengembalikan `Uint8Array`. |
 | `modules/rab-boq/csvExport.js` | Port Export CSV (BOM + `;`, kolom TOTAL (000)/(IDR), breakdown detail, baris total). |
 | `modules/rab-boq/view.jsx` | UI full-page kalkulator (React, state = state source) + CSS scoped `boq-` (tanpa override global). |
 | `modules/rab-boq/CreateProjectModal.jsx` | Aksi admin-only "Buat Proyek dari BOQ". |
@@ -82,6 +82,10 @@ Supabase/localStorage lalu mengaku "source menyimpan" (fake persistent).
   Save as Draft lama, kini termasuk status penawaran prototype).
 - *Export CSV* tidak lagi di UI (source-nya `csvExport.js` tetap ada dan
   teruji; bisa dimunculkan kembali bila DAT berubah pikiran).
+- Di kolom **General Specs**, tekan Enter untuk membuat baris baru. Kolom
+  memanjang otomatis di browser yang mendukung; di browser lain, tarik sudut
+  bawah untuk memperbesar. Backup/Pulihkan JSON mempertahankan baris baru,
+  dengan batas 2.000 karakter per item.
 
 ## Status penawaran (run 58 — PROTOTYPE, menunggu keputusan DB)
 

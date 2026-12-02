@@ -21,7 +21,7 @@ import CompactRoot from '../../components/CompactRoot'
 import {
   num, calcCostArea, calcCostPart, calcItem, breakdownTotal, calcTotals,
   thousand, rupiahFromK, normalizeItem, defaultBreakdown,
-  IMPORT_MAX_BYTES, sanitizeItems, sanitizeNotes, sanitizeTemplateChoices, sanitizeChoice
+  IMPORT_MAX_BYTES, IMPORT_MAX_TEXT_LEN, sanitizeItems, sanitizeNotes, sanitizeTemplateChoices, sanitizeChoice
 } from './boqCalc'
 import {
   blankItem, plainChoiceSeed, standardNoteSeed, templates,
@@ -1060,7 +1060,17 @@ function ItemRow({ item, index, availableItems, useManual, pricePlaceholder, uni
           </div>
         </td>
         <td data-label="Area"><input value={item.area} onChange={e => onField(index, 'area', e.target.value)} placeholder="Area" aria-label="Area" /></td>
-        <td data-label="General specs."><input value={item.specs} onChange={e => onField(index, 'specs', e.target.value)} placeholder="Material / specifications" aria-label="General specs" /></td>
+        <td data-label="General specs.">
+          <textarea
+            className="boq-item-specs"
+            aria-label="General specs"
+            placeholder="Material / specifications"
+            rows={2}
+            maxLength={IMPORT_MAX_TEXT_LEN}
+            value={item.specs}
+            onChange={e => onField(index, 'specs', e.target.value)}
+          />
+        </td>
         <td data-label="Vol"><UnitInput className="boq-num" min="0" step="0.01" value={item.qty} onValue={v => onField(index, 'qty', v)} aria-label="Volume" /></td>
         <td data-label="MEA">
           <select value={item.unit} onChange={e => onField(index, 'unit', e.target.value)} aria-label="Unit">
@@ -1280,6 +1290,12 @@ const boqScopedCss = `
 .boq-table-wrap td { padding:7px 5px; border-bottom:1px solid var(--boq-line); vertical-align:middle; }
 .boq-table-wrap td input, .boq-table-wrap td select { width:100%; min-height:36px; padding:7px 8px; border:1px solid transparent; border-radius:5px; background:transparent; font-size:12px; color:var(--boq-ink); }
 .boq-table-wrap td input:hover, .boq-table-wrap td select:hover, .boq-table-wrap td input:focus, .boq-table-wrap td select:focus { border-color:var(--boq-line-strong); background:var(--boq-surface); outline:none; }
+.boq-table-wrap .boq-item-row > td { vertical-align:top; }
+.boq-table-wrap td .boq-item-specs { display:block; box-sizing:border-box; min-width:0; width:100%; min-height:calc(2.9em + 16px); padding:7px 8px; border:1px solid var(--boq-line-strong); border-radius:5px; background:var(--boq-surface); color:var(--boq-ink); font-size:12px; line-height:1.45; overflow-wrap:anywhere; resize:vertical; }
+.boq-table-wrap td .boq-item-specs:focus-visible { outline:2px solid var(--boq-brand-dark); outline-offset:1px; }
+@supports (field-sizing:content) {
+  .boq-table-wrap td .boq-item-specs { field-sizing:content; resize:none; }
+}
 .boq-item-picker { display:grid; gap:5px; }
 .boq-item-picker select { font-weight:700; }
 .boq-item-picker-actions { display:flex; align-items:center; justify-content:flex-start; }

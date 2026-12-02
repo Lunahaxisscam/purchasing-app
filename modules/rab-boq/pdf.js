@@ -7,8 +7,9 @@
 //  - `download(bytes, ...)` dipisah: fungsi ini MENGEMBALIKAN Uint8Array;
 //    caller (view.jsx) yang memanggil downloadBlob().
 //  - fontName param pada drawText dipertahankan (F3/F4 Times utk notes).
-// TIDAK ada perubahan layout/warna/teks PDF.
+// General Specs mempertahankan baris baru dan dapat berlanjut ke halaman berikutnya.
 // ============================================================
+import { StandardFontEmbedder, StandardFonts } from 'pdf-lib'
 import { num, calcCostArea, calcCostPart, calcItem, breakdownTotal, effectivePrice, calcTotals, thousand, rupiahFromK } from './boqCalc'
 
 export function buildBoqPdf(payload, items) {
@@ -75,6 +76,57 @@ export function buildBoqPdf(payload, items) {
       lines = lines.slice(0, maxLines)
       lines[maxLines - 1] = lines[maxLines - 1].replace(/\.*$/, '') + '...'
     }
+    return lines
+  }
+  var specFont = StandardFontEmbedder.for(StandardFonts.Helvetica)
+  var specGlyphWidths = new Map()
+  var SPEC_SIZE = 7.4
+  var SPEC_LEADING = 9
+
+  function specGlyphWidth(char) {
+    if (!specGlyphWidths.has(char)) specGlyphWidths.set(char, specFont.widthOfTextAtSize(char, SPEC_SIZE))
+    return specGlyphWidths.get(char)
+  }
+
+  function wrapSpecs(value) {
+    var maxWidth = cols[3] - 10
+    var lines = []
+    var paragraphs = String(value || '-').split(/\r\n|\r|\n/)
+    paragraphs.forEach(function (paragraph) {
+      var words = cleanText(paragraph.replace(/\t/g, ' ').replace(/\u2022/g, '\x95'))
+        .replace(/[\x7F-\x94\x96-\x9F]/g, '?').trim().split(/\s+/).filter(Boolean)
+      var line = ''
+      var width = 0
+      words.forEach(function (word) {
+        // PDF memakai Tj tanpa kerning, jadi jumlahkan lebar glyph satu per satu.
+        var wordWidth = 0
+        for (var char of word) wordWidth += specGlyphWidth(char === '\x95' ? '\u2022' : char)
+        var space = line ? specGlyphWidth(' ') : 0
+        if (line && width + space + wordWidth > maxWidth) {
+          lines.push(line)
+          line = ''
+          width = 0
+          space = 0
+        }
+        if (wordWidth <= maxWidth) {
+          line += (space ? ' ' : '') + word
+          width += space + wordWidth
+        } else {
+          // Kode material/URL tanpa spasi pun harus tetap muat di kolom.
+          for (var char of word) {
+            var glyph = specGlyphWidth(char === '\x95' ? '\u2022' : char)
+            if (line && width + glyph > maxWidth) {
+              lines.push(line)
+              line = ''
+              width = 0
+            }
+            line += char
+            width += glyph
+          }
+        }
+      })
+      lines.push(line)
+    })
     return lines
   }
   function addPage() { page = []; pages.push(page) }
@@ -168,28 +220,40 @@ export function buildBoqPdf(payload, items) {
   function drawItemRow(item, index) {
     var itemLines = wrap(item.item || '-', cols[1] - 10, 7.6, 5)
     var areaLines = wrap(item.area || '-', cols[2] - 10, 7.4, 5)
-    var specLines = wrap(item.specs || '-', cols[3] - 10, 7.4, 6)
-    var coreLines = Math.max(itemLines.length, areaLines.length, specLines.length, 1)
-    var coreHeight = Math.max(24, 10 + coreLines * 9)
-    var rowHeight = coreHeight
-    ensureSpace(rowHeight, true)
-    var x = tableX
-    rect(tableX, y, tableW, rowHeight, null, LINE, 0.5)
-    cols.slice(0, -1).forEach(function (width) { x += width; rule(x, y, x, y + coreHeight, LINE, 0.4) })
-    drawText(index + 1, tableX, y + 9, 7.2, true, MUTED, 'center', cols[0])
-    var starts = [tableX + cols[0], tableX + cols[0] + cols[1], tableX + cols[0] + cols[1] + cols[2]]
-    drawLines(itemLines, starts[0] + 5, y + 7, 7.6, 9, true, INK)
-    drawLines(areaLines, starts[1] + 5, y + 7, 7.4, 9, false, INK)
-    drawLines(specLines, starts[2] + 5, y + 7, 7.4, 9, false, INK)
-    var numericX = tableX + cols[0] + cols[1] + cols[2] + cols[3]
-    drawText(thousand(num(item.qty)), numericX + 3, y + 9, 7.2, false, INK, 'right', cols[4] - 6)
-    numericX += cols[4]
-    drawText(item.unit || '-', numericX, y + 9, 7.2, false, INK, 'center', cols[5])
-    numericX += cols[5]
-    drawText(thousand(effectivePrice(item)), numericX + 3, y + 9, 7.2, false, INK, 'right', cols[6] - 6)
-    numericX += cols[6]
-    drawText(thousand(calcItem(item)), numericX + 3, y + 9, 7.2, true, OLIVE_DARK, 'right', cols[7] - 6)
-    y += rowHeight
+    var specLines = wrapSpecs(item.specs)
+    var minimumHeight = Math.max(24, 10 + Math.max(itemLines.length, areaLines.length) * SPEC_LEADING)
+    var fullHeight = Math.max(minimumHeight, 10 + specLines.length * SPEC_LEADING)
+    var continuationCapacity = PAGE_H - BOTTOM - 76 - 25
+    // Pindahkan baris utuh jika muat di halaman baru; pecah hanya bila perlu.
+    ensureSpace(fullHeight <= continuationCapacity ? fullHeight : minimumHeight, true)
+    for (var offset = 0; offset < specLines.length;) {
+      var first = offset === 0
+      var count = Math.min(specLines.length - offset, Math.floor((PAGE_H - BOTTOM - y - 10) / SPEC_LEADING))
+      var rowHeight = Math.max(first ? minimumHeight : 24, 10 + count * SPEC_LEADING)
+      var x = tableX
+      rect(tableX, y, tableW, rowHeight, null, LINE, 0.5)
+      cols.slice(0, -1).forEach(function (width) { x += width; rule(x, y, x, y + rowHeight, LINE, 0.4) })
+      var starts = [tableX + cols[0], tableX + cols[0] + cols[1], tableX + cols[0] + cols[1] + cols[2]]
+      drawText(index + 1, tableX, y + 9, 7.2, true, MUTED, 'center', cols[0])
+      if (first) {
+        drawLines(itemLines, starts[0] + 5, y + 7, 7.6, 9, true, INK)
+        drawLines(areaLines, starts[1] + 5, y + 7, 7.4, 9, false, INK)
+        var numericX = starts[2] + cols[3]
+        drawText(thousand(num(item.qty)), numericX + 3, y + 9, 7.2, false, INK, 'right', cols[4] - 6)
+        numericX += cols[4]
+        drawText(item.unit || '-', numericX, y + 9, 7.2, false, INK, 'center', cols[5])
+        numericX += cols[5]
+        drawText(thousand(effectivePrice(item)), numericX + 3, y + 9, 7.2, false, INK, 'right', cols[6] - 6)
+        numericX += cols[6]
+        drawText(thousand(calcItem(item)), numericX + 3, y + 9, 7.2, true, OLIVE_DARK, 'right', cols[7] - 6)
+      } else {
+        drawText('(continued)', starts[0] + 5, y + 7, 7.4, false, MUTED)
+      }
+      drawLines(specLines.slice(offset, offset + count), starts[2] + 5, y + 7, SPEC_SIZE, SPEC_LEADING, false, INK)
+      offset += count
+      y += rowHeight
+      if (offset < specLines.length) startContentPage(true)
+    }
   }
   function drawNotes() {
     if (!payload.activeNotes || !payload.activeNotes.length) return
