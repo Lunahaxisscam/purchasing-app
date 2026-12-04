@@ -35,7 +35,7 @@ if (typeof window !== 'undefined' && supabase) {
   window.__UPAH_SUPABASE__ = supabase
 }
 
-export default function UpahKasbonPage() {
+export default function UpahKasbonPage({ toolbarRef }) {
   const frameObserver = useRef(null)
   useEffect(() => {
     // jaring pengaman: bila modul di-import sebelum klien siap (mis. env
@@ -57,6 +57,8 @@ export default function UpahKasbonPage() {
         className="upah-kasbon-frame"
         onLoad={(e) => {
           frameObserver.current?.disconnect()
+          const slot = toolbarRef.current
+          slot?.replaceChildren()
           const frame = e.currentTarget
           try {
             if (typeof window !== 'undefined' && supabase) {
@@ -64,13 +66,24 @@ export default function UpahKasbonPage() {
             }
             frame.contentWindow?.bootMaster?.()
 
-            // Measure the content, not the iframe viewport, so it can also shrink.
-            const app = frame.contentDocument?.getElementById('app')
+            // Move the real controls so the iframe keeps their listeners and state.
+            const doc = frame.contentDocument
+            const app = doc?.getElementById('app')
             if (!app) return
-            const fit = () => { frame.style.height = `${Math.ceil(app.getBoundingClientRect().height)}px` }
+            const toolbar = doc.querySelector('.tukangbar')
+            if (slot && toolbar && !doc.body.classList.contains('upah-read-only')) slot.append(toolbar)
+
+            const mobileHeader = frame.closest('.shell')?.querySelector('.mobile-header')
+            const fit = () => {
+              frame.style.height = `${Math.ceil(app.getBoundingClientRect().height)}px`
+              if (slot && mobileHeader) {
+                slot.parentElement.style.setProperty('--upah-header-top', `${mobileHeader.getBoundingClientRect().height}px`)
+              }
+            }
             fit()
             frameObserver.current = new ResizeObserver(fit)
             frameObserver.current.observe(app, { box: 'border-box' })
+            if (mobileHeader) frameObserver.current.observe(mobileHeader, { box: 'border-box' })
           } catch (err) {}
         }}
       />

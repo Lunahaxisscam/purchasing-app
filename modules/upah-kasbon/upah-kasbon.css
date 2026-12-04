@@ -19,6 +19,65 @@
   margin-bottom: 10px !important;
 }
 
+.content-upah-kasbon > .upah-kasbon-header {
+  position: sticky;
+  top: var(--upah-header-top, 0px);
+  z-index: 10;
+  background: var(--bg-app);
+  padding-block: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  gap: 8px 16px;
+}
+
+.upah-kasbon-toolbar-slot {
+  max-width: 100%;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.upah-kasbon-toolbar-slot:empty { display: none; }
+
+.upah-kasbon-toolbar-slot .tukangbar,
+.upah-kasbon-toolbar-slot .tukangbar label,
+.upah-kasbon-toolbar-slot .tukangbar .sep {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.upah-kasbon-toolbar-slot .tukangbar label { font-size: 13px; }
+
+.upah-kasbon-toolbar-slot :is(select, input, button) {
+  min-height: 36px;
+  padding: 6px 9px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+
+.upah-kasbon-toolbar-slot :is(select, input, .danger) {
+  background: var(--card-bg);
+  border: 1px solid var(--border-subtle);
+}
+
+.upah-kasbon-toolbar-slot select { width: clamp(100px, 14vw, 180px); }
+.upah-kasbon-toolbar-slot input { width: 146px; }
+.upah-kasbon-toolbar-slot .danger { color: var(--danger); }
+.upah-kasbon-toolbar-slot .danger:hover:not(:disabled) { background: var(--danger-tint); }
+
+@media (max-width: 1024px) {
+  .content-upah-kasbon > .upah-kasbon-header { top: var(--upah-header-top, 68px); }
+  .upah-kasbon-toolbar-slot :is(select, input, button) { min-height: 44px; }
+}
+
+@media (max-width: 540px) {
+  .upah-kasbon-toolbar-slot { width: 100%; }
+  .upah-kasbon-toolbar-slot .tukangbar .sep { width: 100%; }
+  .upah-kasbon-toolbar-slot input { flex: 1 1 110px; min-width: 0; }
+}
+
 .upah-kasbon-wrap {
   display: flex;
   flex-direction: column;

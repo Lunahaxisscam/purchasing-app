@@ -5,6 +5,7 @@ port dari file `*_Simple_Upah_Kasbon.xlsx`. Dibangun sebagai modul
 **terpisah dulu**; digabung ke Purchasing App belakangan.
 
 Di Purchasing App, tinggi modul mengikuti isi tab. Halaman utama menangani seluruh scroll vertikal; tabel lebar tetap bisa digeser ke samping.
+Kontrol **Tukang aktif**, **Tambah Tukang**, dan **Hapus Tukang** ada di header **Upah & Kasbon** dan tetap terlihat saat daftar digulir. Di HP, kontrol mengikuti lebar layar di bawah bar navigasi.
 
 ## Filter periode riwayat
 

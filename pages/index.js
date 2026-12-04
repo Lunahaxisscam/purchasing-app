@@ -75,6 +75,7 @@ export default function App() {
     project_plans: null
   })
   const [notice, setNotice] = useState('')
+  const upahToolbar = useRef(null)
 
   // t_da4a9ef8 (B3 — konsolidasi menu): rute lama `stock` DIALIHKAN ke
   // `materials`, bukan dibiarkan membuka halaman kedua yang isinya sama.
@@ -829,11 +830,12 @@ export default function App() {
     <main className="shell">
       <Sidebar page={page} setPage={goTo} session={session} logout={logout} role={role} />
       <section className={`content ${page === 'upah_kasbon' ? 'content-fullwidth content-upah-kasbon' : ''}`}>
-        <header>
+        <header className={page === 'upah_kasbon' && role === 'admin' ? 'upah-kasbon-header' : undefined}>
           <div>
             <p className="eyebrow">OPERASIONAL INTERNAL</p>
             <h1>{page === 'dashboard' ? 'Dashboard' : (approvalBlocked ? 'Approval (nonaktif)' : labels[page])}</h1>
           </div>
+          {page === 'upah_kasbon' && role === 'admin' && <div ref={upahToolbar} className="upah-kasbon-toolbar-slot" />}
           {/* Halaman modul admin punya tombol refresh SENDIRI di toolbar modulnya
               (satu tombol per halaman — permintaan user 11 Okt). Tombol global
               disembunyikan di sana supaya tidak ada 2-3 tombol refresh sekaligus.
@@ -904,7 +906,7 @@ export default function App() {
           // Guard RENDER di sini (bukan hanya menu): non-admin yang memaksa
           // page='upah_kasbon' tetap dapat panel "khusus administrator".
           role === 'admin' ? (
-            <UpahKasbonPage />
+            <UpahKasbonPage toolbarRef={upahToolbar} />
           ) : (
             <div className="panel empty">Halaman ini khusus administrator.</div>
           )
