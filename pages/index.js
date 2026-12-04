@@ -858,9 +858,8 @@ export default function App() {
             <h2 style={{ marginTop: 0 }}>Modul Approval dinonaktifkan sementara</h2>
             <p style={{ maxWidth: '640px', lineHeight: 1.6 }}>{APPROVAL_OFF_MESSAGE}</p>
             <p style={{ maxWidth: '640px', lineHeight: 1.6 }}>
-              Request baru cukup dikirim dengan tombol <b>✓ Selesai &amp; Kirim</b> pada modul Purchase Request;
-              admin langsung menindaklanjuti di modul <b>Pembelian</b>. Riwayat approval dan penolakan lama
-              tetap tersimpan dan tidak diubah.
+              Klik <b>Submit</b> untuk menyelesaikan PR, lalu <b>Teruskan ke Pembelian</b> jika sudah siap dibeli.
+              Riwayat approval dan penolakan lama tetap tersimpan.
             </p>
             <div className="actions" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '12px' }}>
               <button type="button" onClick={() => setPage('requests')}>Buka Purchase Request</button>

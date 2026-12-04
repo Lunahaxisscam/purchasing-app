@@ -26,6 +26,8 @@ mengikuti preseden yang **sudah dipakai aplikasi ini** (`lib/purchaseNote.js` me
 
 ```
 [Jalur: LEAN]          request dikirim lewat jalur admin langsung
+[Pembelian: MENUNGGU]    PR sudah disubmit, belum masuk antrean Pembelian
+[Pembelian: DITERUSKAN]  PR diteruskan secara eksplisit ke Pembelian
 [Tutup: <alasan>]      sisa kebutuhan ditutup admin (alasan wajib, ≤300 char)
 [TutupPada: <ISO>]     waktu penutupan
 ```
@@ -46,7 +48,7 @@ yang sudah ada sehingga klasifikasi & penutupan tidak hilang.
 | Objek | Nilai | Catatan |
 |---|---|---|
 | `purchase_requests.status` | `DRAFT` → `SUBMITTED` | `SUBMITTED` sudah dipakai data live (2 PR terverifikasi read-only). Tidak ada enum baru. |
-| `purchase_requests.notes` | catatan manusia + `[Jalur: LEAN]` | Catatan manusia dipertahankan; penanda tidak dobel (idempoten). |
+| `purchase_requests.notes` | catatan manusia + `[Jalur: LEAN]` + `[Pembelian: MENUNGGU]` | Submit tidak memasukkan PR ke antrean Pembelian. |
 | `pr_items.status` | **tidak diubah** | Tetap `PENDING_APPROVAL`/`ORDERED` apa adanya. |
 | `approval_steps` | **tidak ada insert/update** | 0 operasi. |
 | `receivings` | **tidak ada baris baru** | Bukan cangkang nota lewat approval. |
@@ -84,31 +86,19 @@ Tab modul Request: **Siap Ditindaklanjuti** (hanya bertanda lean) dan
 
 ---
 
-## 4. KELAYAKAN BELI — WAJIB dibaca task B
+## 4. Kelayakan beli
 
-Modul Purchase saat ini memakai `isBuyableStatus(status)` = `APPROVED` | `ORDERED`
-(`modules/receivings/purchaseLogic.js`). Untuk request lean, itemnya **tidak** akan
-lolos fungsi itu. Ubah predikatnya menjadi:
+Di Purchase Request, **Submit** menyimpan dokumen tanpa membuat nota atau
+memasukkan item ke antrean. **Teruskan ke Pembelian** mengubah penanda menjadi
+`DITERUSKAN`; hanya sisa yang belum dibeli muncul di **Pembelian → Belum Tuntas**.
+Penerusan tidak membuat nota atau mengubah status item. Jika PR dikembalikan untuk
+revisi, submit ulang harus diikuti penerusan ulang. Nota yang sudah ada tetap tampil
+di riwayat.
 
-```js
-import { isLeanRequest } from '../requests/leanRequest'
-
-// item boleh dibeli bila:
-//   (a) request induknya bertanda LEAN  -> isLeanRequest(pr) === true
-//   (b) ATAU item berstatus APPROVED/ORDERED (alur lama, tetap didukung)
-export function isBuyable({ item, request }) {
-  return isLeanRequest(request) || isBuyableStatus(item?.status)
-}
-```
-
-`buildReadyRows()` di file yang sama harus menerima `requests` (sudah ada di
-signature-nya) dan memakai `isBuyable` di atas, bukan `isBuyableStatus` saja.
-**Jangan** memfilter dengan `approval_steps` dan **jangan** mengubah status item
-menjadi `APPROVED` saat menampilkan/membeli.
-
-Kontrak ini belum diubah di modul Purchase oleh kartu ini (ownership task B) —
-jika tidak diimplementasikan di sana, kebutuhan lean **tidak akan muncul** di tab
-"Siap Dibeli". Itu known gap yang harus ditutup task B, bukan diklaim selesai di sini.
+`isBuyable()` di `modules/receivings/purchaseLogic.js` menolak PR draf, revisi,
+ditolak, ditutup, atau menunggu penerusan. PR lama tanpa penanda Pembelian
+mempertahankan kelayakan sebelumnya, tanpa perubahan massal. Item LEAN tidak
+perlu diberi status `APPROVED` untuk muncul di antrean.
 
 ---
 

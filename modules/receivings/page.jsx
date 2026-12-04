@@ -49,6 +49,7 @@ import {
 } from './purchaseLogic'
 import PurchaseForm from './purchaseForm'
 import ReturnRequest from './returnRequest'
+import { isWaitingForPurchase } from '../requests/leanRequest'
 
 // Draft item belanja langsung (tanpa request) untuk dialog Proses Pembelian.
 // Identitas barang aktual ditulis admin; TANPA pr_item_id (tidak membuat
@@ -265,7 +266,14 @@ export default function PurchasePage({ rows, refresh, say }) {
 
   return (
     <div className="ops-container">
-      <details className="compact-flow-detail"><summary>Revisi PR dari Pembelian</summary>{requests.filter(p=>['SUBMITTED','APPROVED'].includes(String(p.status).toUpperCase())).map(p=><div key={p.id} style={{display:'flex',gap:8,alignItems:'center',marginBottom:6}}><b>{p.pr_number}</b><ReturnRequest pr={p} refresh={refresh} say={say}/></div>)}</details>
+      <details className="compact-flow-detail">
+        <summary>Revisi PR dari Pembelian</summary>
+        {requests.filter(p => ['SUBMITTED', 'APPROVED'].includes(String(p.status).toUpperCase()) && !isWaitingForPurchase(p)).map(p => (
+          <div key={p.id} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
+            <b>{p.pr_number}</b><ReturnRequest pr={p} refresh={refresh} say={say} />
+          </div>
+        ))}
+      </details>
       {/* ===== TAB ===== */}
       <div className="purchase-tabs" role="tablist">
         <button

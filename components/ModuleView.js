@@ -296,9 +296,8 @@ export default function Module({ page, rows, allProjects, allMaterials = [], all
           <h2 style={{ marginTop: 0 }}>Modul Approval dinonaktifkan sementara</h2>
           <p style={{ maxWidth: '640px', lineHeight: 1.6 }}>{APPROVAL_OFF_MESSAGE}</p>
           <p style={{ maxWidth: '640px', lineHeight: 1.6 }}>
-            Gunakan tombol <b>✓ Selesai &amp; Kirim</b> di modul Purchase Request; admin
-            langsung menindaklanjuti di modul Pembelian. Riwayat approval lama tetap
-            tersimpan dan tidak diubah.
+            Klik <b>Submit</b> di Purchase Request. Jika sudah siap dibeli, klik <b>Teruskan ke Pembelian</b>.
+            Riwayat approval lama tetap tersimpan.
           </p>
         </div>
       </div>

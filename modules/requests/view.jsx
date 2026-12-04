@@ -211,7 +211,7 @@ export function resubmitTitle(r, fallbackTitle) {
   if (isApprovalEnabled()) {
     return `Submit Ulang — kirim kembali ${label} ke modul Approval (riwayat lama dipertahankan)`
   }
-  return `Kirim Ulang — perbaikan ${label} langsung dikirim ke daftar kebutuhan siap dibeli (ID & nomor sama, riwayat penolakan tetap tersimpan)`
+  return `Submit ulang ${label} tanpa meneruskan ke Pembelian. Nomor dan riwayat penolakan tetap tersimpan.`
 }
 
 export function statusBadge(r, ctx = {}) {
@@ -536,7 +536,7 @@ function legacyDesktopRow(r, ctx) {
               type="button"
               className="btn-finish btn-lean-send"
               onClick={() => onFinishPr(r)}
-              title={`Selesai & Kirim — ${r.pr_number || title} langsung masuk daftar kebutuhan siap dibeli (tanpa approval)`}
+              title={`Submit ${r.pr_number || title} tanpa meneruskan ke Pembelian`}
               style={{ fontSize: '10px', padding: '3px 6px', whiteSpace: 'nowrap', width: '100%', marginBottom: '2px' }}
             >
               ✓ Selesai &amp; Kirim
@@ -627,7 +627,7 @@ export function rowActions(r, ctx) {
             type="button"
             className="btn-finish btn-lean-send"
             onClick={() => onFinishPr(r)}
-            title={`Selesai & Kirim — ${r.pr_number || title} langsung masuk daftar kebutuhan siap dibeli (tanpa approval)`}
+            title={`Submit ${r.pr_number || title} tanpa meneruskan ke Pembelian`}
             style={{ fontSize: '10px', padding: '3px 6px', whiteSpace: 'nowrap', width: '100%', marginBottom: '2px' }}
           >
             ✓ Selesai &amp; Kirim

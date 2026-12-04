@@ -41,7 +41,7 @@ import { supabase } from '../../lib/supabaseClient'
 // SATU SUMBER: modules/requests/estimator.js (resolver acuan sama dgn modul
 // Material, t_090127ad).
 import { isVendorEligible } from './estimator'
-import { composeNotesWithMarkers } from './leanRequest'
+import { composeNotesWithMarkers, stripLeanMarkers } from './leanRequest'
 import { verifyRequestEditable } from './workflow'
 import { normalizeStatus } from '../../lib/constants'
 
@@ -197,7 +197,7 @@ export async function save(ctx) {
     return
   }
 
-  // PR baru dibuat sebagai DRAFT; masuk modul Approval lewat tombol ✓ Selesai.
+  // PR baru disimpan sebagai DRAFT.
   // Nomor PR diambil atomic dari DB (advisory lock) agar tidak dobel saat
   // dua user membuka form bersamaan; fallback ke nilai tampilan bila RPC gagal.
   let prNumberFinal = form.pr_number || nextPrNum
@@ -212,7 +212,7 @@ export async function save(ctx) {
     priority: form.priority || 'NORMAL',
     status: 'DRAFT',
     materials_summary: summary,
-    notes: form.notes || form.title
+    notes: stripLeanMarkers(form.notes || form.title)
   }
 
   const { data: insertedPR, error: prErr } = await supabase.from('purchase_requests').insert(data).select().single()
@@ -246,7 +246,7 @@ export async function save(ctx) {
   }
 
   setSaving(false)
-  say(`Purchase Request ${data.pr_number} berhasil dibuat (${prItemsList.length} item). Klik "✓ Selesai & Kirim" pada baris PR untuk mengirimnya ke daftar kebutuhan siap dibeli (tanpa approval).`)
+  say(`PR ${data.pr_number} disimpan sebagai draft (${prItemsList.length} item). Klik Submit untuk menyelesaikan PR tanpa meneruskannya ke Pembelian.`)
   close()
   refresh()
 }

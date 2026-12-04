@@ -4,9 +4,8 @@
 // Arahan DAT (kartu t_a5a73034):
 //   - Request tukang TIDAK butuh approval terpisah. Admin langsung
 //     menindaklanjuti.
-//   - Pengiriman request membuat kebutuhan siap ditindaklanjuti TANPA
-//     membuat approval_steps baru, TANPA cangkang nota lewat approval,
-//     TANPA cap persetujuan palsu.
+//   - Submit hanya menyimpan PR. Operator meneruskannya ke Pembelian secara
+//     terpisah. Tidak ada approval_steps, nota cangkang, atau approval palsu.
 //   - Gunakan nilai status existing yang benar-benar didukung. Jangan buat
 //     enum/DDL baru hanya untuk label.
 //   - Jangan menganggap legacy SUBMITTED tanpa approval_steps otomatis jalur
@@ -15,6 +14,7 @@
 // KONTRAK TULIS (yang benar-benar terjadi di DB):
 //   purchase_requests.status : 'DRAFT'|'REVISI'  ->  'SUBMITTED'
 //   purchase_requests.notes  : catatan manusia + `[Jalur: LEAN]`
+//                              + `[Pembelian: MENUNGGU]`
 //   pr_items.status          : TIDAK DIUBAH (tetap PENDING_APPROVAL / ORDERED)
 //   approval_steps           : TIDAK ADA INSERT / UPDATE SAMA SEKALI
 //   receivings               : TIDAK ADA baris baru (bukan cangkang nota)
@@ -28,19 +28,12 @@
 //   Ditindaklanjuti"; SUBMITTED tanpa penanda tetap ditampilkan sebagai
 //   riwayat lama (LEGACY_UNKNOWN / LEGACY_APPROVAL).
 //
-// KENAPA pr_items.status TIDAK diubah:
-//   Satu-satunya nilai item yang berarti "boleh dibelanjakan" di modul
-//   Purchase adalah APPROVED/ORDERED (modules/receivings/purchaseLogic.js).
-//   Menulis APPROVED = memalsukan persetujuan. Jadi item tetap
-//   PENDING_APPROVAL dan KELAYAKANNYA DITURUNKAN DARI PENANDA REQUEST.
-//   Kontrak untuk task B (Bamboo): item boleh dibeli bila
-//     isLeanRequest(parentPR) === true  ATAU  isBuyableStatus(item.status)
-//   Lihat docs/lean-request-contract.md §3.
+// Item tetap PENDING_APPROVAL dan baru masuk Pembelian setelah PR diteruskan.
 //
 // IDEMPOTEN: request yang sudah ber-penanda lean tidak ditulis ulang
 // (0 write, hasil `alreadySubmitted: true`). Klik ganda aman.
 // ============================================================
-import { withLeanMarker, isLeanMarked, stripLeanMarkers, withCloseMarker, composeNotesWithMarkers, withResubmitMarker } from './leanRequest'
+import { withLeanMarker, isLeanMarked, stripLeanMarkers, withCloseMarker, composeNotesWithMarkers, withResubmitMarker, withPurchaseStage, isWaitingForPurchase } from './leanRequest'
 import { isApprovalEnabled } from '../../lib/constants'
 
 // t_50b783de (Approval OFF): saat modul Approval dimatikan, PR berstatus
@@ -78,10 +71,9 @@ export async function submitLean(pr, options = {}) {
   // eksplisit supaya tidak ada "pembukaan otomatis" data historis.
   const resubmitIntent = String(pr.status || '').toUpperCase() === 'REJECTED' && !isApprovalEnabled()
   const confirmMsg = resubmitIntent
-    ? `Kirim ulang PR yang pernah DITOLAK "${pr.pr_number || pr.title || ''}" ke daftar kebutuhan siap dibeli?\n\n` +
-      'PR memakai nomor & ID yang sama. Riwayat penolakan lama TETAP tersimpan; ' +
-      'tidak ada approval_steps baru dan status lama tidak dihapus.'
-    : `Kirim request "${pr.pr_number || pr.title || ''}" ke daftar kebutuhan siap dibeli?\n\nTidak perlu approval terpisah — admin langsung menindaklanjuti.`
+    ? `Submit ulang PR yang pernah ditolak "${pr.pr_number || pr.title || ''}"?\n\n` +
+      'Nomor dan riwayat penolakan tetap tersimpan. PR tidak langsung masuk Pembelian.'
+    : `Submit PR "${pr.pr_number || pr.title || ''}"?\n\nPR tidak masuk Pembelian sampai diteruskan.`
   const confirmed = confirmFn ? confirmFn(confirmMsg) : true
   if (!confirmed) return { ok: false, reason: 'cancelled' }
 
@@ -106,7 +98,7 @@ export async function submitLean(pr, options = {}) {
 
     // 2. Idempoten: sudah jalur lean -> tidak menulis apa pun.
     if (latestStatus === 'SUBMITTED' && isLeanMarked(latest.notes)) {
-      const msg = `Request ${latest.pr_number || ''} sudah dikirim lewat jalur admin (siap ditindaklanjuti). Tidak ada perubahan.`
+      const msg = `PR ${latest.pr_number || ''} sudah disubmit. Tidak ada perubahan.`
       if (setNotice) setNotice(msg)
       return { ok: true, alreadySubmitted: true, pr_id: latest.id, pr_number: latest.pr_number }
     }
@@ -151,12 +143,13 @@ export async function submitLean(pr, options = {}) {
     // 4. Tulis status existing + penanda. Catatan manusia DIPERTAHANKAN.
     //    Kirim ulang PR REJECTED menambahkan penanda `[KirimUlang: …]` sebagai
     //    jejak aksi admin; baris approval_steps lama TIDAK disentuh sama sekali.
-    let nextNotes = withLeanMarker(composeNotesWithMarkers(stripLeanMarkers(latest.notes), latest.notes))
+    let nextNotes = withPurchaseStage(withLeanMarker(composeNotesWithMarkers(stripLeanMarkers(latest.notes), latest.notes)))
     if (latestStatus === 'REJECTED') nextNotes = withResubmitMarker(nextNotes)
     const { error: upErr } = await supabase
       .from('purchase_requests')
       .update({ status: 'SUBMITTED', notes: nextNotes })
       .eq('id', latest.id)
+      .eq('status', latest.status)
 
     if (upErr) {
       const msg = `Gagal mengirim request: ${upErr.message}`
@@ -171,8 +164,8 @@ export async function submitLean(pr, options = {}) {
       .eq('id', latest.id)
       .single()
 
-    if (vErr || !verify || String(verify.status).toUpperCase() !== 'SUBMITTED' || !isLeanMarked(verify.notes)) {
-      const msg = `Verifikasi gagal: request belum tercatat siap ditindaklanjuti (status ${verify?.status || 'tidak terbaca'}).`
+    if (vErr || !verify || String(verify.status || '').toUpperCase() !== 'SUBMITTED' || !isLeanMarked(verify.notes) || !isWaitingForPurchase(verify)) {
+      const msg = `Verifikasi submit gagal (status ${verify?.status || 'tidak terbaca'}). Muat ulang PR.`
       if (setNotice) setNotice(msg)
       if (loadAll) loadAll()
       return { ok: false, error: msg }
@@ -180,8 +173,8 @@ export async function submitLean(pr, options = {}) {
 
     if (setNotice) {
       setNotice(latestStatus === 'REJECTED'
-        ? `PR ${latest.pr_number || ''} dikirim ulang (ID sama) — siap ditindaklanjuti admin tanpa approval. Riwayat penolakan tetap tersimpan.`
-        : `Request ${latest.pr_number || ''} terkirim — siap ditindaklanjuti admin (tanpa approval).`)
+        ? `PR ${latest.pr_number || ''} disubmit ulang dengan nomor yang sama. Riwayat penolakan tetap tersimpan dan PR belum masuk Pembelian.`
+        : `PR ${latest.pr_number || ''} disubmit. Klik Teruskan ke Pembelian jika sudah siap dibeli.`)
     }
     if (loadAll) loadAll()
     return { ok: true, pr_id: latest.id, pr_number: latest.pr_number, itemCount: items.length, resubmitted: latestStatus === 'REJECTED' }

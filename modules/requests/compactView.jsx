@@ -1,13 +1,53 @@
-import React from 'react'
+import React, { useRef, useState } from 'react'
 import {format,rupiah} from '../../lib/constants'
-import {requestStatusLabel,stripLeanMarkers} from './leanRequest'
-import {canEditRequest} from './workflow'
+import { canForwardToPurchase, requestStatusLabel, stripLeanMarkers } from './leanRequest'
+import { canEditRequest, forwardRequestToPurchase } from './workflow'
+import { supabase } from '../../lib/supabaseClient'
+import ReturnRequest from '../receivings/returnRequest'
 
 export function requestFilters({rows,prFilter,setPrFilter}) {
   const labels=[['all','Aktif'],['DRAFT','Draft'],['SUBMITTED','Submitted'],['REVISI','Perlu Revisi']]
   return <div className="filter-tabs">{labels.map(([key,label])=><button key={key} className={`pill ${prFilter===key?'active':''}`} onClick={()=>setPrFilter(key)}>{label}</button>)}</div>
 }
+
+function ForwardToPurchase({ pr, refresh, say }) {
+  const submitting = useRef(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function forward() {
+    if (submitting.current) return
+    if (!window.confirm(`Teruskan ${pr.pr_number || 'PR ini'} ke Pembelian? Item yang belum dibeli masuk antrean Belum Tuntas. Belum ada nota yang dibuat.`)) return
+    submitting.current = true
+    setBusy(true)
+    setError('')
+    try {
+      const result = await forwardRequestToPurchase(supabase, pr.id)
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      say?.(`${pr.pr_number || 'PR'} diteruskan ke Pembelian → Belum Tuntas.`)
+      await refresh?.()
+    } catch (err) {
+      setError(err.message || 'Penerusan PR belum dapat diverifikasi. Muat ulang daftar PR.')
+    } finally {
+      submitting.current = false
+      setBusy(false)
+    }
+  }
+
+  return <>
+    <button type="button" disabled={busy} onClick={forward}>{busy ? 'Meneruskan…' : 'Teruskan ke Pembelian'}</button>
+    {!busy && <ReturnRequest pr={pr} refresh={refresh} say={say} buttonLabel="Minta Revisi" />}
+    {error && <small role="alert">{error}</small>}
+  </>
+}
+
 export function RequestActions({r,ctx}) {
+  if (canForwardToPurchase(r)) {
+    return <div className="compact-flow-actions"><ForwardToPurchase pr={r} refresh={ctx.refresh} say={ctx.say} /></div>
+  }
   const editable=canEditRequest(r)
   return <div className="compact-flow-actions">{editable?<><button onClick={()=>ctx.setEditRow(r)}>Edit</button><button className="btn-finish" onClick={()=>ctx.onFinishPr(r)}>{r.status==='REVISI'?'Submit Ulang':'Submit'}</button>{r.status==='DRAFT'&&<button className="outline" onClick={()=>ctx.onDelete(ctx.page,r)}>Hapus</button>}</>:<span className="muted" title="Kembalikan dari Pembelian untuk revisi">Terkunci</span>}</div>
 }

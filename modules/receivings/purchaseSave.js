@@ -56,6 +56,7 @@
 import { supabase } from '../../lib/supabaseClient'
 import { buildPurchaseNote, PURCHASED_STATUS, TAHAP_DIBELI, isPurchasedNota, itemPriceNoteOf } from '../../lib/purchaseNote'
 import { buildSavePlan } from './purchaseLogic'
+import { closeReasonOf, isWaitingForPurchase } from '../requests/leanRequest'
 
 function isCheckViolation(error) {
   const code = String(error?.code || '')
@@ -191,13 +192,14 @@ export async function savePurchaseWithClient({
   const items = nota.items
   if (!items.length) return { ok: false, error: 'Tidak ada barang dengan harga yang bisa disimpan.' }
 
-  // Reject a stale form if its PR was returned while the dialog stayed open.
+  // A stale dialog must not save a purchase against a revised or held PR.
   if (queueHandover) {
     for (const it of items.filter(x => x.prItemId)) {
       const { data: sourceItem, error: itemReadError } = await client.from('pr_items').select('id,pr_id').eq('id', it.prItemId).single()
       if (itemReadError || !sourceItem) return { ok: false, error: `Tidak dapat memverifikasi item PR: ${itemReadError?.message || 'data tidak ditemukan'}. Muat ulang.` }
-      const { data: parent, error: parentReadError } = await client.from('purchase_requests').select('id,status').eq('id', sourceItem.pr_id).single()
+      const { data: parent, error: parentReadError } = await client.from('purchase_requests').select('id,status,notes').eq('id', sourceItem.pr_id).single()
       if (parentReadError || !parent || !['SUBMITTED', 'APPROVED'].includes(String(parent.status).toUpperCase())) return { ok: false, error: 'PR telah dikembalikan atau belum di-submit. Muat ulang sebelum membeli.' }
+      if (isWaitingForPurchase(parent) || closeReasonOf(parent.notes)) return { ok: false, error: 'PR belum diteruskan ke Pembelian atau sudah ditutup. Muat ulang sebelum membeli.' }
     }
   }
 

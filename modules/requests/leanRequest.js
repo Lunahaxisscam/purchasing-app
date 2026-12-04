@@ -22,6 +22,8 @@
 //                                 (TIDAK ada approval_steps yang dibuat)
 //     [Tutup: <alasan>]        -> sisa kebutuhan ditutup admin (alasan wajib)
 //     [TutupPada: <ISO>]       -> waktu penutupan (audit sederhana)
+//     [Pembelian: MENUNGGU]   -> PR disubmit, belum diteruskan
+//     [Pembelian: DITERUSKAN] -> PR diteruskan ke antrean Pembelian
 //
 // KONSEKUENSI YANG SENGAJA DIJAGA:
 //   1. Penanda HANYA ditulis oleh jalur lean baru (submitLean). Request
@@ -43,7 +45,26 @@ const RE_LEAN = /\[\s*Jalur\s*:\s*LEAN\s*\]/i
 const RE_CLOSE = /\[\s*Tutup\s*:\s*([^\]]*)\]/i
 const RE_CLOSE_AT = /\[\s*TutupPada\s*:\s*([^\]]*)\]/i
 const RE_RESUBMIT = /\[\s*KirimUlang\s*:\s*([^\]]*)\]/i
-const RE_ANY_MARKER = /\[\s*(?:Jalur|Tutup|TutupPada|KirimUlang)\s*:[^\]]*\]/gi
+const RE_PURCHASE = /\[\s*Pembelian\s*:\s*(MENUNGGU|DITERUSKAN)\s*\]/i
+const RE_ANY_MARKER = /\[\s*(?:Jalur|Tutup|TutupPada|KirimUlang|Pembelian)\s*:[^\]]*\]/gi
+
+export function withPurchaseStage(notes, forwarded = false) {
+  const base = String(notes || '').replace(new RegExp(RE_PURCHASE.source, 'gi'), '').trim()
+  return [base, `[Pembelian: ${forwarded ? 'DITERUSKAN' : 'MENUNGGU'}]`].filter(Boolean).join('\n')
+}
+
+function purchaseStageOf(pr) {
+  return String(pr?.notes || '').match(RE_PURCHASE)?.[1]?.toUpperCase()
+}
+
+// Without a marker, existing PRs keep their original queue eligibility.
+export function isWaitingForPurchase(pr) {
+  return purchaseStageOf(pr) === 'MENUNGGU'
+}
+
+export function canForwardToPurchase(pr) {
+  return isLeanRequest(pr) && isWaitingForPurchase(pr)
+}
 
 /** True bila catatan PR memuat penanda jalur lean yang ditulis jalur baru. */
 export function isLeanMarked(notes) {
@@ -84,7 +105,7 @@ export function stripLeanMarkers(notes) {
  * Tidak pernah menduplikasi penanda.
  */
 export function composeNotesWithMarkers(next, existingNotes) {
-  const human = String(next || '').trim()
+  const human = stripLeanMarkers(next)
   const markers = String(existingNotes || '').match(RE_ANY_MARKER) || []
   const unique = []
   for (const m of markers) {
@@ -117,14 +138,9 @@ export function withCloseMarker(notes, reason, now = new Date()) {
   if (!clean) return { ok: false, error: 'Alasan penutupan wajib diisi.' }
   if (clean.includes(']')) return { ok: false, error: 'Alasan tidak boleh memuat karakter "]".' }
   if (clean.length > 300) return { ok: false, error: 'Alasan maksimal 300 karakter.' }
-  let base = String(notes || '')
-  // Penutupan ulang: ganti penanda lama, jangan menumpuk.
-  base = base.replace(RE_CLOSE, ' ').replace(RE_CLOSE_AT, ' ')
-  const human = stripLeanMarkers(base)
+  const base = String(notes || '').replace(RE_CLOSE, ' ').replace(RE_CLOSE_AT, ' ')
   const stamp = now instanceof Date ? now.toISOString() : String(now)
-  const parts = []
-  if (human) parts.push(human)
-  if (isLeanMarked(notes)) parts.push(`[${LEAN_MARKER_KEY}: ${LEAN_MARKER_VALUE}]`)
+  const parts = [base.trim()].filter(Boolean)
   parts.push(`[Tutup: ${clean}]`)
   parts.push(`[TutupPada: ${stamp}]`)
   return { ok: true, notes: parts.join('\n') }
@@ -188,6 +204,7 @@ export function isLeanRequest(pr) {
 // LABEL UI JUJUR (nilai enum TIDAK diubah, hanya terjemahan tampilan)
 // ============================================================
 export function requestStatusLabel(pr, opts = {}) {
+  if (isLeanRequest(pr) && purchaseStageOf(pr) === 'DITERUSKAN') return 'Diteruskan ke Pembelian'
   if (String(pr?.status || '').toUpperCase() === 'SUBMITTED') return 'Submitted'
   const c = classifyRequest(pr, opts)
   if (c.key === 'LEAN') return 'Submitted'

@@ -1,3 +1,5 @@
+import { canForwardToPurchase, withPurchaseStage } from './leanRequest'
+
 // PR workflow boundary. Status is read fresh before existing edit paths write.
 export function canEditRequest(pr) {
   return ['DRAFT', 'REVISI'].includes(String(pr?.status || '').toUpperCase())
@@ -23,4 +25,20 @@ export async function returnRequestToPr(client,pr,{reason='',confirmFn}={}) {
   const {data:check,error:readError}=await client.from('purchase_requests').select('id,status').eq('id',pr.id).single()
   if(readError || check?.status!=='REVISI') return {ok:false,error:'Status pengembalian belum dapat diverifikasi. Muat ulang sebelum mencoba lagi.'}
   return {ok:true,already:!!data.already}
+}
+
+export async function forwardRequestToPurchase(client, id) {
+  if (!client || !id) return { ok: false, error: 'PR tidak dapat diteruskan.' }
+  const { data: pr, error: readError } = await client.from('purchase_requests')
+    .select('id,status,notes').eq('id', id).single()
+  if (readError || !pr) return { ok: false, error: readError?.message || 'PR tidak ditemukan.' }
+  if (!canForwardToPurchase(pr)) return { ok: false, error: 'PR tidak lagi menunggu penerusan. Muat ulang daftar PR.' }
+
+  // Do not overwrite another user's change or a return for revision.
+  const { data, error } = await client.from('purchase_requests')
+    .update({ notes: withPurchaseStage(pr.notes, true) })
+    .eq('id', pr.id).eq('status', pr.status).eq('notes', pr.notes)
+    .select('id').maybeSingle()
+  if (error || !data) return { ok: false, error: error?.message || 'PR telah berubah. Muat ulang sebelum meneruskan.' }
+  return { ok: true }
 }

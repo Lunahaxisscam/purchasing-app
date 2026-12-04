@@ -20,7 +20,7 @@
 // ============================================================
 
 import { parsePurchaseNote, isPurchasedNota, buildItemPriceNote } from '../../lib/purchaseNote'
-import { isLeanRequest } from '../requests/leanRequest'
+import { closeReasonOf, isLeanRequest, isWaitingForPurchase } from '../requests/leanRequest'
 
 export const TAB_READY = 'ready'
 export const TAB_HISTORY = 'history'
@@ -86,18 +86,11 @@ export function isBuyableStatus(status) {
   return s === 'APPROVED' || s === 'ORDERED'
 }
 
-// ------------------------------------------------------------
-// KELAYAKAN BELI — kontrak t_a5a73034 (docs/lean-request-contract.md §4)
-// ------------------------------------------------------------
-// Item boleh dibeli bila:
-//   (a) request induknya bertanda LEAN ([Jalur: LEAN] di notes) — jalur admin
-//       langsung tanpa approval; itemnya tetap PENDING_APPROVAL dan TIDAK
-//       PERNAH ditulis jadi APPROVED (itu cap persetujuan palsu), ATAU
-//   (b) item berstatus APPROVED/ORDERED (alur approval lama, tetap didukung).
-// PENTING: "tidak ada approval_steps" BUKAN syarat lean. Legacy SUBMITTED
-// tanpa penanda & tanpa step tetap TIDAK bisa dibeli lewat jalur lean.
+// PR yang menunggu penerusan tidak masuk antrean, meskipun item masih
+// membawa status APPROVED/ORDERED dari alur lama sebelum revisi.
 export function isBuyable({ item, request } = {}) {
   if (request && ['DRAFT', 'REVISI', 'REJECTED'].includes(String(request.status || '').toUpperCase())) return false
+  if (isWaitingForPurchase(request) || closeReasonOf(request?.notes)) return false
   if (isLeanRequest(request)) return true
   return isBuyableStatus(item?.status)
 }
@@ -139,9 +132,7 @@ export function buildReadyRows({
   for (const it of (prItems || [])) {
     if (!it || !it.id) continue
     const prRow = it.pr_id ? prById.get(it.pr_id) || null : null
-    // Kelayakan beli: request lean ATAU item APPROVED/ORDERED (kontrak §4).
-    // Bukan "tidak ada approval_steps" — legacy SUBMITTED tanpa penanda
-    // tetap tidak lolos.
+    if (it.pr_id && !prRow) continue
     if (!isBuyable({ item: it, request: prRow })) continue
     const bought = boughtByPrItem.get(it.id)
     const qty = Number(it.quantity)
