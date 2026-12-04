@@ -58,30 +58,20 @@ function check(name, cond, extra = '') {
 console.log('=== A. VERIFIKASI NAV SECTIONS & LABELS DARI lib/constants.js ===')
 const constPath = path.join(REPO, 'lib', 'constants.js')
 const constants = await import(constPath)
-const { navSections, labels, modules } = constants
-
-const ALL_NAV_IDS = navSections.flatMap(s => s.items.map(it => it[0]))
-// t_50b783de (Approval OFF): `navSections` = KATALOG penuh (21, tetap utuh
-// supaya modul bisa dihidupkan lagi); `modules` = daftar yang benar-benar
-// tampil menurut kebijakan terpusat. Sweep ini menguji modul yang TAMPIL,
-// jadi jumlah yang diharapkan dihitung dari kebijakan, bukan angka hard-code.
+const { navSections, labels, allModules, modules } = constants
+const ALL_NAV_IDS = allModules.map(([id]) => id)
+// `navSections` is the complete catalog (21 entries); `modules` is what is
+// visible under centralized policy. This sweep counts flattened modules.
 const VISIBLE_NAV_IDS = modules.map(it => it[0])
 const APPROVAL_ON = constants.APPROVAL_MODULE_ENABLED === true
-// t_da4a9ef8 (B3): menu Stok Workshop digabung ke Material lewat kebijakan
-// terpusat — jumlah menu TAMPIL dihitung dari kebijakan, bukan angka mati.
 const STOCK_ON = constants.STOCK_MENU_CONSOLIDATED !== true
-check('navSections memuat tepat 3 section (Operasional, Pengadaan, Admin Suite)', navSections.length === 3)
-check('total menu di navSections (katalog) = 21', ALL_NAV_IDS.length === 21)
-// t_6a18a263 (arahan DAT): Actual Labor & Stok & Marketing/Lead Pipeline
-// disembunyikan dari navigasi lewat kebijakan terpusat (UI/navigasi saja,
-// data & kode modul tetap ada). Jumlah menu TAMPIL dihitung dari kebijakan,
-// jadi angka ini ikut menurun secara otomatis — bukan di-hard-code ulang.
-const LABOR_STOCK_ON = constants.LABOR_STOCK_MODULE_ENABLED === true
-const MARKETING_ON = constants.MARKETING_MODULE_ENABLED === true
-const EXPECTED_VISIBLE = 21 - (APPROVAL_ON ? 0 : 1) - (STOCK_ON ? 0 : 1)
-  - (LABOR_STOCK_ON ? 0 : 1) - (MARKETING_ON ? 0 : 1)
-check(`total menu TAMPIL = ${EXPECTED_VISIBLE} (kebijakan Approval + Stok + Labor/Stok + Marketing)`,
-  VISIBLE_NAV_IDS.length === EXPECTED_VISIBLE, `n=${VISIBLE_NAV_IDS.length}`)
+check('navSections has three top-level sections including Admin Suite', navSections.length === 3)
+check('Admin Suite has Finance, Sales, CRM, and Tools categories',
+  navSections[2].items.map(category => category.label).join(',') === 'Finance,Sales,CRM,Tools')
+check('total menu in navSections catalog = 21', ALL_NAV_IDS.length === 21)
+const expectedVisible = ALL_NAV_IDS.filter(id => constants.isModuleVisible(id))
+check('daftar menu tampil sesuai kebijakan semua modul, tanpa duplikasi',
+  VISIBLE_NAV_IDS.join(',') === expectedVisible.join(',') && new Set(VISIBLE_NAV_IDS).size === VISIBLE_NAV_IDS.length)
 check('total menu TAMPIL tidak memuat labor_stock (nonaktif sesuai kebijakan)',
   !VISIBLE_NAV_IDS.includes('labor_stock'))
 check('total menu TAMPIL tidak memuat marketing (nonaktif sesuai kebijakan)',
@@ -95,7 +85,7 @@ const EXPECTED_22_MODS = [
   'planning', 'rap', 'rap_compare', 'project_finance', 'finance', 'tukang_upah', 'settings'
 ]
 
-for (const id of EXPECTED_22_MODS) {
+for (const id of ALL_NAV_IDS.concat('past_projects')) {
   if (id === 'past_projects') {
     check(`ID '${id}' terdaftar di labels`, !!labels[id])
   } else if (id === 'approvals' && !APPROVAL_ON) {
@@ -110,7 +100,7 @@ for (const id of EXPECTED_22_MODS) {
     check("ID 'stock' TIDAK tampil di menu (digabung ke Material)", !VISIBLE_NAV_IDS.includes(id))
     check("target pengalihan 'stock' = 'materials' dan menu Material tampil",
       constants.STOCK_MENU_TARGET === 'materials' && VISIBLE_NAV_IDS.includes('materials'))
-  } else if ((id === 'labor_stock' && !LABOR_STOCK_ON) || (id === 'marketing' && !MARKETING_ON)) {
+  } else if (!constants.isModuleVisible(id)) {
     // t_6a18a263 (arahan DAT): modul disembunyikan dari NAVIGASI saja lewat
     // kebijakan terpusat. Entri katalog tetap ada (reversible), komponen &
     // datanya tetap utuh — jadi sweep render di bawah tetap mengujinya.
@@ -266,17 +256,16 @@ console.log('\n=== D. VERIFIKASI KOMPONEN SHARED: SIDEBAR & LOGIN ===')
 {
   // Sidebar Admin
   const adminHost = await renderComponent(COMPILED.Sidebar, {
-    page: 'dashboard', setPage: () => {}, session: { user: { email: 'admin@noirliving.id' } }, logout: () => {}, role: 'admin'
+    page: 'planning', setPage: () => {}, session: { user: { email: 'admin@noirliving.id' } }, logout: () => {}, role: 'admin'
   })
   const adminButtons = Array.from(adminHost.querySelectorAll('nav button'))
-  // t_50b783de: jumlah item dihitung dari kebijakan (21 saat Approval ON,
-  // 20 saat OFF) — bukan angka hard-code yang mengunci Approval terlihat.
-  // t_6a18a263: kurangi lagi 2 saat Actual Labor & Stok dan Marketing /
-  // Lead Pipeline dinonaktifkan lewat kebijakan terpusat.
-  const expectedAdmin = 21 - (APPROVAL_ON ? 0 : 1) - (STOCK_ON ? 0 : 1)
-    - (LABOR_STOCK_ON ? 0 : 1) - (MARKETING_ON ? 0 : 1)
-  check(`Sidebar role admin: merender semua ${expectedAdmin} item navigasi (kebijakan Approval + Stok + Labor/Stok + Marketing)`,
-    adminButtons.length === expectedAdmin, `n=${adminButtons.length}`)
+  check('Sidebar admin merender semua menu yang diizinkan', adminButtons.length === expectedVisible.length)
+  const adminGroups = [...adminHost.querySelectorAll('nav [role="group"]')]
+  check('Sidebar admin merender empat subkategori sesuai urutan',
+    adminGroups.map(group => group.getAttribute('aria-label')).join(',') === 'Finance,Sales,CRM,Tools')
+  check('Budgeting aktif dan hanya tampil di subkategori Finance',
+    adminGroups[0]?.querySelector('[aria-current="page"]')?.textContent === 'Budgeting' &&
+    adminButtons.filter(button => button.title === 'Budgeting').length === 1)
   // t_6a18a263: teks modul nonaktif tidak boleh muncul sama sekali.
   check("Sidebar role admin: teks 'Actual Labor & Stok' TIDAK dirender",
     !adminHost.textContent.includes('Actual Labor'))
@@ -290,13 +279,12 @@ console.log('\n=== D. VERIFIKASI KOMPONEN SHARED: SIDEBAR & LOGIN ===')
     page: 'dashboard', setPage: () => {}, session: { user: { email: 'tukang@noirliving.id' } }, logout: () => {}, role: 'user'
   })
   const userButtons = Array.from(userHost.querySelectorAll('nav button'))
-  // t_6a18a263: labor_stock & marketing adminOnly, jadi role user memang
-  // tidak melihatnya — angka ini tidak berubah, tapi perhitungkan kebijakan
-  // agar tetap benar kalau suatu saat salah satu modul aktif lagi.
-  const expectedUser = 8 - (APPROVAL_ON ? 0 : 1)
-    - (LABOR_STOCK_ON ? 1 : 0) - (MARKETING_ON ? 1 : 0)
-  check(`Sidebar role user: hanya merender ${expectedUser} item operasional + pengadaan (adminOnly difilter)`,
-    userButtons.length === expectedUser, `n=${userButtons.length}`)
+  check('Sidebar user tidak merender Admin Suite atau menu admin',
+    !userHost.querySelector('nav [role="group"]') && !userHost.querySelector('nav button[title="Budgeting"]'))
+  const expectedUser = constants.visibleNavSections.filter(section => !section.adminOnly)
+    .flatMap(section => section.items).map(([, title]) => title)
+  check('Sidebar user merender menu operasional dan pengadaan',
+    userButtons.map(button => button.title).join(',') === expectedUser.join(','))
   check("Sidebar role user: teks 'Actual Labor & Stok' TIDAK dirender",
     !userHost.textContent.includes('Actual Labor'))
   check("Sidebar role user: teks 'Marketing / Lead Pipeline' TIDAK dirender",

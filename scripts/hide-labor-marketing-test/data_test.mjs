@@ -196,14 +196,6 @@ const adminOnlyIds = (() => {
 ok('section adminOnly memuat labor_stock & marketing (modul admin-only)',
    adminOnlyIds.includes('labor_stock') && adminOnlyIds.includes('marketing'),
    `adminOnly=${adminOnlyIds.join(',')}`)
-const allModulesSrc = (() => {
-  try { return fs.readFileSync(path.join(REPO, 'scripts', 'all-modules-compact-test', 'all_modules_test.mjs'), 'utf8') } catch (e) { return '' }
-})()
-ok('all_modules_test: expectedUser TIDAK mengurangi flag modul admin-only',
-   /const expectedUser = 8 - \(APPROVAL_ON \? 0 : 1\)\s*\n/.test(allModulesSrc),
-   'expectedUser hanya bergantung kebijakan approval (labor/marketing adminOnly)')
-ok('all_modules_test: expectedAdmin tetap mengurangi 2 modul yang dinonaktifkan',
-   /const expectedAdmin = 21[\s\S]{0,220}?\(LABOR_STOCK_ON \? 0 : 1\)[\s\S]{0,80}?\(MARKETING_ON \? 0 : 1\)/.test(allModulesSrc))
 ok('approval-off render_test: assertion role user tetap 7 (adminOnly difilter)',
    /R1f Sidebar user: 7 item operasional/.test(
      (() => { try { return fs.readFileSync(path.join(REPO, 'scripts', 'approval-off-test', 'render_test.mjs'), 'utf8') } catch (e) { return '' } })()))

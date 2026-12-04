@@ -2,10 +2,10 @@
 // Kebijakan terpusat (t_6a18a263) — dibaca dari SUMBER TERKOMPILASI.
 // Memakai file asli lib/constants.mjs di sandbox, BUKAN salinan logika.
 import {
-  navSections, allModules, visibleNavSections,
+  allModules, visibleNavSections,
   isModuleVisible, isNavModuleDisabled,
   isLaborStockEnabled, isMarketingEnabled,
-  isApprovalEnabled, isStockMenuConsolidated,
+  isApprovalEnabled, isStockMenuConsolidated, isRapCompareEnabled, isTukangUpahLegacyEnabled,
   LABOR_STOCK_MODULE_ID, MARKETING_MODULE_ID,
   LABOR_STOCK_MODULE_ENABLED, MARKETING_MODULE_ENABLED,
 } from './lib/constants.mjs'
@@ -32,27 +32,27 @@ ok("isModuleVisible('marketing') === false", isModuleVisible('marketing') === fa
 ok("isNavModuleDisabled('labor_stock') === true", isNavModuleDisabled('labor_stock') === true)
 ok("isNavModuleDisabled('marketing') === true", isNavModuleDisabled('marketing') === true)
 
-// 4. Modul lain TIDAK ikut tersembunyi (kecuali yang memang sudah off
-//    sejak task sebelumnya: approvals saat APPROVAL OFF, stock saat
-//    STOCK_MENU_CONSOLIDATED).
-// Bentuk item navSections adalah tuple [id, label] (lihat lib/constants.js).
+// 4. Modul lain tetap terlihat kecuali yang dinonaktifkan oleh kebijakannya sendiri.
+const flattenNav = sections => sections.flatMap(s => (s.items || []).flatMap(i => Array.isArray(i) ? [i] : i.items || []))
 const laborItems = allModules.filter(m => m[0] === 'labor_stock' || m[0] === 'marketing')
 ok('katalog navSections masih memuat entri labor_stock & marketing (reversible)', laborItems.length === 2)
 ok("label labor_stock persis 'Actual Labor & Stok'", laborItems.find(m => m[0] === 'labor_stock')?.[1] === 'Actual Labor & Stok')
 ok("label marketing persis 'Marketing / Lead Pipeline'", laborItems.find(m => m[0] === 'marketing')?.[1] === 'Marketing / Lead Pipeline')
 
-const unexpectedHidden = allModules
-  .map(m => ({ id: m[0], label: m[1] }))
-  .filter(m => m.id !== 'labor_stock' && m.id !== 'marketing')
-  .filter(m => m.id === 'approvals' ? isApprovalEnabled() : (m.id === 'stock' ? !isStockMenuConsolidated() : true))
-  .filter(m => !isModuleVisible(m.id))
+const expectedHidden = new Set(['labor_stock', 'marketing'])
+if (!isApprovalEnabled()) expectedHidden.add('approvals')
+if (isStockMenuConsolidated()) expectedHidden.add('stock')
+if (!isRapCompareEnabled()) expectedHidden.add('rap_compare')
+if (!isTukangUpahLegacyEnabled()) expectedHidden.add('tukang_upah')
+const unexpectedHidden = allModules.map(([id]) => id)
+  .filter(id => !expectedHidden.has(id) && !isModuleVisible(id))
 ok('tidak ada modul lain yang kehilangan tampilan karena patch ini', unexpectedHidden.length === 0)
 if (unexpectedHidden.length) {
-  console.log('    modul terpengaruh tak terduga:', unexpectedHidden.map(m => m.id).join(', '))
+  console.log('    modul terpengaruh tak terduga:', unexpectedHidden.join(', '))
 }
 
 // 5. visibleNavSections juga bersih dari keduanya (lapisan pertama).
-const flatVisible = visibleNavSections.flatMap(s => s.items || []).map(m => m[0])
+const flatVisible = flattenNav(visibleNavSections).map(m => m[0])
 ok("visibleNavSections tidak memuat labor_stock", !flatVisible.includes('labor_stock'))
 ok("visibleNavSections tidak memuat marketing", !flatVisible.includes('marketing'))
 

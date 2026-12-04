@@ -1,10 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-// t_50b783de (Approval OFF): Sidebar memakai `visibleNavSections` — grup menu
-// yang sudah disaring kebijakan terpusat (lib/constants.js). Katalog
-// `navSections` tetap utuh; hanya tampilan yang mengikuti kebijakan. Satu
-// komponen ini melayani desktop DAN drawer mobile, jadi tidak ada menu
-// Approval yang tertinggal di breakpoint mana pun.
-import { visibleNavSections, labels, isModuleVisible } from '../lib/constants'
+import { visibleNavSections, labels } from '../lib/constants'
 
 // Ikon SVG inline (stroke-based, 18px) — memberi isyarat visual per menu
 // supaya navigasi tidak terasa seperti daftar teks polos. Murni dekoratif:
@@ -120,22 +115,21 @@ export default function Sidebar({ page, setPage, session, logout, role = 'user' 
     return () => mq.removeEventListener('change', sync)
   }, [mobileMenuOpen])
 
-  // Section bertanda adminOnly (mis. Finance) hanya tampil untuk role admin.
-  // Approval purchasing sudah disaring lebih dulu oleh kebijakan terpusat
-  // (visibleNavSections), sehingga role tidak bisa "membuka kembali" menu itu.
-  //
-  // t_6a18a263 (arahan DAT): Actual Labor & Stok dan Marketing / Lead
-  // Pipeline dihilangkan dari navigasi. Penyaringnya DI SINI juga (bukan
-  // hanya di visibleNavSections) supaya tidak ada satu jalur pun yang masih
-  // mem-render tombolnya — data & kode modul tetap ada, reversible lewat
-  // lib/constants.js. Auth guard role admin di bawah TIDAK berubah.
-  const visibleSections = visibleNavSections
-    .filter(sec => !sec.adminOnly || role === 'admin')
-    .map(sec => ({
-      ...sec,
-      items: (sec.items || []).filter(item => isModuleVisible(item.id))
-    }))
-    .filter(sec => !sec.items || sec.items.length > 0)
+  const visibleSections = visibleNavSections.filter(sec => !sec.adminOnly || role === 'admin')
+
+  const renderNavItem = ([id, name]) => (
+    <button
+      key={id}
+      type="button"
+      className={page === id ? 'active' : ''}
+      onClick={() => handleNavClick(id)}
+      title={name}
+      aria-current={page === id ? 'page' : undefined}
+    >
+      <NavIcon id={id} />
+      <span className="nav-label">{name}</span>
+    </button>
+  )
 
   // Inisial untuk avatar akun (maks 2 huruf).
   const email = session?.user?.email || ''
@@ -191,21 +185,14 @@ export default function Sidebar({ page, setPage, session, logout, role = 'user' 
         </div>
         <nav>
           {visibleSections.map((sec, sIdx) => (
-            <div key={sIdx} className="nav-group">
+            <div key={sec.label || sIdx} className="nav-group">
               {sIdx > 0 && <div className="nav-divider" />}
               {sec.label && <div className="nav-group-label">{sec.label}</div>}
-              {sec.items.map(([id, name]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={page === id ? 'active' : ''}
-                  onClick={() => handleNavClick(id)}
-                  title={name}
-                  aria-current={page === id ? 'page' : undefined}
-                >
-                  <NavIcon id={id} />
-                  <span className="nav-label">{name}</span>
-                </button>
+              {sec.items.map(entry => Array.isArray(entry) ? renderNavItem(entry) : (
+                <div className="nav-subgroup" key={entry.label} role="group" aria-label={entry.label}>
+                  <div className="nav-subgroup-label">{entry.label}</div>
+                  {entry.items.map(renderNavItem)}
+                </div>
               ))}
             </div>
           ))}

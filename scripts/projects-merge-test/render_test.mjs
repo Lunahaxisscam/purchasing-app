@@ -83,14 +83,13 @@ console.log('=== VERIFIKASI MERGE PROJECTS + PAST PROJECT (jsdom interaktif, Mod
 // ---------- A. SIDEBAR: satu menu Projects, ID nav lama tetap valid ----------
 console.log('A. Navigasi — menu Projects & Past Project digabung, ID lama tetap valid')
 {
-  // lib/constants.js: `navSections` = grup menu; `modules` = flatMap items
-  // (array [id, label]) — nama field-nya singular di labels, plural di modules.
+  // navSections includes nested categories; flatten once for route-ID checks.
   const sections = constants.navSections || []
   const flat = constants.modules || []
   const projectItems = []
   const pastItems = []
   for (const section of sections) {
-    for (const item of (section.items || [])) {
+    for (const item of (section.items || []).flatMap(i => Array.isArray(i) ? [i] : i.items || [])) {
       if (item[0] === 'projects') projectItems.push(item)
       if (item[0] === 'past_projects') pastItems.push(item)
     }

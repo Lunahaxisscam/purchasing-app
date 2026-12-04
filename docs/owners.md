@@ -31,6 +31,8 @@ Sub-agent (worktree/branch feat/<modul>/<tugas>)
 - Preview Vercel per branch untuk QA — **jangan** uji ke data produksi Supabase.
 - Data uji wajib self-cleaning atau pakai data mock (lihat `/__smoke`).
 
+Navigasi **Admin Suite** dikelompokkan menjadi Finance (termasuk Budgeting), Sales, CRM, dan Tools. Pengelompokan ini hanya untuk sidebar; ID halaman dan aturan akses modul tidak berubah.
+
 ## Struktur
 
 ```

@@ -65,18 +65,12 @@ check('L2c labels.approvals tetap ada (judul/back-compat)', constants.labels.app
 for (const id of ['dashboard', 'projects', 'vendors', 'materials', 'requests', 'receivings', 'handovers']) {
   check(`L2d modul inti '${id}' tetap terlihat`, navIds.includes(id))
 }
-const secIds = constants.visibleNavSections.flatMap(s => s.items.map(i => i[0]))
+const flattenNav = sections => sections.flatMap(s => (s.items || []).flatMap(i => Array.isArray(i) ? [i] : i.items || []))
+const secIds = flattenNav(constants.visibleNavSections).map(i => i[0])
 check('L2e visibleNavSections tidak memuat approval', !secIds.includes('approvals'))
 check('L2f tidak ada grup menu kosong', constants.visibleNavSections.every(s => s.items.length > 0))
-// t_da4a9ef8: menu Stok Workshop digabung ke Material -> jumlah tampil ikut
-// kebijakan (bukan angka mati), supaya tes tidak mengunci menu duplikat.
-// t_6a18a263: Actual Labor & Stok & Marketing/Lead Pipeline juga ikut
-// kebijakan (LABOR_STOCK_MODULE_ENABLED / MARKETING_MODULE_ENABLED).
-const EXPECTED_MENU = 21 - (constants.APPROVAL_MODULE_ENABLED === true ? 0 : 1)
-  - (constants.STOCK_MENU_CONSOLIDATED === true ? 1 : 0)
-  - (constants.LABOR_STOCK_MODULE_ENABLED === true ? 0 : 1)
-  - (constants.MARKETING_MODULE_ENABLED === true ? 0 : 1)
-eq(`L2g total menu tampil = ${EXPECTED_MENU} (21 - approval - stok-digabung - labor/stok - marketing)`, EXPECTED_MENU, navIds.length)
+eq('L2g daftar menu tampil sesuai katalog dan kebijakan modul',
+  constants.allModules.map(([id]) => id).filter(constants.isModuleVisible), navIds)
 eq('L2h isModuleVisible(approvals) false', false, constants.isModuleVisible('approvals'))
 eq('L2i isModuleVisible(requests) true', true, constants.isModuleVisible('requests'))
 eq('L2j isModuleVisible(labor_stock) false', false, constants.isModuleVisible('labor_stock'))

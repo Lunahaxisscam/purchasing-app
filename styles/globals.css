@@ -2669,6 +2669,20 @@ table td.col-num {
 }
 .nav-group:first-child .nav-group-label { padding-top: 4px; }
 
+.nav-subgroup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin-inline-start: 8px;
+}
+
+.nav-subgroup-label {
+  color: var(--slate-300);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 14px 0;
+}
+
 /* --- 5. Filter pills: isyarat scroll horizontal di mobile (Pilar 4) --- */
 .filter-tabs-wrapper { position: relative; }
 .filter-tabs-wrapper::after {
