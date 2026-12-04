@@ -4,6 +4,8 @@ Form input upah borongan, kasbon, dan totalan/slip pembayaran tukang —
 port dari file `*_Simple_Upah_Kasbon.xlsx`. Dibangun sebagai modul
 **terpisah dulu**; digabung ke Purchasing App belakangan.
 
+Di Purchasing App, tinggi modul mengikuti isi tab. Halaman utama menangani seluruh scroll vertikal; tabel lebar tetap bisa digeser ke samping.
+
 ## Filter periode riwayat
 
 Di tab **Kasbon** dan **Totalan & Slip**, pilih **Periode riwayat** di bawah form input. Default **3 bulan terakhir** mencakup bulan berjalan dan dua bulan sebelumnya. Pilihan lain: **Bulan ini**, **Tahun ini**, **Semua periode**, atau **Rentang tanggal** (termasuk tanggal awal dan akhir).

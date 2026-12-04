@@ -21,7 +21,7 @@
 // tetap ada sampai DAT menyatakan modul ini siap menggantikan.
 // ============================================================
 
-import React, { useEffect } from 'react'
+import React, { useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabaseClient'
 
 const PROTO_URL = '/upah-kasbon-prototype.html'
@@ -36,6 +36,7 @@ if (typeof window !== 'undefined' && supabase) {
 }
 
 export default function UpahKasbonPage() {
+  const frameObserver = useRef(null)
   useEffect(() => {
     // jaring pengaman: bila modul di-import sebelum klien siap (mis. env
     // diisi belakangan), pasang lagi saat mount.
@@ -46,6 +47,8 @@ export default function UpahKasbonPage() {
     } catch (e) { /* iframe akan tampil mode legacy + banner status */ }
   }, [])
 
+  useEffect(() => () => frameObserver.current?.disconnect(), [])
+
   return (
     <div className="upah-kasbon-wrap">
       <iframe
@@ -53,11 +56,21 @@ export default function UpahKasbonPage() {
         title="Modul Upah & Kasbon"
         className="upah-kasbon-frame"
         onLoad={(e) => {
+          frameObserver.current?.disconnect()
+          const frame = e.currentTarget
           try {
             if (typeof window !== 'undefined' && supabase) {
               window.__UPAH_SUPABASE__ = supabase
             }
-            e.currentTarget.contentWindow?.bootMaster?.()
+            frame.contentWindow?.bootMaster?.()
+
+            // Measure the content, not the iframe viewport, so it can also shrink.
+            const app = frame.contentDocument?.getElementById('app')
+            if (!app) return
+            const fit = () => { frame.style.height = `${Math.ceil(app.getBoundingClientRect().height)}px` }
+            fit()
+            frameObserver.current = new ResizeObserver(fit)
+            frameObserver.current.observe(app, { box: 'border-box' })
           } catch (err) {}
         }}
       />

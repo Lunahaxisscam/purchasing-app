@@ -45,8 +45,6 @@
 
 .upah-kasbon-frame {
   width: 100%;
-  height: calc(100vh - 120px);
-  min-height: 720px;
   border: none;
   border-radius: 0;
   background: #f6f7f2;
@@ -58,9 +56,5 @@
   .content.content-fullwidth,
   .content:has(.upah-kasbon-wrap) {
     padding: 10px 12px 0 12px !important;
-  }
-  .upah-kasbon-frame {
-    height: calc(100vh - 135px);
-    min-height: 580px;
   }
 }

@@ -31,10 +31,10 @@
       (helpers.canRecordPayment && !t.final && !number(t.carriedResidual) && t.status !== 'Nomor duplikat' ? '<button type="button" class="small" data-record-payment="' + escape(t.id) + '">' + (number(t.pembayaranAktual) > 0 ? 'Ubah pembayaran' : 'Catat pembayaran') + '</button>' : '') +
       '<button type="button" class="small" data-slip="' + escape(t.id) + '">Lihat / cetak slip</button></div></div>' +
       '<div class="history-columns"><div class="history-panel"><h4>Upah / Pekerjaan</h4><p class="note">' + projects.length + ' proyek · nilai per proyek</p>' +
-      '<div class="history-scroll" tabindex="0" role="region" aria-label="Rincian upah per proyek"><table><thead><tr><th>Proyek</th><th class="num">Upah bruto</th></tr></thead><tbody>' + (projects.join('') || '<tr><td colspan="2">Tidak ada proyek.</td></tr>') + '</tbody></table></div>' +
+      '<table aria-label="Rincian upah per proyek"><thead><tr><th>Proyek</th><th class="num">Upah bruto</th></tr></thead><tbody>' + (projects.join('') || '<tr><td colspan="2">Tidak ada proyek.</td></tr>') + '</tbody></table>' +
       row('Total upah bruto', t.totalUpah, true) + '</div>' +
-      '<div class="history-panel"><h4>Kasbon dipotong</h4><p class="note">' + kasbon.length + ' transaksi · gulir untuk seluruh rincian</p>' +
-      '<div class="history-scroll" tabindex="0" role="region" aria-label="Rincian kasbon dipotong"><table><thead><tr><th>Tanggal</th><th>Uraian</th><th class="num">Nominal</th></tr></thead><tbody>' + (kasbon.join('') || '<tr><td colspan="3">Tidak ada kasbon dipotong.</td></tr>') + '</tbody></table></div>' +
+      '<div class="history-panel"><h4>Kasbon dipotong</h4><p class="note">' + kasbon.length + ' transaksi</p>' +
+      '<table aria-label="Rincian kasbon dipotong"><thead><tr><th>Tanggal</th><th>Uraian</th><th class="num">Nominal</th></tr></thead><tbody>' + (kasbon.join('') || '<tr><td colspan="3">Tidak ada kasbon dipotong.</td></tr>') + '</tbody></table>' +
       row('Total kasbon', t.kasbonDipotong, true) + '</div></div>' +
       '<div class="history-settlement"><h4>Ringkasan penyelesaian</h4><div class="history-equation">' + row('Upah bruto', t.totalUpah) + row('Saldo awal (+ / −)', v.opening) + row('− Kasbon dipotong', t.kasbonDipotong) + row('= Hak bersih', v.net, true) + row('− Pembayaran aktual (tunai / transfer)', t.pembayaranAktual) + row('= Saldo akhir', v.ending, true) + '</div>' +
       (v.carried ? '<p class="history-carry">Dibawa ke totalan berikutnya: <b>' + amount(t.carriedResidual) + '</b></p>' : '') +

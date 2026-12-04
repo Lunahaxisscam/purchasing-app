@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Modul Upah &amp; Kasbon — Noir Living</title>
-<link rel="stylesheet" href="/upah-totalan-history.css?v=totalan-layout-1">
+<link rel="stylesheet" href="/upah-totalan-history.css?v=totalan-layout-2">
 <style>
   :root{
     --olive:#6B7A45; --olive-dark:#57653a; --olive-50:#eef0e6; --olive-200:#d5dbc2;
@@ -54,7 +54,7 @@
   .history-filter-dates:not([hidden]){display:flex;flex-wrap:wrap;gap:8px 14px}
   .history-filter-status{flex-basis:100%}
   .history-filter-status.invalid{color:var(--danger)}
-  #totalanPaymentDialog{width:min(440px,calc(100% - 24px));border:1px solid var(--line);border-radius:var(--radius);padding:16px;color:var(--ink)}
+  #totalanPaymentDialog{position:absolute;bottom:auto;margin:0 auto;width:min(440px,calc(100% - 24px));border:1px solid var(--line);border-radius:var(--radius);padding:16px;color:var(--ink)}
   #totalanPaymentDialog::backdrop{background:#23281e66}
   #totalanPaymentDialog form{grid-template-columns:minmax(0,1fr);margin:0}
   #totalanPaymentDialog .wide{grid-column:1;margin:0}
@@ -101,7 +101,7 @@
   .empty{padding:22px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:var(--radius);margin-top:12px}
   .preview{background:#fff;border:1px solid var(--olive-200);border-radius:var(--radius);padding:12px 14px;margin-top:4px}
   .preview table{margin:0}.preview td{border-bottom:1px dashed var(--line)}
-  .checks{display:flex;flex-direction:column;gap:6px;max-height:190px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+  .checks{display:flex;flex-direction:column;gap:6px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:9px 11px}
   .checks label{display:flex;gap:8px;align-items:center;font-weight:400;font-size:13.5px}
   .checks .amt{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
   #notice{display:none;margin:12px 0 0;padding:10px 14px;border-radius:10px;background:var(--ok-bg);color:var(--ok);font-weight:600}
@@ -348,7 +348,7 @@
 
 <script src="/upah-kasbon-sync.js"></script>
 <script src="/upah-penyesuaian.js"></script>
-<script src="/upah-totalan-history.js?v=totalan-payment-1"></script>
+<script src="/upah-totalan-history.js?v=totalan-layout-2"></script>
 <script>
 'use strict'
 if(window.parent.__UPAH_READ_ONLY__){
@@ -1374,17 +1374,21 @@ const paymentError = document.getElementById('totalanPaymentError')
 const paymentSave = document.getElementById('totalanPaymentSave')
 const paymentCancel = document.getElementById('totalanPaymentCancel')
 let paymentTarget = null
-function openTotalanPayment(id){
+function openTotalanPayment(trigger){
   if(!MASTER.ok || window.parent.__UPAH_READ_ONLY__ || paymentDialog.open) return
   const d = D()
+  const id = trigger.dataset.recordPayment
   const t = hitungTotalans(d).find(x => x.id === id)
   if(!t || t.final || t.carriedResidual || t.status === 'Nomor duplikat') return
   paymentTarget = { id, tukangKey:d.key, previous:t.pembayaranAktual, net:t.hakBersih }
   document.getElementById('totalanPaymentTitle').textContent = 'Catat pembayaran — ' + t.no + ' / ' + d.name
   paymentAmount.value = t.pembayaranAktual ? t.pembayaranAktual.toLocaleString('id-ID') : ''
   paymentError.textContent = ''
+  // The iframe fits the whole module, so center the dialog near its trigger, not halfway down the page.
+  paymentDialog.style.top = `${trigger.getBoundingClientRect().top + window.scrollY}px`
   paymentDialog.showModal()
-  paymentAmount.focus()
+  paymentDialog.scrollIntoView({ block: 'nearest' })
+  paymentAmount.focus({ preventScroll: true })
 }
 paymentCancel.addEventListener('click', () => paymentDialog.close())
 paymentDialog.addEventListener('cancel', e => { if(paymentSave.disabled) e.preventDefault() })
@@ -1473,7 +1477,7 @@ document.getElementById('btnPrintSlip').addEventListener('click', () => {
 /* ---------- Events: tabel (delegasi) ---------- */
 document.addEventListener('click', e => {
   const payment = e.target.closest('[data-record-payment]')
-  if(payment){ openTotalanPayment(payment.dataset.recordPayment); return }
+  if(payment){ openTotalanPayment(payment); return }
   if(e.target.closest('[data-project-status]')) return
   const op = e.target.closest('[data-open-proyek]')
   const eu = e.target.closest('[data-edit-upah]'), du = e.target.closest('[data-del-upah]')
@@ -1511,7 +1515,7 @@ document.addEventListener('click', e => {
     detailProjectId = op.dataset.openProyek
     rincianFormOpen = false
     switchTab('upah'); renderProyekDetail()
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    document.querySelector('nav.tabs')?.scrollIntoView({ behavior: 'smooth' })
     return
   }
   if(eu){
@@ -1541,7 +1545,7 @@ document.addEventListener('click', e => {
     document.getElementById('kBukti').value = k.bukti || ''
     document.getElementById('kSubmit').textContent = 'Simpan Perubahan'
     document.getElementById('kCancel').style.display = 'inline-block'
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    document.getElementById('formKasbon').scrollIntoView({ behavior: 'smooth' })
   }
   if(e.target && e.target.id === 'btnClearTotalanTukang'){
     if((d.totalans || []).some(t => t.final === true)){ notice('Ada totalan final (tutup buku) — hapus massal dibatalkan. Hapus totalan non-final satu per satu.', true); return }
