@@ -65,10 +65,10 @@ export function makeItemHelpers({ allPrItems = [], allVendors = [], allMaterials
   }
 
   const itemBadgeStyle = (key) => key === 'LENGKAP'
-    ? { background: '#e6f4ea', color: '#137333', border: '1px solid #ceead6' }
+    ? { background: 'var(--ok-tint)', color: 'var(--ok-ink)', border: '1px solid var(--ok-border)' }
     : key === 'PARSIAL'
-      ? { background: '#fef6e7', color: '#a15309', border: '1px solid #fcdfa6' }
-      : { background: '#f3f5f6', color: '#556260', border: '1px solid #d6dcde' }
+      ? { background: 'var(--warn-tint)', color: 'var(--warn-ink)', border: '1px solid var(--warn-border)' }
+      : { background: 'var(--surface-subtle)', color: 'var(--text-body)', border: '1px solid var(--border-subtle)' }
 
   const receivingProgress = (recId, kendala) => {
     const items = receivingItemsForReceiving(recId)

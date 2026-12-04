@@ -98,13 +98,13 @@ export default function CreateProjectModal({ boq, projects = [], selectedProject
           status <b>Not Start</b> — <b>tidak</b> otomatis membuat PR, Budgeting, atau Revenue.
         </p>
         {alreadyLinked && (
-          <div className="notice" style={{ background: 'var(--warn-tint, #f6f2e2)', borderColor: 'var(--warn-border, #d8cf9f)', color: '#6b5b1e', margin: 0 }}>
+          <div className="notice" style={{ background: 'var(--warn-tint)', borderColor: 'var(--warn-border)', color: 'var(--warn-ink)', margin: 0 }}>
             ⚠️ BOQ ini sudah terikat Master Project <b>{selectedProject.kode ?? selectedProject.code ?? ''} — {selectedProject.name || ''}</b>.
             Membuat proyek baru untuk reff yang sama akan dobel — lepaskan tautan (tombol Lepas) bila memang proyeknya berbeda.
           </div>
         )}
         {error && (
-          <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: '#8a2425', margin: 0 }}>{error}</div>
+          <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: 'var(--danger-ink)', margin: 0 }}>{error}</div>
         )}
         <label>Kode Project (wajib — authoritative, manual)
           <input
@@ -118,7 +118,7 @@ export default function CreateProjectModal({ boq, projects = [], selectedProject
         <div className="muted" style={{ marginTop: '-8px', marginBottom: '6px', fontSize: '12px' }}>
           Kode master bersifat <b>manual &amp; authoritative</b> (lihat modul Projects — live: 83, 99, 101, 102).
           {!finalKode && <span> Belum diisi.</span>}
-          {finalKode && !duplicate && <span style={{ color: 'var(--ok, #3d6b3f)' }}> ✓ Kode belum terpakai.</span>}
+          {finalKode && !duplicate && <span style={{ color: 'var(--ok-ink)' }}> ✓ Kode belum terpakai.</span>}
           {finalKode && duplicate && <span style={{ color: 'var(--danger)' }}> ⚠️ Kode sudah dipakai — pilih kode lain.</span>}
           {' '}Penomoran otomatis server-side belum tersedia (butuh RPC/UNIQUE — freeze migrasi; gap di README modul).
         </div>

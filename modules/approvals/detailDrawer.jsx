@@ -79,7 +79,7 @@ function ApprovalDetailDialog({ H, r, close, allMaterials, onApproveItem, onMark
         onClick={e => e.stopPropagation()}
         style={{
           width: 'min(640px, 94vw)', maxWidth: '100%', maxHeight: 'calc(100vh - 48px)',
-          overflowY: 'auto', overflowX: 'hidden', background: '#fff', color: '#1f3a34',
+          overflowY: 'auto', overflowX: 'hidden', background: 'var(--card-bg)', color: 'var(--text-main)',
           borderRadius: '12px',
           boxShadow: '0 12px 36px rgba(0,0,0,0.22)',
           boxSizing: 'border-box'
@@ -87,7 +87,7 @@ function ApprovalDetailDialog({ H, r, close, allMaterials, onApproveItem, onMark
       >
         {/* Header: identitas dokumen + tombol Tutup */}
         <div style={{
-          position: 'sticky', top: 0, background: '#fff', borderBottom: '1px solid #e1e7e4',
+          position: 'sticky', top: 0, background: 'var(--card-bg)', borderBottom: '1px solid var(--border-subtle)',
           padding: '14px 16px', display: 'flex', justifyContent: 'space-between', gap: '10px', alignItems: 'center'
         }}>
           <div>
@@ -98,8 +98,8 @@ function ApprovalDetailDialog({ H, r, close, allMaterials, onApproveItem, onMark
             type="button"
             onClick={close}
             style={{
-              background: '#eef3f1', border: '1px solid #cbd8d4', borderRadius: '6px',
-              padding: '4px 10px', fontSize: '12px', cursor: 'pointer', fontWeight: 600, color: '#1f3a34'
+              background: 'var(--surface-subtle)', border: '1px solid var(--border-strong)', borderRadius: '6px',
+              padding: '4px 10px', fontSize: '12px', cursor: 'pointer', fontWeight: 600, color: 'var(--text-main)'
             }}
           >
             ✕ Tutup
@@ -109,26 +109,26 @@ function ApprovalDetailDialog({ H, r, close, allMaterials, onApproveItem, onMark
           {/* Identitas PR */}
           <div>
             <div style={{ fontSize: '13px', fontWeight: 700 }}>{format(r.title)}</div>
-            <div style={{ fontSize: '12px', color: '#556b65' }}>{format(r.project_name)}</div>
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{format(r.project_name)}</div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: '4px 8px', fontSize: '12px' }}>
-            <span style={{ fontWeight: 600, color: '#556b65' }}>Step</span><span>{format(r.step_number)}</span>
-            <span style={{ fontWeight: 600, color: '#556b65' }}>Waktu Putusan</span><span>{format(r.decided_at)}</span>
+            <span style={{ fontWeight: 600, color: 'var(--text-muted)' }}>Step</span><span>{format(r.step_number)}</span>
+            <span style={{ fontWeight: 600, color: 'var(--text-muted)' }}>Waktu Putusan</span><span>{format(r.decided_at)}</span>
           </div>
           {/* Catatan: HANYA catatan pengguna (aturan t_1fe52e80 tetap berlaku
               — sisa auto-seed legacy tampil dash, tidak pernah diarakan) */}
-          <div style={{ background: '#fbfdfc', border: '1px solid #e1e7e4', borderRadius: '8px', padding: '10px 12px' }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: '#556b65', marginBottom: '4px' }}>CATATAN</div>
+          <div style={{ background: 'var(--bg-app)', border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '10px 12px' }}>
+            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>CATATAN</div>
             <div style={{ fontSize: '12px', whiteSpace: 'normal', overflowWrap: 'break-word' }}>{format(displayNote(r))}</div>
           </div>
           {/* Rincian item material. KOREKSI t_7634fa92: bukan lagi baca-saja
               untuk aksi per-item (lihat catatan kepala berkas). */}
           <div>
-            <div style={{ fontSize: '12px', fontWeight: 700, color: '#556b65', marginBottom: '6px' }}>
+            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px' }}>
               RINCIAN MATERIAL
             </div>
             {!rawItems.length ? (
-              <div style={{ fontSize: '12px', color: '#71817d' }}>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                 {rows.length
                   ? rows.map((row, i) => (
                     <div key={i} style={{ paddingLeft: '12px', textIndent: '-12px' }}>• {row.text} — {row.qty}</div>
@@ -152,7 +152,7 @@ function ApprovalDetailDialog({ H, r, close, allMaterials, onApproveItem, onMark
                       <div className="ap-group-heading"><span>{groupHeadingText(g.heading)}</span></div>
                       <table style={{ width: '100%', fontSize: '11px', borderCollapse: 'collapse' }}>
                         <thead>
-                          <tr style={{ background: '#eef3f1', textAlign: 'left' }}>
+                          <tr style={{ background: 'var(--surface-subtle)', textAlign: 'left' }}>
                             <th style={{ padding: '4px 6px' }}>Item</th>
                             <th style={{ padding: '4px 6px', width: '70px', textAlign: 'right' }}>Qty</th>
                             <th style={{ padding: '4px 6px', width: '90px', textAlign: 'right' }}>Subtotal</th>
@@ -166,7 +166,7 @@ function ApprovalDetailDialog({ H, r, close, allMaterials, onApproveItem, onMark
                             const subtotalIt = (price !== null && isFinite(q) && q > 0)
                               ? Math.round(q * price) : null
                             return (
-                              <tr key={ii} style={{ borderBottom: '1px solid #e1e7e4' }}>
+                              <tr key={ii} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
                                 <td style={{ padding: '4px 6px' }}>
                                   <b>{it.kode || '—'}</b>
                                   {' '}{it.item_name || it.text}
@@ -177,7 +177,7 @@ function ApprovalDetailDialog({ H, r, close, allMaterials, onApproveItem, onMark
                                 <td style={{
 
                                   padding: '4px 6px', textAlign: 'right', whiteSpace: 'nowrap',
-                                  color: subtotalIt !== null ? '#137333' : '#b45309', fontWeight: 600
+                                  color: subtotalIt !== null ? 'var(--ok-ink)' : 'var(--warn-ink)', fontWeight: 600
                                 }}>
                                   {/* Item tanpa harga = "belum ada harga" — BUKAN 0 */}
                                   {subtotalIt !== null ? rupiah(subtotalIt) : 'belum ada harga'}
@@ -195,14 +195,14 @@ function ApprovalDetailDialog({ H, r, close, allMaterials, onApproveItem, onMark
                                     const canApprove = st === 'PENDING' && (r.status === 'PENDING' || r.status === 'APPROVED')
                                     const canOrder = st === 'APPROVED' && r.status === 'APPROVED'
                                     if (st === 'ORDERED') {
-                                      return <span style={{ fontSize: '10px', color: '#137333' }}>✓ Sudah Order</span>
+                                      return <span style={{ fontSize: '10px', color: 'var(--ok-ink)' }}>✓ Sudah Order</span>
                                     }
                                     if (canOrder && onMarkPrItemOrdered) {
                                       return (
                                         <button
                                           type="button"
                                           onClick={() => onMarkPrItemOrdered(it)}
-                                          style={{ background: '#1f3a34', color: '#fff', border: 'none', borderRadius: '4px', padding: '3px 8px', fontSize: '10px', cursor: 'pointer', fontWeight: 600 }}
+                                          style={{ background: 'var(--text-main)', color: 'var(--card-bg)', border: 'none', borderRadius: '4px', padding: '3px 8px', fontSize: '10px', cursor: 'pointer', fontWeight: 600 }}
                                         >
                                           🛒 Sudah Order
                                         </button>
@@ -213,13 +213,13 @@ function ApprovalDetailDialog({ H, r, close, allMaterials, onApproveItem, onMark
                                         <button
                                           type="button"
                                           onClick={() => onApproveItem(it)}
-                                          style={{ background: '#16a34a', color: '#fff', border: 'none', borderRadius: '4px', padding: '3px 8px', fontSize: '10px', cursor: 'pointer', fontWeight: 600 }}
+                                          style={{ background: 'var(--ok)', color: 'var(--card-bg)', border: 'none', borderRadius: '4px', padding: '3px 8px', fontSize: '10px', cursor: 'pointer', fontWeight: 600 }}
                                         >
                                           ✓ Setujui
                                         </button>
                                       )
                                     }
-                                    return <span style={{ fontSize: '10px', color: '#71817d' }}>—</span>
+                                    return <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>—</span>
                                   })()}
                                 </td>
                               </tr>
@@ -230,7 +230,7 @@ function ApprovalDetailDialog({ H, r, close, allMaterials, onApproveItem, onMark
                               <td colSpan={2} style={{ padding: '4px 6px', textAlign: 'right', fontWeight: 600 }}>
                                 Subtotal:
                               </td>
-                              <td style={{ padding: '4px 6px', textAlign: 'right', fontWeight: 700, color: '#137333', whiteSpace: 'nowrap' }}>
+                              <td style={{ padding: '4px 6px', textAlign: 'right', fontWeight: 700, color: 'var(--ok-ink)', whiteSpace: 'nowrap' }}>
                                 {rupiah(subtotal)}
                               </td>
                             </tr>
@@ -244,13 +244,13 @@ function ApprovalDetailDialog({ H, r, close, allMaterials, onApproveItem, onMark
                     belum lengkap (aturan t_e88c28fb tetap berlaku) */}
                 {est.hasItems && (
                   <div style={{
-                    borderTop: '2px solid #1f3a34', background: '#fbfdfc',
+                    borderTop: '2px solid var(--text-main)', background: 'var(--bg-app)',
                     padding: '8px 10px', display: 'flex', justifyContent: 'space-between', gap: '8px'
                   }}>
                     <b style={{ fontSize: '12px' }}>
                       Total Estimasi{est.complete ? '' : ' (belum lengkap)'}:
                     </b>
-                    <b style={{ fontSize: '12px', whiteSpace: 'nowrap', color: est.complete ? '#137333' : '#b45309' }}>
+                    <b style={{ fontSize: '12px', whiteSpace: 'nowrap', color: est.complete ? 'var(--ok-ink)' : 'var(--warn-ink)' }}>
                       {rupiah(est.total)}{!est.complete ? ` — ${est.unknown} item belum ada harga` : ''}
                     </b>
                   </div>

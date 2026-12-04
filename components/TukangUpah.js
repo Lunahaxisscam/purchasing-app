@@ -28,7 +28,7 @@ const STATUS_ID = 'tukang_upah'
 function batchStatusStyle(status) {
   const s = String(status || '').toLowerCase()
   if (s.includes('lunas')) return { background: 'var(--ok-tint)', color: 'var(--ok)', border: '1px solid var(--ok-border)' }
-  if (s.includes('berjalan')) return { background: '#eef0e6', color: 'var(--olive-700)', border: '1px solid var(--olive-200)' }
+  if (s.includes('berjalan')) return { background: 'var(--surface-subtle)', color: 'var(--slate-800)', border: '1px solid var(--border-subtle)' }
   if (s.includes('balanced')) return { background: 'var(--ok-tint)', color: 'var(--ok)', border: '1px solid var(--ok-border)' }
   return { background: 'var(--warn-tint)', color: 'var(--warn)', border: '1px solid var(--warn-border)' }
 }
@@ -231,7 +231,7 @@ export default function TukangUpah() {
       {/* Toolbar: pilih tukang + refresh dari Drive */}
       <div className="toolbar" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
         <div>
-          <label style={{ display: 'grid', gap: '6px', fontSize: '12px', fontWeight: 700, color: '#3d4435' }}>
+          <label style={{ display: 'grid', gap: '6px', fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)' }}>
             Pilih Tukang ({rows.length} tersedia)
             <select
               value={tukangKey}
@@ -280,12 +280,12 @@ export default function TukangUpah() {
       </div>
 
       {sync?.last_status === 'ERROR' && (
-        <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: '#8a2425' }}>
+        <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: 'var(--danger-ink)' }}>
           ⚠️ Sync terakhir gagal: {sync.last_message || 'Terjadi kesalahan'}
         </div>
       )}
       {error && (
-        <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: '#8a2425' }}>
+        <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: 'var(--danger-ink)' }}>
           Gagal memuat data: {error}
         </div>
       )}
@@ -379,7 +379,7 @@ export default function TukangUpah() {
               </tbody>
               {tukang.total_row && (
                 <tfoot>
-                  <tr style={{ background: 'var(--olive-50)', fontWeight: 800 }}>
+                  <tr style={{ background: 'var(--bg-app)', fontWeight: 800 }}>
                     <td colSpan={3} style={{ textAlign: 'right' }}>TOTAL KESELURUHAN BATCH</td>
                     <td style={{ textAlign: 'right' }}>{fmtRp(tukang.total_row.total_upah)}</td>
                     <td style={{ textAlign: 'right' }}>{fmtRp(tukang.total_row.total_kasbon)}</td>
@@ -490,7 +490,7 @@ export default function TukangUpah() {
                     })}
                   </tbody>
                   <tfoot>
-                    <tr style={{ background: 'var(--olive-50)', fontWeight: 800 }}>
+                    <tr style={{ background: 'var(--bg-app)', fontWeight: 800 }}>
                       <td colSpan={2} style={{ textAlign: 'right' }}>TOTAL ({myProjects.length} proyek)</td>
                       <td style={{ textAlign: 'right' }}>
                         {fmtRp(myProjects.reduce((s, p) => s + (Number(p.total_upah) || 0), 0))}
@@ -544,7 +544,7 @@ export default function TukangUpah() {
                       )}
                     </tbody>
                     <tfoot>
-                      <tr style={{ background: 'var(--olive-50)', fontWeight: 800 }}>
+                      <tr style={{ background: 'var(--bg-app)', fontWeight: 800 }}>
                         <td colSpan={4} style={{ textAlign: 'right' }}>TOTAL PROYEK</td>
                         <td style={{ textAlign: 'right' }}>
                           {fmtRp(upahItems.reduce((s, it) => s + (Number(it.upah_rincian) || 0), 0))}
@@ -630,7 +630,7 @@ export default function TukangUpah() {
                       ))}
                     </tbody>
                     <tfoot>
-                      <tr style={{ background: 'var(--olive-50)', fontWeight: 800 }}>
+                      <tr style={{ background: 'var(--bg-app)', fontWeight: 800 }}>
                         <td colSpan={5} style={{ textAlign: 'right' }}>TOTAL KASBON</td>
                         <td style={{ textAlign: 'right' }}>
                           {fmtRp(myKasbon.reduce((s, k) => s + (Number(k.nominal) || 0), 0))}

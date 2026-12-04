@@ -28,12 +28,12 @@ const fmt = (v) => (v === undefined || v === null || v === '' ? '—' : v)
 
 const S = {
   note: { fontSize: '11.5px', borderRadius: '7px', padding: '7px 10px', lineHeight: 1.45, margin: 0 },
-  line: { border: '1px solid #d5e0dc', borderRadius: '8px', padding: '9px 11px', background: '#fbfdfc' },
+  line: { border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '9px 11px', background: 'var(--bg-app)' },
   lineHead: { display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', fontSize: '12px' },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px', marginTop: '6px' },
   field: { fontSize: '11.5px', display: 'flex', flexDirection: 'column', gap: '3px' },
-  hint: { fontSize: '11px', color: '#556b65' },
-  err: { color: '#c93b2b', fontSize: '12px', fontWeight: 600 }
+  hint: { fontSize: '11px', color: 'var(--text-muted)' },
+  err: { color: 'var(--danger-ink)', fontSize: '12px', fontWeight: 600 }
 }
 
 export default function HandoverConfirmForm({ handover, capability = null, say, refresh, close }) {
@@ -167,9 +167,9 @@ export default function HandoverConfirmForm({ handover, capability = null, say, 
           data-testid="handover-confirm-capability"
           style={{
             ...S.note,
-            background: ready ? '#e6f4ea' : '#fef6e7',
-            border: `1px solid ${ready ? '#ceead6' : '#fcdfa6'}`,
-            color: ready ? '#137333' : '#7a4a08'
+            background: ready ? 'var(--ok-tint)' : 'var(--warn-tint)',
+            border: `1px solid ${ready ? 'var(--ok-border)' : 'var(--warn-border)'}`,
+            color: ready ? 'var(--ok-ink)' : 'var(--warn-ink)'
           }}
         >
           {ready
@@ -179,13 +179,13 @@ export default function HandoverConfirmForm({ handover, capability = null, say, 
 
         {loading && <div className="muted" style={{ fontSize: '12px' }}>Memuat rincian penerimaan…</div>}
         {loadError && (
-          <div data-testid="handover-confirm-load-error" style={{ color: '#c93b2b', fontSize: '12px' }}>
+          <div data-testid="handover-confirm-load-error" style={{ color: 'var(--danger-ink)', fontSize: '12px' }}>
             Gagal memuat rincian penerimaan: {loadError}. Konfirmasi tidak bisa menampilkan rincian — jangan lanjutkan bila ragu.
           </div>
         )}
 
         {ready && !loading && !loadError && lines.length === 0 && (
-          <div data-testid="handover-confirm-empty" style={{ ...S.note, background: '#fef6e7', border: '1px solid #fcdfa6', color: '#7a4a08' }}>
+          <div data-testid="handover-confirm-empty" style={{ ...S.note, background: 'var(--warn-tint)', border: '1px solid var(--warn-border)', color: 'var(--warn-ink)' }}>
             Tidak ada barang berstatus <b>alokasi ke tukang</b> yang belum diserahkan pada penerimaan ini.
             Bila barang dikirim langsung ke tukang tanpa dicatat di Terima Barang, catat dulu alokasinya —
             atau konfirmasi header saja (tanpa rincian) lewat tombol di bawah bila memang tidak ada rincian yang bisa dicatat.
@@ -202,7 +202,7 @@ export default function HandoverConfirmForm({ handover, capability = null, say, 
             Tombol ini eksplisit: ia mencatat `diserahkan_at` + status saja,
             dan mengatakannya apa adanya (tidak mengklaim rincian tersimpan). */}
         {ready && !loading && !loadError && lines.length === 0 && (
-          <div data-testid="handover-confirm-headeronly" style={{ display: 'flex', flexDirection: 'column', gap: '6px', borderTop: '1px dashed #d5e0dc', paddingTop: '10px' }}>
+          <div data-testid="handover-confirm-headeronly" style={{ display: 'flex', flexDirection: 'column', gap: '6px', borderTop: '1px dashed var(--border-subtle)', paddingTop: '10px' }}>
             <label style={S.field}>
               Diterima oleh (nama) — wajib untuk konfirmasi tanpa rincian
               <input
@@ -268,7 +268,7 @@ export default function HandoverConfirmForm({ handover, capability = null, say, 
                 </div>
               </div>
             ))}
-            <div style={{ fontSize: '11.5px', color: '#1f3a34' }} data-testid="handover-confirm-summary">
+            <div style={{ fontSize: '11.5px', color: 'var(--text-main)' }} data-testid="handover-confirm-summary">
               <b>Ringkasan:</b> {totals.baris} baris · total diserahkan <b>{totals.total}</b>
             </div>
           </div>

@@ -87,26 +87,26 @@
 }
 
 .upah-kasbon-note {
-  background: #eef5f1;
-  border: 1px solid #cfe3d8;
-  border-left: 4px solid #0b5c46;
-  border-radius: 8px;
+  background: var(--sand-soft);
+  border: 1px solid var(--sand-border);
+  border-left: 4px solid var(--accent-gold);
+  border-radius: var(--radius-sm);
   padding: 10px 12px;
   font-size: 12.5px;
   line-height: 1.5;
-  color: #1d3b32;
+  color: var(--text-secondary);
   margin-bottom: 10px;
 }
 
 .upah-kasbon-note b {
-  color: #0b5c46;
+  color: var(--text-main);
 }
 
 .upah-kasbon-frame {
   width: 100%;
   border: none;
   border-radius: 0;
-  background: #f6f7f2;
+  background: var(--bg-app);
   display: block;
 }
 

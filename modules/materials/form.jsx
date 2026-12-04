@@ -35,11 +35,11 @@ export function formBody(ctx) {
           value={isEdit ? (editRow?.kode || editRow?.code || '') : (form.category ? nextMatKodeFor(form.category) : '— pilih kategori dulu —')}
           readOnly
           disabled
-          style={{ background: '#f1f5f3', color: '#5b6b66', fontWeight: 600, cursor: 'not-allowed' }}
+          style={{ background: 'var(--surface-subtle)', color: 'var(--text-muted)', fontWeight: 600, cursor: 'not-allowed' }}
         />
       </label>
       {isEdit && (
-        <small style={{ color: '#5b6b66', marginTop: '-6px' }}>
+        <small style={{ color: 'var(--text-muted)', marginTop: '-6px' }}>
           Kode dibuat sekali saat material dibuat — mengubah kategori tidak mengubah kode.
         </small>
       )}
@@ -99,7 +99,7 @@ export function formBody(ctx) {
         </label>
       </div>
       {(String(form.category || '').toLowerCase() === 'bahan habis pakai' || /^BHP/i.test(String(editRow?.kode || ''))) && (
-        <small style={{ color: '#a15309', marginTop: '-6px', fontWeight: 600 }}>
+        <small style={{ color: 'var(--warn-ink)', marginTop: '-6px', fontWeight: 600 }}>
           ⚠️ Bahan Habis Pakai: isi <b>Batas Minimum Stok</b> supaya sistem menampilkan badge 🔴 Stok Menipis saat stok menipis.
         </small>
       )}

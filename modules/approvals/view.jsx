@@ -104,7 +104,7 @@ export function filters(ctx) {
         type="button"
         className={`pill ${approvalFilter === 'PENDING' ? 'active' : ''}`}
         onClick={() => setApprovalFilter('PENDING')}
-        style={rows.some(r => r.status === 'PENDING') ? { borderColor: '#d97706', color: '#d97706', fontWeight: 'bold' } : {}}
+        style={rows.some(r => r.status === 'PENDING') ? { borderColor: 'var(--warn)', color: 'var(--warn)', fontWeight: 'bold' } : {}}
       >
         ⏳ Menunggu ({rows.filter(r => r.status === 'PENDING').length})
       </button>
@@ -253,9 +253,9 @@ export function desktopRow(r, ctx) {
           {est.hasItems && (
             <div style={{ fontSize: '11px', marginTop: '2px' }}>
               <span className="muted">Total Estimasi: </span>
-              <b style={{ color: est.complete ? '#137333' : '#b45309' }}>{rupiah(est.total)}</b>
+              <b style={{ color: est.complete ? 'var(--ok-ink)' : 'var(--warn-ink)' }}>{rupiah(est.total)}</b>
               {!est.complete && (
-                <span style={{ color: '#b45309' }}>{` (belum lengkap — ${est.unknown} item belum ada harga)`}</span>
+                <span style={{ color: 'var(--warn-ink)' }}>{` (belum lengkap — ${est.unknown} item belum ada harga)`}</span>
               )}
             </div>
           )}
@@ -276,7 +276,7 @@ export function desktopRow(r, ctx) {
         <td>{format(r.pr_number)}</td>
         <td>{format(r.project_name)}</td>
         <td>{format(r.title)}</td>
-        <td colSpan={itemAreaSpan} style={{ color: '#9aa8a4' }}>—</td>
+        <td colSpan={itemAreaSpan} style={{ color: 'var(--slate-400)' }}>—</td>
         <td style={{ textAlign: 'center' }}>{format(r.step_number)}</td>
         <td>{format(r.status)}</td>
         <td>{format(displayNote(r))}</td>
@@ -298,10 +298,10 @@ export function desktopRow(r, ctx) {
   const est = prEstimateRows(H.approvalItems(r), materialMapFrom(allMaterials))
   const totalRow = [(
     <tr key="ap-est-total" className="pr-est-total-row">
-      <td colSpan={itemAreaSpan - 1} style={{ textAlign: 'right', fontWeight: 700, color: '#1f3a34', borderTop: '2px solid #1f3a34', background: '#fbfdfc' }}>
+      <td colSpan={itemAreaSpan - 1} style={{ textAlign: 'right', fontWeight: 700, color: 'var(--text-main)', borderTop: '2px solid var(--text-main)', background: 'var(--bg-app)' }}>
         Total Estimasi{est.complete ? '' : ' (belum lengkap)'}:
       </td>
-      <td className="pr-item-qty" style={{ fontWeight: 700, color: est.complete ? '#137333' : '#b45309', borderTop: '2px solid #1f3a34', background: '#fbfdfc', whiteSpace: 'nowrap' }}>
+      <td className="pr-item-qty" style={{ fontWeight: 700, color: est.complete ? 'var(--ok-ink)' : 'var(--warn-ink)', borderTop: '2px solid var(--text-main)', background: 'var(--bg-app)', whiteSpace: 'nowrap' }}>
         {rupiah(est.total)}{!est.complete ? ` — ${est.unknown} item belum ada harga` : ''}
       </td>
     </tr>
@@ -398,7 +398,7 @@ export function rowActions(r, ctx, opts) {
       <button
         type="button"
         onClick={() => setApprovalDetailId(open ? null : r.id)}
-        style={{ background: '#eef3f1', border: '1px solid #cbd8d4', borderRadius: '4px', padding: compact ? '3px 8px' : '4px 8px', fontSize: compact ? '10px' : '11px', cursor: 'pointer', fontWeight: 600, color: open ? '#137333' : '#1f3a34', width: '100%' }}
+        style={{ background: 'var(--surface-subtle)', border: '1px solid var(--border-strong)', borderRadius: '4px', padding: compact ? '3px 8px' : '4px 8px', fontSize: compact ? '10px' : '11px', cursor: 'pointer', fontWeight: 600, color: open ? 'var(--ok-ink)' : 'var(--text-main)', width: '100%' }}
       >
         {open ? '▲ Tutup' : `≡ Rincian (${approvalItemLines(r).length})`}
       </button>
@@ -411,21 +411,21 @@ export function rowActions(r, ctx, opts) {
           <button
             type="button"
             onClick={() => onDecideApproval(r, 'APPROVED')}
-            style={{ background: '#22c55e', color: '#fff', border: 'none', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', cursor: 'pointer', fontWeight: 600, width: '100%' }}
+            style={{ background: 'var(--ok)', color: 'var(--card-bg)', border: 'none', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', cursor: 'pointer', fontWeight: 600, width: '100%' }}
           >
             ✓ Setujui
           </button>
           <button
             type="button"
             onClick={() => onDecideApproval(r, 'REJECTED')}
-            style={{ background: '#ef4444', color: '#fff', border: 'none', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', cursor: 'pointer', fontWeight: 600, width: '100%' }}
+            style={{ background: 'var(--danger)', color: 'var(--card-bg)', border: 'none', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', cursor: 'pointer', fontWeight: 600, width: '100%' }}
           >
             ✕ Tolak
           </button>
           <button
             type="button"
             onClick={() => onReviseApproval(r)}
-            style={{ background: '#f59e0b', color: '#fff', border: 'none', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', cursor: 'pointer', fontWeight: 600, width: '100%' }}
+            style={{ background: 'var(--warn)', color: 'var(--card-bg)', border: 'none', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', cursor: 'pointer', fontWeight: 600, width: '100%' }}
           >
             ✎ Revisi
           </button>
@@ -491,7 +491,7 @@ function approvalItemTr(it, itemState, { r, onApproveItem, onMarkPrItemOrdered }
   const qNum = Number(it.quantity)
   const subtotal = (price !== null && isFinite(qNum) && qNum > 0) ? Math.round(qNum * price) : null
   return (
-    <tr key={it.id} style={{ borderBottom: '1px solid #e1e7e4' }}>
+    <tr key={it.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
       <td style={{ padding: '4px 6px' }}><b>{it.kode || '—'}</b></td>
       <td style={{ padding: '4px 6px' }}>{it.item_name}</td>
       <td style={{ padding: '4px 6px' }}>{it.quantity}</td>
@@ -501,7 +501,7 @@ function approvalItemTr(it, itemState, { r, onApproveItem, onMarkPrItemOrdered }
         {subtotal !== null
           ? <>
               <span className="muted" style={{ fontSize: '10px' }}>{rupiah(price)}</span>
-              <div style={{ fontWeight: 700, color: '#137333' }}>{rupiah(subtotal)}</div>
+              <div style={{ fontWeight: 700, color: 'var(--ok-ink)' }}>{rupiah(subtotal)}</div>
             </>
           : <span className="muted">—</span>}
       </td>
@@ -512,12 +512,12 @@ function approvalItemTr(it, itemState, { r, onApproveItem, onMarkPrItemOrdered }
       </td>
       <td style={{ padding: '4px 6px', textAlign: 'center' }}>
         {st === 'ORDERED' ? (
-          <span style={{ fontSize: '10px', color: '#137333' }}>→ ke Purchase</span>
+          <span style={{ fontSize: '10px', color: 'var(--ok-ink)' }}>→ ke Purchase</span>
         ) : canOrder ? (
           <button
             type="button"
             onClick={() => onMarkPrItemOrdered(it)}
-            style={{ background: '#1f3a34', color: '#fff', border: 'none', borderRadius: '4px', padding: '4px 10px', fontSize: '10px', cursor: 'pointer', fontWeight: 600, whiteSpace: 'nowrap' }}
+            style={{ background: 'var(--text-main)', color: 'var(--card-bg)', border: 'none', borderRadius: '4px', padding: '4px 10px', fontSize: '10px', cursor: 'pointer', fontWeight: 600, whiteSpace: 'nowrap' }}
           >
             🛒 Sudah Order
           </button>
@@ -525,14 +525,14 @@ function approvalItemTr(it, itemState, { r, onApproveItem, onMarkPrItemOrdered }
           <button
             type="button"
             onClick={() => onApproveItem(it)}
-            style={{ background: '#16a34a', color: '#fff', border: 'none', borderRadius: '4px', padding: '4px 10px', fontSize: '10px', cursor: 'pointer', fontWeight: 600, whiteSpace: 'nowrap' }}
+            style={{ background: 'var(--ok)', color: 'var(--card-bg)', border: 'none', borderRadius: '4px', padding: '4px 10px', fontSize: '10px', cursor: 'pointer', fontWeight: 600, whiteSpace: 'nowrap' }}
           >
             ✓ Setujui
           </button>
         ) : st === 'APPROVED' ? (
-          <span style={{ fontSize: '10px', color: '#b45309', whiteSpace: 'nowrap' }}>⏳ Menunggu PR disetujui</span>
+          <span style={{ fontSize: '10px', color: 'var(--warn-ink)', whiteSpace: 'nowrap' }}>⏳ Menunggu PR disetujui</span>
         ) : (
-          <span style={{ fontSize: '10px', color: '#71817d' }}>—</span>
+          <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>—</span>
         )}
       </td>
     </tr>
@@ -554,8 +554,8 @@ export function rowExpand(r, ctx) {
   const est = prEstimateRows(approvalItems(r), materialMapFrom(allMaterials))
   return (
     <tr>
-      <td colSpan={columns.length + 2} style={{ background: '#fbfdfc', padding: '10px 12px' }}>
-        <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', color: '#1f3a34' }}>
+      <td colSpan={columns.length + 2} style={{ background: 'var(--bg-app)', padding: '10px 12px' }}>
+        <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', color: 'var(--text-main)' }}>
           📋 Material — setujui per barang{r.status === 'APPROVED' ? ', lalu tandai yang sudah dipesan ke supplier' : ''}
         </div>
         {approvalItems(r).length === 0 ? (
@@ -582,12 +582,12 @@ export function rowExpand(r, ctx) {
                 <div className="ap-group-heading">
                   <span>{groupHeadingText(g.heading)}</span>
                   {g.estSubtotal !== null && g.estSubtotal !== undefined && (
-                    <span style={{ fontWeight: 600, color: '#137333' }}>Subtotal: {rupiah(g.estSubtotal)}</span>
+                    <span style={{ fontWeight: 600, color: 'var(--ok-ink)' }}>Subtotal: {rupiah(g.estSubtotal)}</span>
                   )}
                 </div>
                 <table style={{ width: '100%', fontSize: '11px', borderCollapse: 'collapse', marginBottom: '8px' }}>
                   <thead>
-                    <tr style={{ background: '#eef3f1', textAlign: 'left' }}>
+                    <tr style={{ background: 'var(--surface-subtle)', textAlign: 'left' }}>
                       <th style={{ padding: '4px 6px', width: '90px' }}>Kode</th>
                       <th style={{ padding: '4px 6px' }}>Nama Item</th>
                       <th style={{ padding: '4px 6px', width: '70px' }}>Qty</th>
@@ -609,13 +609,13 @@ export function rowExpand(r, ctx) {
             <table style={{ width: '100%', fontSize: '11px', borderCollapse: 'collapse' }}>
               <tbody>
                 <tr className="pr-est-total-row">
-                  <td colSpan={4} style={{ textAlign: 'right', fontWeight: 700, color: '#1f3a34', borderTop: '2px solid #1f3a34', background: '#fbfdfc' }}>
+                  <td colSpan={4} style={{ textAlign: 'right', fontWeight: 700, color: 'var(--text-main)', borderTop: '2px solid var(--text-main)', background: 'var(--bg-app)' }}>
                     Total Estimasi{est.complete ? '' : ' (belum lengkap)'}:
                   </td>
-                  <td style={{ fontWeight: 700, color: est.complete ? '#137333' : '#b45309', borderTop: '2px solid #1f3a34', background: '#fbfdfc', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                  <td style={{ fontWeight: 700, color: est.complete ? 'var(--ok-ink)' : 'var(--warn-ink)', borderTop: '2px solid var(--text-main)', background: 'var(--bg-app)', textAlign: 'right', whiteSpace: 'nowrap' }}>
                     {rupiah(est.total)}{!est.complete ? ` — ${est.unknown} item belum ada harga` : ''}
                   </td>
-                  <td colSpan={2} style={{ borderTop: '2px solid #1f3a34', background: '#fbfdfc' }} />
+                  <td colSpan={2} style={{ borderTop: '2px solid var(--text-main)', background: 'var(--bg-app)' }} />
                 </tr>
               </tbody>
             </table>
@@ -677,8 +677,8 @@ export function mobileCard(r, ctx) {
                         const qNum = Number(it.quantity)
                         const subtotal = (price !== null && isFinite(qNum) && qNum > 0) ? Math.round(qNum * price) : null
                         return subtotal !== null
-                          ? <span style={{ color: '#137333' }}> · {rupiah(subtotal)}</span>
-                          : <span style={{ color: '#b45309' }}> · belum ada harga</span>
+                          ? <span style={{ color: 'var(--ok-ink)' }}> · {rupiah(subtotal)}</span>
+                          : <span style={{ color: 'var(--warn-ink)' }}> · belum ada harga</span>
                       })()}
                     </div>
                   )
@@ -689,11 +689,11 @@ export function mobileCard(r, ctx) {
         </div>
         {/* Total Estimasi PR — snapshot tersimpan; label jujur bila belum lengkap */}
         {est.hasItems && (
-          <div className="mobile-card-row" style={{ borderTop: '1px solid #e1e7e4', paddingTop: '6px' }}>
+          <div className="mobile-card-row" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '6px' }}>
             <span className="mobile-label">
               Total Estimasi{est.complete ? '' : ' (belum lengkap)'}:
             </span>
-            <span className="mobile-val" style={{ fontWeight: 700, color: est.complete ? '#137333' : '#b45309' }}>
+            <span className="mobile-val" style={{ fontWeight: 700, color: est.complete ? 'var(--ok-ink)' : 'var(--warn-ink)' }}>
               {rupiah(est.total)}{!est.complete ? ` — ${est.unknown} item belum ada harga` : ''}
             </span>
           </div>
@@ -743,7 +743,7 @@ export function mobileCard(r, ctx) {
             </button>
           </div>
         ) : (
-          <div style={{ textAlign: 'center', fontSize: '12px', color: '#556b65', padding: '6px' }}>
+          <div style={{ textAlign: 'center', fontSize: '12px', color: 'var(--text-muted)', padding: '6px' }}>
             Sudah diproses ({r.status})
           </div>
         )}

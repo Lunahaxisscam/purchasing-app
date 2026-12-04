@@ -63,11 +63,11 @@ import {
 } from './budgetingBridge'
 
 const STATUS_TONE = {
-  DRAFT: { bg: '#f1f2ec', fg: '#4b523a', border: '#d5d9ce' },
-  DIAJUKAN: { bg: '#fef3c7', fg: '#92400e', border: '#fde68a' },
-  DISETUJUI: { bg: '#dcfce7', fg: '#166534', border: '#bbf7d0' },
-  DITOLAK: { bg: '#fee2e2', fg: '#991b1b', border: '#fca5a5' },
-  DIGANTIKAN: { bg: '#f3f4f6', fg: '#6b7280', border: '#e5e7eb' }
+  DRAFT: { bg: 'var(--surface-subtle)', fg: 'var(--text-body)', border: 'var(--border-subtle)' },
+  DIAJUKAN: { bg: 'var(--warn-tint)', fg: 'var(--warn-ink)', border: 'var(--warn-border)' },
+  DISETUJUI: { bg: 'var(--ok-tint)', fg: 'var(--ok-ink)', border: 'var(--ok-border)' },
+  DITOLAK: { bg: 'var(--danger-tint)', fg: 'var(--danger-ink)', border: 'var(--danger-border)' },
+  DIGANTIKAN: { bg: 'var(--surface-subtle)', fg: 'var(--text-muted)', border: 'var(--border-subtle)' }
 }
 
 const STATE_LABEL = { OVER: 'Lebih', UNDER: 'Kurang', SAME: 'Sama' }
@@ -857,24 +857,24 @@ export default function RapModule({
         .rap-root > * { min-width: 0; }
         .rap-honest {
           display: grid; gap: 2px; padding: 10px 14px; border-radius: 10px;
-          background: #fdfaf2; border: 1px solid #fde68a; color: #7c4a03; font-size: 12.5px;
+          background: var(--warn-tint); border: 1px solid var(--warn-border); color: var(--warn-ink); font-size: 12.5px;
         }
         .rap-honest strong { font-size: 13px; }
-        .rap-honest span { color: #8a6410; }
+        .rap-honest span { color: var(--warn-ink); }
         .rap-baseline {
           display: grid; gap: 3px; padding: 10px 14px; border-radius: 10px;
-          background: #f4f7fb; border: 1px solid #c7d7ea; color: #1e3a5f; font-size: 12.2px;
+          background: var(--info-tint); border: 1px solid var(--info-border); color: var(--info-ink); font-size: 12.2px;
         }
         .rap-baseline strong { font-size: 12.8px; }
         .rap-toolbar {
           display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;
-          background: var(--card-bg, #fff); border: 1px solid var(--border-light, #e0e2db);
+          background: var(--card-bg); border: 1px solid var(--border-subtle);
           border-radius: 12px; padding: 12px 14px;
         }
-        .rap-field { display: grid; gap: 4px; font-size: 11.5px; font-weight: 700; color: #3b504b; }
+        .rap-field { display: grid; gap: 4px; font-size: 11.5px; font-weight: 700; color: var(--text-secondary); }
         .rap-field select, .rap-field input, .rap-field textarea {
           font-weight: 500; font-size: 12.5px; padding: 6px 9px; border-radius: 6px;
-          border: 1px solid #cfd3c7; background: #fff; color: #222; min-width: 150px;
+          border: 1px solid var(--border-strong); background: var(--card-bg); color: var(--text-main); min-width: 150px;
         }
         .rap-status-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
         .rap-badge {
@@ -884,77 +884,77 @@ export default function RapModule({
         .rap-status-actions { display: flex; gap: 6px; }
         .rap-status-actions button { padding: 4px 9px; font-size: 11.5px; }
         .rap-panel {
-          background: var(--card-bg, #fff); border: 1px solid var(--border-light, #e0e2db);
+          background: var(--card-bg); border: 1px solid var(--border-subtle);
           border-radius: 12px; padding: 12px 14px;
         }
         .rap-panel-head {
           display: flex; justify-content: space-between; align-items: center; gap: 10px;
           flex-wrap: wrap; margin-bottom: 10px; font-size: 12.5px;
         }
-        .rap-muted { color: var(--text-muted, #6b7280); font-size: 11.8px; line-height: 1.5; margin: 0; }
+        .rap-muted { color: var(--text-muted); font-size: 11.8px; line-height: 1.5; margin: 0; }
         .rap-source-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; }
         @media (max-width: 720px) { .rap-source-grid { grid-template-columns: 1fr; } }
         .rap-source-col { display: grid; gap: 8px; align-content: start; }
         .rap-source-col textarea { width: 100%; font-family: ui-monospace, monospace; font-size: 11.5px; }
         .rap-error {
           margin-top: 8px; padding: 8px 10px; border-radius: 8px; font-size: 12px;
-          background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b;
+          background: var(--danger-tint); border: 1px solid var(--danger-border); color: var(--danger-ink);
         }
-        .rap-error-list { margin: 0; padding-left: 18px; color: #991b1b; font-size: 12px; display: grid; gap: 3px; }
-        .rap-warn-list { margin: 6px 0 0; padding-left: 18px; color: #8a6410; font-size: 12px; display: grid; gap: 3px; }
+        .rap-error-list { margin: 0; padding-left: 18px; color: var(--danger-ink); font-size: 12px; display: grid; gap: 3px; }
+        .rap-warn-list { margin: 6px 0 0; padding-left: 18px; color: var(--warn-ink); font-size: 12px; display: grid; gap: 3px; }
         .rap-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
         .rap-kpi-card {
-          background: var(--card-bg, #fff); border: 1px solid var(--border-light, #e0e2db);
+          background: var(--card-bg); border: 1px solid var(--border-subtle);
           border-radius: 10px; padding: 10px 12px; display: grid; gap: 2px;
         }
-        .rap-kpi-over { border-color: #fca5a5; background: #fff7f7; }
-        .rap-kpi-lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: .5px; color: #6b7280; font-weight: 700; }
-        .rap-kpi-val { font-size: 16px; font-weight: 800; color: #1f2a26; font-variant-numeric: tabular-nums; }
-        .rap-kpi-val small { font-size: 11px; font-weight: 700; color: #6b7280; }
-        .rap-kpi-sub { font-size: 11px; color: #777; }
+        .rap-kpi-over { border-color: var(--danger-border); background: var(--danger-tint); }
+        .rap-kpi-lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-muted); font-weight: 700; }
+        .rap-kpi-val { font-size: 16px; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; }
+        .rap-kpi-val small { font-size: 11px; font-weight: 700; color: var(--text-muted); }
+        .rap-kpi-sub { font-size: 11px; color: var(--text-muted); }
         /* Tabel compact: TIDAK ada scroller samping — tabel dibuat muat
            (lapisan compact-admin.module.css). */
         .rap-table-wrap { overflow: visible; max-width: 100%; }
         .rap-table th {
           text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .4px;
-          color: #6b7280; background: #f5f6f2; padding: 8px 10px; border-bottom: 1px solid #e0e2db; white-space: normal;
+          color: var(--text-body); background: var(--bg-app); padding: 8px 10px; border-bottom: 1px solid var(--border-subtle); white-space: normal;
         }
         .rap-table { width: 100%; border-collapse: collapse; font-size: 12.3px; table-layout: fixed; }
-        .rap-table td { padding: 7px 10px; border-bottom: 1px solid #f0f2eb; vertical-align: middle; }
+        .rap-table td { padding: 7px 10px; border-bottom: 1px solid var(--border-light); vertical-align: middle; }
         .rap-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-        .rap-num small { display: block; font-size: 10px; color: #8b8f88; }
-        .rap-invalid { color: #b91c1c !important; font-weight: 700; }
-        .rap-state-OVER { color: #b91c1c; font-weight: 700; }
-        .rap-state-UNDER { color: #166534; }
+        .rap-num small { display: block; font-size: 10px; color: var(--text-muted); }
+        .rap-invalid { color: var(--danger-ink) !important; font-weight: 700; }
+        .rap-state-OVER { color: var(--danger-ink); font-weight: 700; }
+        .rap-state-UNDER { color: var(--ok-ink); }
         .rap-input-name { min-width: 180px; width: 100%; }
         .rap-input-kind { min-width: 150px; }
         .rap-input-unit { width: 74px; }
         .rap-input-num { width: 96px; text-align: right; }
         .rap-input-name, .rap-input-unit, .rap-input-num, .rap-input-kind {
-          font-size: 12.3px; padding: 4px 6px; border: 1px solid #d8dcd0; border-radius: 5px; background: #fff;
+          font-size: 12.3px; padding: 4px 6px; border: 1px solid var(--border-strong); border-radius: 5px; background: var(--card-bg);
         }
-        .rap-input-name:focus, .rap-input-unit:focus, .rap-input-num:focus, .rap-input-kind:focus { border-color: #4b523a; outline: none; }
+        .rap-input-name:focus, .rap-input-unit:focus, .rap-input-num:focus, .rap-input-kind:focus { border-color: var(--primary); outline: none; }
         .rap-src-tag {
           display: inline-block; margin-left: 6px; font-size: 10px; font-weight: 700;
-          background: #eef2ea; color: #3b4233; border-radius: 4px; padding: 1px 5px;
+          background: var(--surface-subtle); color: var(--text-secondary); border-radius: 4px; padding: 1px 5px;
         }
         .rap-del {
-          border: 1px solid #e5e7eb; background: #fff; color: #9ca3af; border-radius: 5px;
+          border: 1px solid var(--border-subtle); background: var(--card-bg); color: var(--slate-400); border-radius: 5px;
           width: 24px; height: 24px; cursor: pointer; line-height: 1;
         }
-        .rap-del:hover { color: #b91c1c; border-color: #fca5a5; }
-        .rap-empty { text-align: center; color: #777; padding: 18px; }
+        .rap-del:hover { color: var(--danger-ink); border-color: var(--danger-border); }
+        .rap-empty { text-align: center; color: var(--text-muted); padding: 18px; }
         .rap-empty-panel { display: grid; gap: 4px; }
-        .rap-missing { font-size: 12px; color: #7c4a03; background: #fdfaf2; border: 1px solid #fde68a; border-radius: 8px; padding: 8px 10px; }
+        .rap-missing { font-size: 12px; color: var(--warn-ink); background: var(--warn-tint); border: 1px solid var(--warn-border); border-radius: 8px; padding: 8px 10px; }
         .rap-missing ul { margin: 4px 0 0; padding-left: 18px; }
         .rap-head-actions { display: flex; gap: 6px; flex-wrap: wrap; }
         .rap-pr-preview { display: grid; gap: 8px; margin-top: 8px; }
-        .rap-pr-meta { font-size: 11.8px; color: #3b504b; font-weight: 700; }
+        .rap-pr-meta { font-size: 11.8px; color: var(--text-secondary); font-weight: 700; }
         .rap-pre {
           margin: 0; max-height: 260px; max-width: 100%; overflow-y: auto; overflow-x: hidden;
           white-space: pre-wrap; overflow-wrap: anywhere;
-          background: #f7f8f5; border: 1px solid #e0e2db;
-          border-radius: 8px; padding: 10px; font-size: 11px; line-height: 1.45; color: #2a3024;
+          background: var(--bg-app); border: 1px solid var(--border-subtle);
+          border-radius: 8px; padding: 10px; font-size: 11px; line-height: 1.45; color: var(--text-main);
         }
         .rap-table-wrap { overflow: visible; max-width: 100%; }
         .rap-pr-preview { min-width: 0; }

@@ -421,7 +421,7 @@ export default function SalesInvoiceModule({ invoices = null, allProjects = [], 
             <p className="si-dialog-sub">Pilih alur sebelum mengisi invoice. Data kedua brand tidak digabung.</p>
             <button type="button" className="si-btn-submit" style={{width:'100%',marginBottom:12}} onClick={() => { setInvoiceBrand('noir'); setSalesView('generator'); setBrandPickerOpen(false) }}>Invoice Noir</button>
             <p className="si-dialog-sub">Alur Noir yang sudah ada, dengan pilihan customer CRM.</p>
-            <button type="button" className="si-btn-submit" style={{width:'100%',background:'#e1ae45',color:'#243f34',borderColor:'#d19d35',marginBottom:12}} onClick={() => { setInvoiceBrand('kabineku'); setSalesView('generator'); setBrandPickerOpen(false) }}>Invoice Kabineku</button>
+            <button type="button" className="si-btn-submit" style={{width:'100%',background:'var(--accent-gold)',color:'var(--slate-950)',borderColor:'var(--accent-gold)',marginBottom:12}} onClick={() => { setInvoiceBrand('kabineku'); setSalesView('generator'); setBrandPickerOpen(false) }}>Invoice Kabineku</button>
             <p className="si-dialog-sub">Form manual dan PDF saja. Tidak terhubung ke customer, proyek, RAB, nomor, transaksi, atau database Noir.</p>
             <button type="button" className="si-btn-cancel" onClick={() => setBrandPickerOpen(false)}>Batal</button>
           </div>
@@ -429,15 +429,15 @@ export default function SalesInvoiceModule({ invoices = null, allProjects = [], 
       )}
 
       {salesView === 'generator' ? (
-        <div className="si-generator-holder" data-testid="sales-invoice-generator" style={{ background: '#fff', border: '1px solid #e0e2db', borderRadius: 12, overflow: 'hidden', margin: '0 0 16px' }}>
-          <div className="si-generator-bar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '10px 14px', background: '#fcfdfb', borderBottom: '1px solid #e0e2db', flexWrap: 'wrap' }}>
+        <div className="si-generator-holder" data-testid="sales-invoice-generator" style={{ background: 'var(--card-bg)', border: '1px solid var(--border-subtle)', borderRadius: 12, overflow: 'hidden', margin: '0 0 16px' }}>
+          <div className="si-generator-bar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--bg-app)', borderBottom: '1px solid var(--border-subtle)', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <button type="button" className="si-generator-back" onClick={() => setSalesView('daftar')} style={{ background: '#f4f5f1', color: '#4b523a', border: '1px solid #dcdfd6', borderRadius: 6, padding: '6px 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>← Kembali ke Daftar</button>
+              <button type="button" className="si-generator-back" onClick={() => setSalesView('daftar')} style={{ background: 'var(--surface-subtle)', color: 'var(--primary)', border: '1px solid var(--border-strong)', borderRadius: 6, padding: '6px 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>← Kembali ke Daftar</button>
             </div>
-            <a className="si-generator-open" href={generatorUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11.5, fontWeight: 700, color: '#4b523a', textDecoration: 'underline', whiteSpace: 'nowrap' }}>Buka di tab baru ↗</a>
+            <a className="si-generator-open" href={generatorUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--primary)', textDecoration: 'underline', whiteSpace: 'nowrap' }}>Buka di tab baru ↗</a>
           </div>
-          <iframe key={invoiceBrand} ref={generatorRef} onLoad={isKabineku ? undefined : pushCrmToFrame} title={isKabineku ? 'Kabineku Invoice Generator (manual)' : 'Noir Invoice Generator (isolated)'} src={generatorUrl} className="si-generator-frame" loading="lazy" sandbox={isKabineku ? 'allow-scripts allow-downloads allow-forms allow-modals' : 'allow-scripts allow-same-origin allow-downloads allow-forms allow-popups'} referrerPolicy="no-referrer" style={{ width: '100%', height: '78vh', minHeight: 620, border: 0, display: 'block', background: '#fff' }} />
-          <p className="si-generator-footnote" style={{ margin: 0, padding: '8px 14px', fontSize: 11, color: '#6b705c', background: '#f7f8f5', borderTop: '1px solid #e0e2db', lineHeight: 1.5 }}>{isKabineku ? 'Kabineku: hanya pembuatan dokumen manual dan PDF. Tidak membaca/menulis data Noir, tidak menerbitkan nomor proyek/invoice Noir, dan tidak masuk rekap. Nomor diisi manual; isian hilang saat ditutup kecuali diekspor sebagai file JSON.' : <>Catatan isolasi: iframe ini TIDAK fetch Supabase sendiri — daftar customer CRM dibaca parent sekali saat mount lalu diinjeksikan sebagai window.__NOIR_CRM__ (baca saja: nama &amp; alamat, tanpa kredensial di iframe). Nomor invoice otomatis memakai counter per tahun di localStorage generator (noir-invoice-generator/v1:seq:&lt;tahun&gt;). Payment Schedule 50/40/10 otomatis dari Grand Total bila schedule enabled &amp; Grand Total&gt;0 — lihat noir-invoice/src/lib/model.js:applyDefaultTermSchedule. Bank placeholder di form: “mis. Bank - IDR” (bukan BCA hard-coded); PDF “— (belum diisi)” bila bank kosong.</>}</p>
+          <iframe key={invoiceBrand} ref={generatorRef} onLoad={isKabineku ? undefined : pushCrmToFrame} title={isKabineku ? 'Kabineku Invoice Generator (manual)' : 'Noir Invoice Generator (isolated)'} src={generatorUrl} className="si-generator-frame" loading="lazy" sandbox={isKabineku ? 'allow-scripts allow-downloads allow-forms allow-modals' : 'allow-scripts allow-same-origin allow-downloads allow-forms allow-popups'} referrerPolicy="no-referrer" style={{ width: '100%', height: '78vh', minHeight: 620, border: 0, display: 'block', background: 'var(--card-bg)' }} />
+          <p className="si-generator-footnote" style={{ margin: 0, padding: '8px 14px', fontSize: 11, color: 'var(--text-muted)', background: 'var(--bg-app)', borderTop: '1px solid var(--border-subtle)', lineHeight: 1.5 }}>{isKabineku ? 'Kabineku: hanya pembuatan dokumen manual dan PDF. Tidak membaca/menulis data Noir, tidak menerbitkan nomor proyek/invoice Noir, dan tidak masuk rekap. Nomor diisi manual; isian hilang saat ditutup kecuali diekspor sebagai file JSON.' : <>Catatan isolasi: iframe ini TIDAK fetch Supabase sendiri — daftar customer CRM dibaca parent sekali saat mount lalu diinjeksikan sebagai window.__NOIR_CRM__ (baca saja: nama &amp; alamat, tanpa kredensial di iframe). Nomor invoice otomatis memakai counter per tahun di localStorage generator (noir-invoice-generator/v1:seq:&lt;tahun&gt;). Payment Schedule 50/40/10 otomatis dari Grand Total bila schedule enabled &amp; Grand Total&gt;0 — lihat noir-invoice/src/lib/model.js:applyDefaultTermSchedule. Bank placeholder di form: “mis. Bank - IDR” (bukan BCA hard-coded); PDF “— (belum diisi)” bila bank kosong.</>}</p>
         </div>
       ) : (
       <>
@@ -750,118 +750,118 @@ export default function SalesInvoiceModule({ invoices = null, allProjects = [], 
         .si-intro-copy span { display:block; margin-top:3px; font-size:12.5px; color:var(--text-muted); max-width:640px; line-height:1.5; }
         .si-header-actions { display:flex; align-items:center; gap:10px; }
         .si-btn-create {
-          background: #4b523a; color: #fff; border: 1px solid #3d432e;
+          background: var(--primary); color: var(--on-dark); border: 1px solid var(--primary);
           border-radius: 6px; padding: 7px 14px; font-size: 12.5px; font-weight: 600;
-          cursor: pointer; transition: all 0.15s;
+          cursor: pointer; transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
         }
-        .si-btn-create:hover { background: #3d432e; box-shadow: 0 2px 6px rgba(0,0,0,0.12); }
+        .si-btn-create:hover { background: var(--primary-hover); box-shadow: var(--shadow-sm); }
 
         .si-store-banner { border-radius: 8px; padding: 9px 13px; font-size: 12px; margin-bottom: 12px; line-height: 1.5; }
-        .si-store-ok { background: #eef4ea; border: 1px solid #cfe0c4; color: #33502a; }
-        .si-store-warn { background: #fef6e7; border: 1px solid #f0d9a8; color: #7a4a08; font-weight: 600; }
-        .si-store-err { background: #fdecec; border: 1px solid #f3c2c2; color: #8a1f1f; font-weight: 600; }
+        .si-store-ok { background: var(--ok-tint); border: 1px solid var(--ok-border); color: var(--ok-ink); }
+        .si-store-warn { background: var(--warn-tint); border: 1px solid var(--warn-border); color: var(--warn-ink); font-weight: 600; }
+        .si-store-err { background: var(--danger-tint); border: 1px solid var(--danger-border); color: var(--danger-ink); font-weight: 600; }
 
         .si-alert { border-radius: 8px; padding: 9px 13px; font-size: 12.5px; margin-bottom: 12px; }
-        .si-alert-err { background: #fde8e8; border: 1px solid #f5c6c6; color: #b71c1c; }
-        .si-alert-ok { background: #eef4ea; border: 1px solid #cfe0c4; color: #33502a; }
+        .si-alert-err { background: var(--danger-tint); border: 1px solid var(--danger-border); color: var(--danger-ink); }
+        .si-alert-ok { background: var(--ok-tint); border: 1px solid var(--ok-border); color: var(--ok-ink); }
 
         .si-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
         .si-kpi-card {
-          background: var(--card-bg, #fff); border: 1px solid var(--border-light, #e0e2db);
+          background: var(--card-bg); border: 1px solid var(--border-subtle);
           border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column;
         }
-        .si-kpi-lbl { font-size: 11px; color: var(--text-muted, #666); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
-        .si-kpi-val { font-size: 18px; color: var(--text-main, #222); font-weight: 800; margin: 4px 0 2px; }
-        .si-kpi-sub { font-size: 11px; color: #888; }
-        .si-c-warn { color: #d97706; }
-        .si-c-ok { color: #16a34a; }
+        .si-kpi-lbl { font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .si-kpi-val { font-size: 18px; color: var(--text-main); font-weight: 800; margin: 4px 0 2px; }
+        .si-kpi-sub { font-size: 11px; color: var(--text-muted); }
+        .si-c-warn { color: var(--warn); }
+        .si-c-ok { color: var(--ok-ink); }
 
         .si-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
         .si-filter-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
         .si-tab-btn {
-          background: #f4f5f1; border: 1px solid #dcdfd6; border-radius: 6px;
-          padding: 5px 12px; font-size: 12px; color: #555; cursor: pointer;
+          background: var(--surface-subtle); border: 1px solid var(--border-subtle); border-radius: 6px;
+          padding: 5px 12px; font-size: 12px; color: var(--text-body); cursor: pointer;
         }
-        .si-tab-btn.active { background: #4b523a; color: #fff; border-color: #4b523a; font-weight: 600; }
+        .si-tab-btn.active { background: var(--primary); color: var(--on-dark); border-color: var(--primary); font-weight: 600; }
         .si-search-wrap input {
-          border: 1px solid #cfd3c7; border-radius: 6px; padding: 6px 12px;
-          font-size: 12px; width: 240px; outline: none; background: #fff;
+          border: 1px solid var(--border-strong); border-radius: 6px; padding: 6px 12px;
+          font-size: 12px; width: 240px; outline: none; background: var(--card-bg); color: var(--text-main);
         }
-        .si-search-wrap input:focus { border-color: #4b523a; }
+        .si-search-wrap input:focus { border-color: var(--primary); }
 
-        .si-panel { background:var(--card-bg, #fff); border:1px solid var(--border-light, #e0e2db); border-radius:12px; overflow:hidden; }
-        .si-panel-head { display:flex; justify-content:space-between; padding:12px 16px; border-bottom:1px solid var(--border-light, #e0e2db); background:#fcfdfb; font-size:12.5px; }
+        .si-panel { background:var(--card-bg); border:1px solid var(--border-subtle); border-radius:12px; overflow:hidden; }
+        .si-panel-head { display:flex; justify-content:space-between; padding:12px 16px; border-bottom:1px solid var(--border-subtle); background:var(--bg-app); font-size:12.5px; }
         /* Tabel compact: TIDAK ada scroller samping — tabel dibuat muat
            (lapisan compact-admin.module.css). Rincian tetap lengkap; di
            layar sempit baris berubah jadi blok berlabel. */
         .si-table-wrap { overflow: visible; max-width: 100%; }
         .si-table { width:100%; border-collapse:collapse; font-size:12.5px; }
-        .si-table th { text-align:left; font-size:11px; text-transform:uppercase; color:var(--text-muted, #666); background:#f5f6f2; padding:10px 14px; border-bottom:1px solid #e0e2db; }
-        .si-table td { padding:12px 14px; border-bottom:1px solid #f0f2eb; vertical-align:middle; }
-        .si-table tr:hover td { background: #fafbf9; }
+        .si-table th { text-align:left; font-size:11px; text-transform:uppercase; color:var(--text-muted); background:var(--bg-app); padding:10px 14px; border-bottom:1px solid var(--border-subtle); }
+        .si-table td { padding:12px 14px; border-bottom:1px solid var(--border-light); vertical-align:middle; }
+        .si-table tr:hover td { background: var(--bg-app); }
         .si-num { text-align:right; font-variant-numeric:tabular-nums; }
-        .si-inv-num { font-size:13px; color:#2a3024; }
-        .si-draft-num { font-size:11.5px; color:#8a8f84; font-style:italic; font-weight:600; }
-        .si-due-txt { display:block; font-size:10.5px; color:#c2410c; margin-top:2px; }
-        .si-subtxt { font-size:11px; color:#777; margin-top:2px; }
-        .si-warn-txt { color:#b45309; font-weight:600; }
-        .si-proj-code { background: #eef2ea; color: #3b4233; font-weight: 700; font-size: 11px; padding: 2px 5px; border-radius: 4px; margin-right: 4px; }
-        .si-rab-pill { background: #fdfaf2; color: #b45309; border: 1px solid #fed7aa; font-size: 11px; padding: 2px 7px; border-radius: 999px; font-weight: 600; }
+        .si-inv-num { font-size:13px; color:var(--text-main); }
+        .si-draft-num { font-size:11.5px; color:var(--text-muted); font-style:italic; font-weight:600; }
+        .si-due-txt { display:block; font-size:10.5px; color:var(--warn-ink); margin-top:2px; }
+        .si-subtxt { font-size:11px; color:var(--text-muted); margin-top:2px; }
+        .si-warn-txt { color:var(--warn-ink); font-weight:600; }
+        .si-proj-code { background: var(--surface-subtle); color: var(--text-secondary); font-weight: 700; font-size: 11px; padding: 2px 5px; border-radius: 4px; margin-right: 4px; }
+        .si-rab-pill { background: var(--sand-soft); color: var(--warn-ink); border: 1px solid var(--warn-border); font-size: 11px; padding: 2px 7px; border-radius: 999px; font-weight: 600; }
 
         .si-badge { display:inline-block; font-size:10.5px; font-weight:700; border-radius:999px; padding:3px 8px; }
-        .si-badge-draft { background:#f0f1ea; color:#4b523a; border:1px solid #d5d9ce; }
-        .si-badge-issued { background:#e0edff; color:#1d4ed8; border:1px solid #bfdbfe; }
-        .si-badge-sent { background:#fef3c7; color:#92400e; border:1px solid #fde68a; }
-        .si-badge-approved { background:#dcfce7; color:#166534; border:1px solid #bbf7d0; }
-        .si-badge-paid { background:#dcfce7; color:#166534; border:1px solid #bbf7d0; font-weight:800; }
-        .si-badge-rejected { background:#fee2e2; color:#991b1b; border:1px solid #fecaca; }
-        .si-badge-void { background:#f3f4f6; color:#9ca3af; text-decoration:line-through; }
-        .si-badge-muted { background:#f3f4f6; color:#6b7280; }
+        .si-badge-draft { background:var(--surface-subtle); color:var(--text-secondary); border:1px solid var(--border-subtle); }
+        .si-badge-issued { background:var(--info-tint); color:var(--info-ink); border:1px solid var(--info-border); }
+        .si-badge-sent { background:var(--warn-tint); color:var(--warn-ink); border:1px solid var(--warn-border); }
+        .si-badge-approved { background:var(--ok-tint); color:var(--ok-ink); border:1px solid var(--ok-border); }
+        .si-badge-paid { background:var(--ok-tint); color:var(--ok-ink); border:1px solid var(--ok-border); font-weight:800; }
+        .si-badge-rejected { background:var(--danger-tint); color:var(--danger-ink); border:1px solid var(--danger-border); }
+        .si-badge-void { background:var(--surface-subtle); color:var(--slate-400); text-decoration:line-through; }
+        .si-badge-muted { background:var(--surface-subtle); color:var(--text-muted); }
 
         .si-row-actions { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
-        .si-act-btn { border-radius: 5px; padding: 4px 8px; font-size: 11px; font-weight: 600; cursor: pointer; border: 1px solid transparent; transition: all 0.15s; }
-        .si-act-pdf { background: #fdf6e7; color: #b45309; border-color: #fed7aa; }
-        .si-act-pdf:hover { background: #fef08a; color: #854d0e; }
-        .si-act-issue { background: #e0edff; color: #1d4ed8; border-color: #bfdbfe; }
-        .si-act-issue:hover { background: #dbeafe; }
-        .si-act-pay { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }
-        .si-act-pay:hover { background: #dcfce7; }
-        .si-act-send { background: #f0f9ff; color: #0369a1; border-color: #bae6fd; }
-        .si-act-send:hover { background: #e0f2fe; }
-        .si-act-void { background: #fdf2f2; color: #b91c1c; border-color: #fecaca; }
-        .si-act-void:hover { background: #fee2e2; }
+        .si-act-btn { border-radius: 5px; padding: 4px 8px; font-size: 11px; font-weight: 600; cursor: pointer; border: 1px solid transparent; transition: background-color 0.15s, border-color 0.15s, color 0.15s; }
+        .si-act-pdf { background: var(--sand-soft); color: var(--warn-ink); border-color: var(--sand-border); }
+        .si-act-pdf:hover { background: var(--warn-tint-hover); color: var(--warn-ink); }
+        .si-act-issue { background: var(--info-tint); color: var(--info-ink); border-color: var(--info-border); }
+        .si-act-issue:hover { background: var(--info-tint-hover); }
+        .si-act-pay { background: var(--ok-tint); color: var(--ok-ink); border-color: var(--ok-border); }
+        .si-act-pay:hover { background: var(--ok-tint-hover); }
+        .si-act-send { background: var(--info-tint); color: var(--info-ink); border-color: var(--info-border); }
+        .si-act-send:hover { background: var(--info-tint-hover); }
+        .si-act-void { background: var(--danger-tint); color: var(--danger-ink); border-color: var(--danger-border); }
+        .si-act-void:hover { background: var(--danger-tint-hover); }
         .si-act-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
         .si-empty { padding: 48px 20px; text-align: center; }
         .si-empty-icon { font-size: 36px; margin-bottom: 8px; }
-        .si-empty strong { display: block; font-size: 15px; color: #333; margin-bottom: 6px; }
-        .si-empty p { font-size: 12.5px; color: #666; max-width: 520px; margin: 0 auto 16px; line-height: 1.5; }
-        .si-empty-note { margin: 14px auto 0; font-size: 11.5px; color: #6b6f66; background: #f7f8f5; border: 1px dashed #d5d9ce; border-radius: 8px; padding: 8px 12px; max-width: 560px; }
+        .si-empty strong { display: block; font-size: 15px; color: var(--text-main); margin-bottom: 6px; }
+        .si-empty p { font-size: 12.5px; color: var(--text-muted); max-width: 520px; margin: 0 auto 16px; line-height: 1.5; }
+        .si-empty-note { margin: 14px auto 0; font-size: 11.5px; color: var(--text-muted); background: var(--bg-app); border: 1px dashed var(--border-strong); border-radius: 8px; padding: 8px 12px; max-width: 560px; }
         .si-empty-action { margin-top: 14px; }
 
         .si-modal-overlay {
-          position: fixed; inset: 0; background: rgba(20, 24, 20, 0.6);
+          position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6);
           display: flex; align-items: center; justify-content: center;
           z-index: 1200; padding: 16px;
         }
         .si-dialog-card {
-          background: #fff; border-radius: 12px; padding: 20px 22px; width: 100%;
-          max-width: 420px; box-shadow: 0 12px 32px rgba(0,0,0,0.25);
-          border: 1px solid #dcded8;
+          background: var(--card-bg); border-radius: 12px; padding: 20px 22px; width: 100%;
+          max-width: 420px; box-shadow: var(--shadow-modal);
+          border: 1px solid var(--border-subtle);
         }
-        .si-dialog-card h4 { margin: 0 0 6px; font-size: 15px; color: #232720; }
-        .si-dialog-sub { font-size: 12px; color: #6b6f66; margin: 0 0 14px; line-height: 1.5; }
+        .si-dialog-card h4 { margin: 0 0 6px; font-size: 15px; color: var(--text-main); }
+        .si-dialog-sub { font-size: 12px; color: var(--text-muted); margin: 0 0 14px; line-height: 1.5; }
         .si-field { margin-bottom: 12px; }
-        .si-field label { display: block; font-size: 11.5px; font-weight: 600; color: #4b523a; margin-bottom: 5px; }
+        .si-field label { display: block; font-size: 11.5px; font-weight: 600; color: var(--text-secondary); margin-bottom: 5px; }
         .si-field input, .si-field select {
-          width: 100%; border: 1px solid #cfd3c7; border-radius: 6px;
-          padding: 7px 10px; font-size: 12.5px; background: #fff; font-family: inherit;
+          width: 100%; border: 1px solid var(--border-strong); border-radius: 6px;
+          padding: 7px 10px; font-size: 12.5px; background: var(--card-bg); font-family: inherit;
         }
-        .si-field small { display: block; font-size: 11px; color: #7a7e75; margin-top: 4px; }
+        .si-field small { display: block; font-size: 11px; color: var(--text-muted); margin-top: 4px; }
         .si-dialog-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
-        .si-btn-cancel { background: #fff; border: 1px solid #cfd3c7; color: #555; padding: 7px 14px; border-radius: 6px; font-size: 12.5px; cursor: pointer; }
-        .si-btn-submit { background: #4b523a; border: 1px solid #3d432e; color: #fff; padding: 7px 18px; border-radius: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
-        .si-btn-danger { background: #b91c1c; border: 1px solid #991b1b; color: #fff; padding: 7px 18px; border-radius: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+        .si-btn-cancel { background: var(--card-bg); border: 1px solid var(--border-strong); color: var(--text-body); padding: 7px 14px; border-radius: 6px; font-size: 12.5px; cursor: pointer; }
+        .si-btn-submit { background: var(--primary); border: 1px solid var(--primary); color: var(--on-dark); padding: 7px 18px; border-radius: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+        .si-btn-danger { background: var(--danger); border: 1px solid var(--danger-ink); color: var(--on-dark); padding: 7px 18px; border-radius: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
         .si-btn-submit:disabled, .si-btn-danger:disabled, .si-btn-cancel:disabled { opacity: 0.55; cursor: not-allowed; }
       `}</style>
     </CompactRoot>

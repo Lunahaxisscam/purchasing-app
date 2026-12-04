@@ -30,9 +30,9 @@ const fmt = (v) => (v === undefined || v === null || v === '' ? '—' : v)
 
 const S = {
   note: { fontSize: '11.5px', borderRadius: '7px', padding: '7px 10px', lineHeight: 1.45, margin: 0 },
-  line: { display: 'flex', gap: '8px', alignItems: 'center', border: '1px solid #d5e0dc', borderRadius: '7px', padding: '7px 10px', background: '#fbfdfc', fontSize: '12px' },
-  warn: { fontSize: '10.5px', color: '#8a6d1f', background: '#fdf8ea', border: '1px solid #f0dcb4', borderRadius: '4px', padding: '5px 8px' },
-  err: { color: '#c93b2b', fontSize: '12px', fontWeight: 600 }
+  line: { display: 'flex', gap: '8px', alignItems: 'center', border: '1px solid var(--border-subtle)', borderRadius: '7px', padding: '7px 10px', background: 'var(--bg-app)', fontSize: '12px' },
+  warn: { fontSize: '10.5px', color: 'var(--warn-ink)', background: 'var(--sand-soft)', border: '1px solid var(--sand-border)', borderRadius: '4px', padding: '5px 8px' },
+  err: { color: 'var(--danger-ink)', fontSize: '12px', fontWeight: 600 }
 }
 
 export default function ReturnForm({ receiving, capability = null, say, refresh, close }) {
@@ -123,9 +123,9 @@ export default function ReturnForm({ receiving, capability = null, say, refresh,
           data-testid="return-capability"
           style={{
             ...S.note,
-            background: ready ? '#e6f4ea' : '#fef6e7',
-            border: `1px solid ${ready ? '#ceead6' : '#fcdfa6'}`,
-            color: ready ? '#137333' : '#7a4a08'
+            background: ready ? 'var(--ok-tint)' : 'var(--warn-tint)',
+            border: `1px solid ${ready ? 'var(--ok-border)' : 'var(--warn-border)'}`,
+            color: ready ? 'var(--ok-ink)' : 'var(--warn-ink)'
           }}
         >
           {ready
@@ -135,11 +135,11 @@ export default function ReturnForm({ receiving, capability = null, say, refresh,
 
         {loading && <div className="muted" style={{ fontSize: '12px' }}>Memuat barang rusak…</div>}
         {loadError && (
-          <div style={{ color: '#c93b2b', fontSize: '12px' }}>Gagal memuat barang rusak: {loadError}</div>
+          <div style={{ color: 'var(--danger-ink)', fontSize: '12px' }}>Gagal memuat barang rusak: {loadError}</div>
         )}
 
         {!loading && !loadError && rows.length === 0 && (
-          <div data-testid="return-empty" style={{ ...S.note, background: '#eef3f1', border: '1px solid #cbd8d4', color: '#1f3a34' }}>
+          <div data-testid="return-empty" style={{ ...S.note, background: 'var(--surface-subtle)', border: '1px solid var(--border-strong)', color: 'var(--text-main)' }}>
             {blocked.length
               ? 'Ada barang rusak, tetapi belum ditandai untuk diretur — jadi belum ada saldo retur yang bisa dicatat.'
               : 'Tidak ada barang rusak yang tercatat pada penerimaan ini.'}
@@ -157,7 +157,7 @@ export default function ReturnForm({ receiving, capability = null, say, refresh,
             apa yang perlu dilakukan. Tidak bisa dicentang — RPC akan menolak
             (reason `no_retur_balance`), jadi menawarkannya = janji palsu. */}
         {!loading && !loadError && blocked.length > 0 && (
-          <div data-testid="return-blocked" style={{ ...S.note, background: '#fdf8ea', border: '1px solid #f0dcb4', color: '#7a4a08' }}>
+          <div data-testid="return-blocked" style={{ ...S.note, background: 'var(--sand-soft)', border: '1px solid var(--sand-border)', color: 'var(--warn-ink)' }}>
             <b>Belum bisa diretur ({blocked.length} barang rusak):</b>
             <ul style={{ margin: '5px 0 0', paddingLeft: '18px' }}>
               {blocked.map(b => (
@@ -197,7 +197,7 @@ export default function ReturnForm({ receiving, capability = null, say, refresh,
                     onChange={e => setPicked(prev => ({ ...prev, [r.receiving_event_id]: e.target.checked }))}
                   />
                   <span style={{ flex: 1 }}><b>{r.item_name}</b></span>
-                  <span style={{ fontSize: '11.5px', color: '#556b65' }}>
+                  <span style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
                     rusak <b>{fmt(r.qty_rusak)}{r.satuan ? ` ${r.satuan}` : ''}</b>
                     {' · '}saldo retur <b>{fmt(r.qty_saldo)}</b>
                     {r.qty_sudah_retur > 0 ? <> · sudah diretur {r.qty_sudah_retur}</> : null}
@@ -207,7 +207,7 @@ export default function ReturnForm({ receiving, capability = null, say, refresh,
               ))}
             </div>
 
-            <div style={{ fontSize: '11.5px', color: '#1f3a34' }} data-testid="return-summary">
+            <div style={{ fontSize: '11.5px', color: 'var(--text-main)' }} data-testid="return-summary">
               <b>Ringkasan retur:</b> {chosen.length} baris · total {totalQty} unit · tindakan{' '}
               <b>{RESOLUTIONS.find(r => r.id === resolution)?.label}</b>
             </div>

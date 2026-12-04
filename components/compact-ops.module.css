@@ -130,8 +130,8 @@
 
 /* Category header row spanning 4 item columns */
 .opsContainer :global(table.requests-table tr.pr-group-row td.pr-group-cell) {
-  background: #f4f7f5 !important;
-  color: #203c35 !important;
+  background: var(--surface-subtle) !important;
+  color: var(--text-main) !important;
   font-weight: 700 !important;
   font-size: 11px !important;
   padding: 5px 8px !important;
@@ -405,7 +405,7 @@
   border-radius: 9999px !important;
   white-space: nowrap !important;
   cursor: pointer !important;
-  transition: all 0.15s ease-in-out !important;
+  transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out !important;
 }
 
 .opsContainer :global(.toolbar-actions) {

@@ -251,7 +251,7 @@ export default function ProjectFinance({ rows, initialDriveRows, initialPlans, i
               </button>
             ))}
           </div>
-          <label style={{ display: 'grid', gap: '6px', fontSize: '12px', fontWeight: 700, color: '#3d4435' }}>
+          <label style={{ display: 'grid', gap: '6px', fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)' }}>
             {activeFilter.label} ({visibleProjects.length})
             <select
               value={projectId}
@@ -294,7 +294,7 @@ export default function ProjectFinance({ rows, initialDriveRows, initialPlans, i
               </span>
               <span className="badge status-DRAFT" style={{ fontSize: '11px' }}>{project.status || '—'}</span>
               {normalizeStatus(project.status) === 'DONE' && (
-                <span className="badge" style={{ fontSize: '11px', background: '#e7f2ec', color: '#1b6348', border: '1px solid #bfdccd' }}>
+                <span className="badge" style={{ fontSize: '11px', background: 'var(--ok-tint)', color: 'var(--ok-ink)', border: '1px solid var(--ok-border)' }}>
                   ✓ Proyek Selesai
                 </span>
               )}
@@ -309,7 +309,7 @@ export default function ProjectFinance({ rows, initialDriveRows, initialPlans, i
       </div>
 
       {error && (
-        <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: '#8a2425' }}>
+        <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: 'var(--danger-ink)' }}>
           Gagal memuat sebagian data: {error}
         </div>
       )}
@@ -491,7 +491,7 @@ export default function ProjectFinance({ rows, initialDriveRows, initialPlans, i
                   </tbody>
                   {laborRows.length > 0 && (
                     <tfoot>
-                      <tr style={{ background: 'var(--olive-50)', fontWeight: 800 }}>
+                      <tr style={{ background: 'var(--bg-app)', fontWeight: 800 }}>
                         <td colSpan={4} style={{ textAlign: 'right' }}>TOTAL ESTIMASI UPAH</td>
                         <td style={{ textAlign: 'right' }}>{rupiah(summary.labor)}</td>
                         <td></td>
@@ -584,7 +584,7 @@ export default function ProjectFinance({ rows, initialDriveRows, initialPlans, i
                   </tbody>
                   {finance?.ok && finance.items.length > 0 && (
                     <tfoot>
-                      <tr style={{ background: 'var(--olive-50)', fontWeight: 800 }}>
+                      <tr style={{ background: 'var(--bg-app)', fontWeight: 800 }}>
                         <td colSpan={4} style={{ textAlign: 'right' }}>TOTAL MATERIAL TERCATAT</td>
                         <td style={{ textAlign: 'right' }}>{rupiah(summary.material)}</td>
                       </tr>

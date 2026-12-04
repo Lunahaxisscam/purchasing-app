@@ -677,7 +677,7 @@ export default function Planning({ rows, say, setPage, refresh }) {
       {/* Header & filter proyek */}
       <div className="toolbar" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
         <div>
-          <label style={{ display: 'grid', gap: '6px', fontSize: '12px', fontWeight: 700, color: '#3b504b' }}>
+          <label style={{ display: 'grid', gap: '6px', fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)' }}>
             Proyek Aktif ({activeProjects.length})
             <select
               value={projectId}
@@ -712,13 +712,13 @@ export default function Planning({ rows, say, setPage, refresh }) {
       </div>
 
       {error && (
-        <div className="notice" style={{ background: '#fee2e2', borderColor: '#fca5a5', color: '#991b1b' }}>
+        <div className="notice" style={{ background: 'var(--danger-tint-hover)', borderColor: 'var(--danger-border)', color: 'var(--danger-ink)' }}>
           Gagal memuat data budgeting: {error}
         </div>
       )}
 
       {costError && (
-        <div className="notice" style={{ background: '#fef2f2', borderColor: '#fca5a5', color: '#991b1b' }}>
+        <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: 'var(--danger-ink)' }}>
           ⚠️ Gagal memuat data Rekap Cost (project_cost_summary): {costError}. Pagu anggaran 4-pilar belum bisa dihitung — nilai di bawah BUKAN angka nol sesungguhnya. Coba tombol ↻ Perbarui; bila berulang, periksa koneksi / hak akses (RLS admin).
         </div>
       )}
@@ -733,15 +733,15 @@ export default function Planning({ rows, say, setPage, refresh }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px', paddingBottom: '14px', borderBottom: '1px solid var(--border-light)' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '8px' }}>
-              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#142320', fontFamily: 'var(--font-heading)' }}>
+              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: 'var(--text-main)', fontFamily: 'var(--font-heading)' }}>
                 🎯 Kontrol Anggaran &amp; Pagu Historis
               </h3>
-              <span className="badge" style={{ background: '#e6ece9', color: '#2d4a43', fontSize: '10.5px', fontWeight: 650 }}>
+              <span className="badge" style={{ background: 'var(--surface-subtle)', color: 'var(--text-secondary)', fontSize: '10.5px', fontWeight: 650 }}>
                 Patokan: Material {budget.appliedPercentages.material}% · Upah {budget.appliedPercentages.manpower}% · Ops {budget.appliedPercentages.operasional}% · Margin {budget.appliedPercentages.margin}%
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', background: budgetMode === 'standard' ? '#e6ece9' : '#f3f4f6', padding: '4px 12px', borderRadius: '6px', cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', background: budgetMode === 'standard' ? 'var(--surface-subtle)' : 'var(--surface-subtle)', padding: '4px 12px', borderRadius: '6px', cursor: 'pointer' }}>
                 <input
                   type="radio"
                   name="budgetMode"
@@ -750,9 +750,9 @@ export default function Planning({ rows, say, setPage, refresh }) {
                   onChange={() => changeBudgetMode('standard')}
                   style={{ margin: 0 }}
                 />
-                <span style={{ fontSize: '13px', fontWeight: 700, color: '#1f2937' }}>🔸 Budget Standar</span>
+                <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)' }}>🔸 Budget Standar</span>
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', background: budgetMode === 'custom' ? '#e6ece9' : '#f3f4f6', padding: '4px 12px', borderRadius: '6px', cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', background: budgetMode === 'custom' ? 'var(--surface-subtle)' : 'var(--surface-subtle)', padding: '4px 12px', borderRadius: '6px', cursor: 'pointer' }}>
                 <input
                   type="radio"
                   name="budgetMode"
@@ -761,7 +761,7 @@ export default function Planning({ rows, say, setPage, refresh }) {
                   onChange={() => changeBudgetMode('custom')}
                   style={{ margin: 0 }}
                 />
-                <span style={{ fontSize: '13px', fontWeight: 700, color: '#1f2937' }}>🔸 Budget Custom</span>
+                <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)' }}>🔸 Budget Custom</span>
               </label>
             </div>
           </div>
@@ -769,20 +769,20 @@ export default function Planning({ rows, say, setPage, refresh }) {
           <div>
             {budget.revenue > 0 ? (
               budget.hasAnomaly ? (
-                <span className="badge badge-anomaly-glow" style={{ background: '#fee2e2', color: '#b91c1c', border: '1.5px solid #ef4444', fontSize: '12px', padding: '6px 12px', fontWeight: 800 }}>
+                <span className="badge badge-anomaly-glow" style={{ background: 'var(--danger-tint-hover)', color: 'var(--danger-ink)', border: '1.5px solid var(--danger)', fontSize: '12px', padding: '6px 12px', fontWeight: 800 }}>
                   ⚠️ {budget.anomalies.length} ANOMALI ANGGARAN TERDETEKSI
                 </span>
               ) : (
-                <span className="badge" style={{ background: '#e8f7ee', color: '#0d6e38', border: '1px solid #b7e4c7', fontSize: '12px', padding: '6px 12px', fontWeight: 750 }}>
+                <span className="badge" style={{ background: 'var(--ok-tint)', color: 'var(--ok-ink)', border: '1px solid var(--ok-border)', fontSize: '12px', padding: '6px 12px', fontWeight: 700 }}>
                   ✓ Semua 4-Pilar Aman (Margin {persen(budget.marginPct, 1)})
                 </span>
               )
             ) : budget.costError ? (
-              <span className="badge" style={{ background: '#fee2e2', color: '#b91c1c', border: '1px solid #f87171', fontSize: '12px', padding: '6px 12px', fontWeight: 700 }}>
+              <span className="badge" style={{ background: 'var(--danger-tint-hover)', color: 'var(--danger-ink)', border: '1px solid var(--danger-border)', fontSize: '12px', padding: '6px 12px', fontWeight: 700 }}>
                 ⚠️ Gagal memuat Rekap Cost — pagu belum bisa dihitung
               </span>
             ) : (
-              <span className="badge" style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', fontSize: '12px', padding: '6px 12px', fontWeight: 700 }}>
+              <span className="badge" style={{ background: 'var(--warn-tint-hover)', color: 'var(--warn-ink)', border: '1px solid var(--warn-border)', fontSize: '12px', padding: '6px 12px', fontWeight: 700 }}>
                 Revenue belum diset di Rekap Cost
               </span>
             )}
@@ -819,7 +819,7 @@ export default function Planning({ rows, say, setPage, refresh }) {
                       onChange={(e) => updateCustomPercentage(f.key, e.target.value)}
                       className="custom-pct-input"
                       style={{
-                        border: invalidField ? '2px solid #ef4444' : '1px solid #cbd5e1'
+                        border: invalidField ? '2px solid var(--danger)' : '1px solid var(--border-strong)'
                       }}
                     />
                   </label>
@@ -829,7 +829,7 @@ export default function Planning({ rows, say, setPage, refresh }) {
 
             <div className="budget-pct-footer">
               <span className="budget-pct-total">
-                Total: <strong style={{ color: budget.customValidation.totalOk ? '#047857' : '#b91c1c' }}>{budget.customValidation.total}%</strong> / 100%
+                Total: <strong style={{ color: budget.customValidation.totalOk ? 'var(--ok-ink)' : 'var(--danger-ink)' }}>{budget.customValidation.total}%</strong> / 100%
               </span>
               <span className="budget-pct-sisa">
                 Sisa: <strong>{budget.customValidation.remaining}%</strong>
@@ -837,9 +837,9 @@ export default function Planning({ rows, say, setPage, refresh }) {
               <span
                 className="budget-pct-status"
                 style={{
-                  background: budget.customValidation.valid ? '#ecfdf5' : '#fef2f2',
-                  color: budget.customValidation.valid ? '#047857' : '#b91c1c',
-                  borderColor: budget.customValidation.valid ? '#d1fae5' : '#fecaca'
+                  background: budget.customValidation.valid ? 'var(--ok-tint)' : 'var(--danger-tint)',
+                  color: budget.customValidation.valid ? 'var(--ok-ink)' : 'var(--danger-ink)',
+                  borderColor: budget.customValidation.valid ? 'var(--ok-tint-hover)' : 'var(--danger-border)'
                 }}
               >
                 {budget.customValidation.valid
@@ -879,7 +879,7 @@ export default function Planning({ rows, say, setPage, refresh }) {
             <div className="budget-overview-val">
               {rupiah(budget.realTotalCost)}
               {budget.revenue > 0 && (
-                <small style={{ color: budget.realTotalCost > (budget.revenue * 0.85) ? '#b91c1c' : '#556b65' }}>
+                <small style={{ color: budget.realTotalCost > (budget.revenue * 0.85) ? 'var(--danger-ink)' : 'var(--text-muted)' }}>
                   ({persen((budget.realTotalCost / budget.revenue) * 100, 1)})
                 </small>
               )}
@@ -890,7 +890,7 @@ export default function Planning({ rows, say, setPage, refresh }) {
             <div className={`budget-overview-val ${budget.isMarginThin ? 'danger-text' : (budget.revenue > 0 ? 'success-text' : '')}`}>
               {budget.revenue > 0 ? rupiah(budget.realMargin) : '—'}
               {budget.revenue > 0 && (
-                <small style={{ color: budget.isMarginThin ? '#b91c1c' : '#0d6e38' }}>
+                <small style={{ color: budget.isMarginThin ? 'var(--danger-ink)' : 'var(--ok-ink)' }}>
                   ({persen(budget.marginPct, 1)})
                 </small>
               )}
@@ -901,20 +901,20 @@ export default function Planning({ rows, say, setPage, refresh }) {
             <div style={{ marginTop: '2px' }}>
               {budget.revenue > 0 ? (
                 budget.hasAnomaly ? (
-                  <span className="badge" style={{ background: '#fee2e2', color: '#b91c1c', border: '1px solid #f87171', fontSize: '11px', fontWeight: 800 }}>
+                  <span className="badge" style={{ background: 'var(--danger-tint-hover)', color: 'var(--danger-ink)', border: '1px solid var(--danger-border)', fontSize: '11px', fontWeight: 800 }}>
                     🚨 {budget.anomalies.length} Pilar Over-Budget / Defisit
                   </span>
                 ) : (
-                  <span className="badge" style={{ background: '#e8f7ee', color: '#0d6e38', border: '1px solid #b7e4c7', fontSize: '11px', fontWeight: 750 }}>
+                  <span className="badge" style={{ background: 'var(--ok-tint)', color: 'var(--ok-ink)', border: '1px solid var(--ok-border)', fontSize: '11px', fontWeight: 700 }}>
                     ✓ Sesuai Pagu Historis
                   </span>
                 )
               ) : budget.costError ? (
-                <span className="badge" style={{ background: '#fee2e2', color: '#b91c1c', border: '1px solid #f87171', fontSize: '11px', fontWeight: 750 }}>
+                <span className="badge" style={{ background: 'var(--danger-tint-hover)', color: 'var(--danger-ink)', border: '1px solid var(--danger-border)', fontSize: '11px', fontWeight: 700 }}>
                   ⚠️ Rekap Cost Gagal Dimuat
                 </span>
               ) : (
-                <span className="badge" style={{ background: '#fef3c7', color: '#92400e', fontSize: '11px', fontWeight: 650 }}>
+                <span className="badge" style={{ background: 'var(--warn-tint-hover)', color: 'var(--warn-ink)', fontSize: '11px', fontWeight: 650 }}>
                   Menunggu Nilai Kontrak
                 </span>
               )}
@@ -937,7 +937,7 @@ export default function Planning({ rows, say, setPage, refresh }) {
                   </div>
                 </div>
               </div>
-              <span className="badge badge-anomaly-glow" style={{ background: '#b91c1c', color: '#ffffff', fontWeight: 800, fontSize: '11px', padding: '6px 14px', alignSelf: 'flex-start' }}>
+              <span className="badge badge-anomaly-glow" style={{ background: 'var(--danger-ink)', color: 'var(--card-bg)', fontWeight: 800, fontSize: '11px', padding: '6px 14px', alignSelf: 'flex-start' }}>
                 OVER-BUDGET ALERT
               </span>
             </div>
@@ -946,17 +946,17 @@ export default function Planning({ rows, say, setPage, refresh }) {
               {budget.anomalies.map((anom, idx) => (
                 <div key={idx} className="anomaly-item-card">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: 750, fontSize: '12px', color: '#991b1b', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <span style={{ fontWeight: 700, fontSize: '12px', color: 'var(--danger-ink)', display: 'flex', alignItems: 'center', gap: '5px' }}>
                       <span>{anom.icon}</span> {anom.title}
                     </span>
-                    <span className="badge" style={{ background: '#fee2e2', color: '#b91c1c', border: '1px solid #f87171', fontWeight: 800, fontSize: '10.5px' }}>
+                    <span className="badge" style={{ background: 'var(--danger-tint-hover)', color: 'var(--danger-ink)', border: '1px solid var(--danger-border)', fontWeight: 800, fontSize: '10.5px' }}>
                       {anom.pillar === 'Margin' ? `Defisit ${anom.diffFormatted}` : `Over ${anom.diffFormatted}`}
                     </span>
                   </div>
-                  <div style={{ fontSize: '11.5px', color: '#7f1d1d', lineHeight: 1.4, marginBottom: '6px' }}>
+                  <div style={{ fontSize: '11.5px', color: 'var(--danger-ink)', lineHeight: 1.4, marginBottom: '6px' }}>
                     {anom.message}
                   </div>
-                  <div style={{ fontSize: '11px', color: '#991b1b', background: '#fff5f5', padding: '5px 8px', borderRadius: '4px', border: '1px solid #fecaca' }}>
+                  <div style={{ fontSize: '11px', color: 'var(--danger-ink)', background: 'var(--danger-tint)', padding: '5px 8px', borderRadius: '4px', border: '1px solid var(--danger-border)' }}>
                     <strong>💡 Rekomendasi:</strong> {anom.recommendation}
                   </div>
                 </div>
@@ -973,11 +973,11 @@ export default function Planning({ rows, say, setPage, refresh }) {
               <div className="budget-card-header">
                 <span className="budget-card-title">1. Material</span>
                 {budget.useCustom ? (
-                  <span className="badge" style={{ background: budget.customNotApplied ? '#fef3c7' : '#e0f2fe', color: budget.customNotApplied ? '#b45309' : '#0369a1', fontSize: '10px', fontWeight: 700 }} title="Persentase diterapkan (atur di panel atas)">
+                  <span className="badge" style={{ background: budget.customNotApplied ? 'var(--warn-tint-hover)' : 'var(--info-tint-hover)', color: budget.customNotApplied ? 'var(--warn-ink)' : 'var(--info-ink)', fontSize: '10px', fontWeight: 700 }} title="Persentase diterapkan (atur di panel atas)">
                     {budget.appliedPercentages.material}% Diterapkan
                   </span>
                 ) : (
-                  <span className="badge" style={{ background: '#e0f2fe', color: '#0369a1', fontSize: '10px', fontWeight: 700 }}>50% Max</span>
+                  <span className="badge" style={{ background: 'var(--info-tint-hover)', color: 'var(--info-ink)', fontSize: '10px', fontWeight: 700 }}>50% Max</span>
                 )}
               </div>
               <div>
@@ -1011,16 +1011,16 @@ export default function Planning({ rows, say, setPage, refresh }) {
               <div>
                 {budget.revenue > 0 ? (
                   budget.isMaterialOver ? (
-                    <span className="badge badge-anomaly-glow" style={{ background: '#fee2e2', color: '#b91c1c', border: '1.5px solid #ef4444', fontWeight: 800, fontSize: '10.5px', whiteSpace: 'normal', lineHeight: 1.3, display: 'block', padding: '5px 8px', textAlign: 'center' }}>
+                    <span className="badge badge-anomaly-glow" style={{ background: 'var(--danger-tint-hover)', color: 'var(--danger-ink)', border: '1.5px solid var(--danger)', fontWeight: 800, fontSize: '10.5px', whiteSpace: 'normal', lineHeight: 1.3, display: 'block', padding: '5px 8px', textAlign: 'center' }}>
                       ⚠️ Over-Budget (+{rupiah(budget.materialVariance)})
                     </span>
                   ) : (
-                    <span className="badge" style={{ background: '#e8f7ee', color: '#0d6e38', border: '1px solid #b7e4c7', fontWeight: 750, fontSize: '11px', display: 'block', textAlign: 'center', padding: '4px 8px' }}>
+                    <span className="badge" style={{ background: 'var(--ok-tint)', color: 'var(--ok-ink)', border: '1px solid var(--ok-border)', fontWeight: 700, fontSize: '11px', display: 'block', textAlign: 'center', padding: '4px 8px' }}>
                       ✓ Aman ({persen(budget.materialUsageOfPlafon, 0)} pagu)
                     </span>
                   )
                 ) : (
-                  <span className="badge" style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', fontSize: '10.5px', display: 'block', textAlign: 'center' }}>
+                  <span className="badge" style={{ background: 'var(--warn-tint-hover)', color: 'var(--warn-ink)', border: '1px solid var(--warn-border)', fontSize: '10.5px', display: 'block', textAlign: 'center' }}>
                     {budget.costError ? 'Riil: — (Rekap Cost gagal dimuat)' : `Riil: ${rupiah(budget.realMaterial)}`}
                   </span>
                 )}
@@ -1032,7 +1032,7 @@ export default function Planning({ rows, say, setPage, refresh }) {
                     className="budget-progress-fill"
                     style={{
                       width: `${Math.min(100, Math.max(0, budget.materialUsageOfPlafon))}%`,
-                      background: budget.isMaterialOver ? '#dc2626' : '#0284c7'
+                      background: budget.isMaterialOver ? 'var(--danger)' : 'var(--info)'
                     }}
                   />
                 </div>
@@ -1046,11 +1046,11 @@ export default function Planning({ rows, say, setPage, refresh }) {
               <div className="budget-card-header">
                 <span className="budget-card-title">2. Manpower</span>
                 {budget.useCustom ? (
-                  <span className="badge" style={{ background: budget.customNotApplied ? '#fef3c7' : '#f0fdfa', color: budget.customNotApplied ? '#b45309' : '#0f766e', fontSize: '10px', fontWeight: 700 }} title="Persentase diterapkan (atur di panel atas)">
+                  <span className="badge" style={{ background: budget.customNotApplied ? 'var(--warn-tint-hover)' : 'var(--sand-soft)', color: budget.customNotApplied ? 'var(--warn-ink)' : 'var(--warn-ink)', fontSize: '10px', fontWeight: 700 }} title="Persentase diterapkan (atur di panel atas)">
                     {budget.appliedPercentages.manpower}% Diterapkan
                   </span>
                 ) : (
-                  <span className="badge" style={{ background: '#f0fdfa', color: '#0f766e', fontSize: '10px', fontWeight: 700 }}>25% Max</span>
+                  <span className="badge" style={{ background: 'var(--sand-soft)', color: 'var(--warn-ink)', fontSize: '10px', fontWeight: 700 }}>25% Max</span>
                 )}
               </div>
               <div>
@@ -1090,17 +1090,17 @@ export default function Planning({ rows, say, setPage, refresh }) {
               <div>
                 {budget.revenue > 0 ? (
                   budget.isLaborOver ? (
-                    <span className="badge badge-anomaly-glow" style={{ background: '#fee2e2', color: '#b91c1c', border: '1.5px solid #ef4444', fontWeight: 800, fontSize: '10.5px', whiteSpace: 'normal', lineHeight: 1.3, display: 'block', padding: '5px 8px', textAlign: 'center' }}>
+                    <span className="badge badge-anomaly-glow" style={{ background: 'var(--danger-tint-hover)', color: 'var(--danger-ink)', border: '1.5px solid var(--danger)', fontWeight: 800, fontSize: '10.5px', whiteSpace: 'normal', lineHeight: 1.3, display: 'block', padding: '5px 8px', textAlign: 'center' }}>
                       ⚠️ Over-Budget (+{rupiah(budget.laborVariance)})
                     </span>
                   ) : (
-                    <span className="badge" style={{ background: '#e8f7ee', color: '#0d6e38', border: '1px solid #b7e4c7', fontWeight: 750, fontSize: '11px', display: 'block', textAlign: 'center', padding: '4px 8px' }}>
+                    <span className="badge" style={{ background: 'var(--ok-tint)', color: 'var(--ok-ink)', border: '1px solid var(--ok-border)', fontWeight: 700, fontSize: '11px', display: 'block', textAlign: 'center', padding: '4px 8px' }}>
                       ✓ Aman ({persen(budget.laborUsageOfPlafon, 0)} pagu)
                     </span>
                   )
                 ) : (
                   budget.realLabor > 0 ? (
-                    <span className="badge" style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', fontSize: '10.5px', display: 'block', textAlign: 'center' }}>
+                    <span className="badge" style={{ background: 'var(--warn-tint-hover)', color: 'var(--warn-ink)', border: '1px solid var(--warn-border)', fontSize: '10.5px', display: 'block', textAlign: 'center' }}>
                       WBS: {rupiah(budget.realLabor)}
                     </span>
                   ) : (
@@ -1115,7 +1115,7 @@ export default function Planning({ rows, say, setPage, refresh }) {
                     className="budget-progress-fill"
                     style={{
                       width: `${Math.min(100, Math.max(0, budget.laborUsageOfPlafon))}%`,
-                      background: budget.isLaborOver ? '#dc2626' : '#0d9488'
+                      background: budget.isLaborOver ? 'var(--danger)' : 'var(--accent-gold)'
                     }}
                   />
                 </div>
@@ -1129,11 +1129,11 @@ export default function Planning({ rows, say, setPage, refresh }) {
               <div className="budget-card-header">
                 <span className="budget-card-title">3. Operasional</span>
                 {budget.useCustom ? (
-                  <span className="badge" style={{ background: '#fef3c7', color: '#b45309', fontSize: '10px', fontWeight: 700 }} title="Persentase diterapkan (atur di panel atas)">
+                  <span className="badge" style={{ background: 'var(--warn-tint-hover)', color: 'var(--warn-ink)', fontSize: '10px', fontWeight: 700 }} title="Persentase diterapkan (atur di panel atas)">
                     {budget.appliedPercentages.operasional}% Diterapkan
                   </span>
                 ) : (
-                  <span className="badge" style={{ background: '#fef3c7', color: '#b45309', fontSize: '10px', fontWeight: 700 }}>10% Max</span>
+                  <span className="badge" style={{ background: 'var(--warn-tint-hover)', color: 'var(--warn-ink)', fontSize: '10px', fontWeight: 700 }}>10% Max</span>
                 )}
               </div>
               <div>
@@ -1167,16 +1167,16 @@ export default function Planning({ rows, say, setPage, refresh }) {
               <div>
                 {budget.revenue > 0 ? (
                   budget.isOperasionalOver ? (
-                    <span className="badge badge-anomaly-glow" style={{ background: '#fee2e2', color: '#b91c1c', border: '1.5px solid #ef4444', fontWeight: 800, fontSize: '10.5px', whiteSpace: 'normal', lineHeight: 1.3, display: 'block', padding: '5px 8px', textAlign: 'center' }}>
+                    <span className="badge badge-anomaly-glow" style={{ background: 'var(--danger-tint-hover)', color: 'var(--danger-ink)', border: '1.5px solid var(--danger)', fontWeight: 800, fontSize: '10.5px', whiteSpace: 'normal', lineHeight: 1.3, display: 'block', padding: '5px 8px', textAlign: 'center' }}>
                       ⚠️ Over-Budget (+{rupiah(budget.operasionalVariance)})
                     </span>
                   ) : (
-                    <span className="badge" style={{ background: '#e8f7ee', color: '#0d6e38', border: '1px solid #b7e4c7', fontWeight: 750, fontSize: '11px', display: 'block', textAlign: 'center', padding: '4px 8px' }}>
+                    <span className="badge" style={{ background: 'var(--ok-tint)', color: 'var(--ok-ink)', border: '1px solid var(--ok-border)', fontWeight: 700, fontSize: '11px', display: 'block', textAlign: 'center', padding: '4px 8px' }}>
                       ✓ Aman ({persen(budget.operasionalUsageOfPlafon, 0)} pagu)
                     </span>
                   )
                 ) : (
-                  <span className="badge" style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', fontSize: '10.5px', display: 'block', textAlign: 'center' }}>
+                  <span className="badge" style={{ background: 'var(--warn-tint-hover)', color: 'var(--warn-ink)', border: '1px solid var(--warn-border)', fontSize: '10.5px', display: 'block', textAlign: 'center' }}>
                     {budget.costError ? 'Petty Cash: — (Rekap Cost gagal dimuat)' : `Petty Cash: ${rupiah(budget.realOperasional)}`}
                   </span>
                 )}
@@ -1188,7 +1188,7 @@ export default function Planning({ rows, say, setPage, refresh }) {
                     className="budget-progress-fill"
                     style={{
                       width: `${Math.min(100, Math.max(0, budget.operasionalUsageOfPlafon))}%`,
-                      background: budget.isOperasionalOver ? '#dc2626' : '#d97706'
+                      background: budget.isOperasionalOver ? 'var(--danger)' : 'var(--warn)'
                     }}
                   />
                 </div>
@@ -1202,15 +1202,15 @@ export default function Planning({ rows, say, setPage, refresh }) {
               <div className="budget-card-header">
                 <span className="budget-card-title">4. Target Margin</span>
                 {budget.useCustom ? (
-                  <span className="badge" style={{ background: budget.customNotApplied ? '#fef3c7' : '#dcfce7', color: budget.customNotApplied ? '#b45309' : '#15803d', fontSize: '10px', fontWeight: 700 }} title="Persentase diterapkan (atur di panel atas)">
+                  <span className="badge" style={{ background: budget.customNotApplied ? 'var(--warn-tint-hover)' : 'var(--ok-tint-hover)', color: budget.customNotApplied ? 'var(--warn-ink)' : 'var(--ok-ink)', fontSize: '10px', fontWeight: 700 }} title="Persentase diterapkan (atur di panel atas)">
                     {budget.appliedPercentages.margin}% Diterapkan
                   </span>
                 ) : (
-                  <span className="badge" style={{ background: '#dcfce7', color: '#15803d', fontSize: '10px', fontWeight: 700 }}>15% Min</span>
+                  <span className="badge" style={{ background: 'var(--ok-tint-hover)', color: 'var(--ok-ink)', fontSize: '10px', fontWeight: 700 }}>15% Min</span>
                 )}
               </div>
               <div>
-                <div className="budget-card-nominal" style={{ color: budget.revenue > 0 ? '#0d6e38' : 'inherit' }}>
+                <div className="budget-card-nominal" style={{ color: budget.revenue > 0 ? 'var(--ok-ink)' : 'inherit' }}>
                   {budget.revenue > 0 ? rupiah(budget.targetMargin) : '—'}
                 </div>
                 <div className="budget-card-sub">
@@ -1240,11 +1240,11 @@ export default function Planning({ rows, say, setPage, refresh }) {
               <div>
                 {budget.revenue > 0 ? (
                   budget.isMarginThin ? (
-                    <span className="badge badge-anomaly-glow" style={{ background: '#fee2e2', color: '#b91c1c', border: '1.5px solid #ef4444', fontWeight: 800, fontSize: '10.5px', whiteSpace: 'normal', lineHeight: 1.3, display: 'block', padding: '5px 8px', textAlign: 'center' }}>
+                    <span className="badge badge-anomaly-glow" style={{ background: 'var(--danger-tint-hover)', color: 'var(--danger-ink)', border: '1.5px solid var(--danger)', fontWeight: 800, fontSize: '10.5px', whiteSpace: 'normal', lineHeight: 1.3, display: 'block', padding: '5px 8px', textAlign: 'center' }}>
                       ⚠️ Defisit Margin (-{rupiah(budget.marginDeficit)})
                     </span>
                   ) : (
-                    <span className="badge" style={{ background: '#e8f7ee', color: '#0d6e38', border: '1px solid #b7e4c7', fontWeight: 750, fontSize: '11px', display: 'block', textAlign: 'center', padding: '4px 8px' }}>
+                    <span className="badge" style={{ background: 'var(--ok-tint)', color: 'var(--ok-ink)', border: '1px solid var(--ok-border)', fontWeight: 700, fontSize: '11px', display: 'block', textAlign: 'center', padding: '4px 8px' }}>
                       ✓ Aman ({persen(budget.marginPct, 1)} rev)
                     </span>
                   )
@@ -1259,7 +1259,7 @@ export default function Planning({ rows, say, setPage, refresh }) {
                     className="budget-progress-fill"
                     style={{
                       width: `${Math.min(100, Math.max(0, budget.marginAchievement))}%`,
-                      background: budget.isMarginThin ? '#dc2626' : '#16a34a'
+                      background: budget.isMarginThin ? 'var(--danger)' : 'var(--ok)'
                     }}
                   />
                 </div>
@@ -1270,28 +1270,28 @@ export default function Planning({ rows, say, setPage, refresh }) {
 
         {/* Footer Ringkasan Patokan Historis (data finance) */}
         <div style={{ marginTop: '16px', paddingTop: '14px', borderTop: '1px dashed var(--border-light)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-          <div style={{ fontSize: '11.5px', color: '#71817d' }}>
+          <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
             <strong>Komposisi Pagu Total (100%):</strong> Material {budget.appliedPercentages.material}% ({budget.revenue > 0 ? rupiah(budget.budgetMaterial) : `${budget.appliedPercentages.material}%`}) + Upah {budget.appliedPercentages.manpower}% ({budget.revenue > 0 ? rupiah(budget.budgetManpower) : `${budget.appliedPercentages.manpower}%`}) + Ops {budget.appliedPercentages.operasional}% ({budget.revenue > 0 ? rupiah(budget.budgetOperasional) : `${budget.appliedPercentages.operasional}%`}) + Margin {budget.appliedPercentages.margin}% ({budget.revenue > 0 ? rupiah(budget.targetMargin) : `${budget.appliedPercentages.margin}%`}) = <strong>{budget.revenue > 0 ? rupiah(budget.revenue) : '100%'}</strong>
           </div>
           <div style={{ display: 'flex', gap: '10px', alignItems: 'center', fontSize: '11px', fontWeight: 650, flexWrap: 'wrap' }}>
-            <span style={{ color: budget.revenue > 0 && budget.isMaterialOver ? '#dc2626' : '#0284c7' }}>● Material {budget.appliedPercentages.material}% {budget.revenue > 0 ? (budget.isMaterialOver ? '(Over)' : '(Aman)') : '(—)'}</span>
-            <span style={{ color: budget.revenue > 0 && budget.isLaborOver ? '#dc2626' : '#0d9488' }}>● Upah {budget.appliedPercentages.manpower}% {budget.revenue > 0 ? (budget.isLaborOver ? '(Over)' : '(Aman)') : '(—)'}</span>
-            <span style={{ color: budget.revenue > 0 && budget.isOperasionalOver ? '#dc2626' : '#d97706' }}>● Ops {budget.appliedPercentages.operasional}% {budget.revenue > 0 ? (budget.isOperasionalOver ? '(Over)' : '(Aman)') : '(—)'}</span>
-            <span style={{ color: budget.revenue > 0 && budget.isMarginThin ? '#dc2626' : '#16a34a' }}>● Margin {budget.appliedPercentages.margin}% {budget.revenue > 0 ? (budget.isMarginThin ? '(Tipis)' : '(Aman)') : '(—)'}</span>
+            <span style={{ color: budget.revenue > 0 && budget.isMaterialOver ? 'var(--danger)' : 'var(--info)' }}>● Material {budget.appliedPercentages.material}% {budget.revenue > 0 ? (budget.isMaterialOver ? '(Over)' : '(Aman)') : '(—)'}</span>
+            <span style={{ color: budget.revenue > 0 && budget.isLaborOver ? 'var(--danger)' : 'var(--accent-gold)' }}>● Upah {budget.appliedPercentages.manpower}% {budget.revenue > 0 ? (budget.isLaborOver ? '(Over)' : '(Aman)') : '(—)'}</span>
+            <span style={{ color: budget.revenue > 0 && budget.isOperasionalOver ? 'var(--danger)' : 'var(--warn)' }}>● Ops {budget.appliedPercentages.operasional}% {budget.revenue > 0 ? (budget.isOperasionalOver ? '(Over)' : '(Aman)') : '(—)'}</span>
+            <span style={{ color: budget.revenue > 0 && budget.isMarginThin ? 'var(--danger)' : 'var(--ok)' }}>● Margin {budget.appliedPercentages.margin}% {budget.revenue > 0 ? (budget.isMarginThin ? '(Tipis)' : '(Aman)') : '(—)'}</span>
           </div>
         </div>
       </div>
 
       {/* Peringatan Anomali Aktif di atas Tabel WBS */}
       {budget.revenue > 0 && budget.hasAnomaly && (
-        <div className="notice" style={{ background: '#fef2f2', borderColor: '#fca5a5', color: '#991b1b', marginBottom: '14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', borderRadius: 'var(--radius-md)' }}>
+        <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: 'var(--danger-ink)', marginBottom: '14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', borderRadius: 'var(--radius-md)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ fontSize: '18px' }}>⚠️</span>
             <span style={{ fontSize: '12.5px', fontWeight: 650 }}>
               <strong>Perhatian Pekerjaan WBS:</strong> Proyek ini memiliki <strong>{budget.anomalies.length} anomali anggaran</strong> ({budget.anomalies.map(a => a.pillar).join(', ')}). Hindari penambahan item pekerjaan baru yang tidak tercover addendum / revisi kontrak SPK.
             </span>
           </div>
-          <span className="badge badge-anomaly-glow" style={{ background: '#b91c1c', color: '#ffffff', fontSize: '10.5px', fontWeight: 800, padding: '4px 10px' }}>
+          <span className="badge badge-anomaly-glow" style={{ background: 'var(--danger-ink)', color: 'var(--card-bg)', fontSize: '10.5px', fontWeight: 800, padding: '4px 10px' }}>
             {budget.anomalies.length} Anomali Aktif
           </span>
         </div>
@@ -1319,9 +1319,9 @@ export default function Planning({ rows, say, setPage, refresh }) {
                 <td style={{ fontWeight: 600 }}>{pl.area || '—'}</td>
                 <td style={{ whiteSpace: 'normal', maxWidth: '240px' }}>
                   <div style={{ fontWeight: 600 }}>{pl.item_name || '—'}</div>
-                  {pl.spec && <div style={{ fontSize: '11px', color: '#71817d', marginTop: '2px' }}>{pl.spec}</div>}
+                  {pl.spec && <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>{pl.spec}</div>}
                   {(pl.target_start || pl.target_end) && (
-                    <div style={{ fontSize: '11px', color: '#9aa8a4', marginTop: '2px' }}>
+                    <div style={{ fontSize: '11px', color: 'var(--slate-400)', marginTop: '2px' }}>
                       🗓 {pl.target_start || '—'} → {pl.target_end || '—'}
                     </div>
                   )}
@@ -1331,7 +1331,7 @@ export default function Planning({ rows, say, setPage, refresh }) {
                   {pl.worker_name ? (
                     <>
                       <div style={{ fontWeight: 600 }}>{pl.worker_name}</div>
-                      <div style={{ fontSize: '11px', color: '#71817d', textTransform: 'capitalize' }}>{pl.worker_type || 'borongan'}</div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'capitalize' }}>{pl.worker_type || 'borongan'}</div>
                     </>
                   ) : '—'}
                 </td>
@@ -1339,10 +1339,10 @@ export default function Planning({ rows, say, setPage, refresh }) {
                 <td>
                   <span className="badge" style={{ ...planningStatusStyle(pl.status), display: 'inline-block' }}>{pl.status || 'Perencanaan'}</span>
                   <div style={{ marginTop: '5px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <div style={{ flex: 1, minWidth: '60px', height: '6px', background: '#edf2ef', borderRadius: '4px', overflow: 'hidden' }}>
-                      <div style={{ width: `${Math.max(0, Math.min(100, Number(pl.progress) || 0))}%`, height: '100%', background: (Number(pl.progress) || 0) >= 100 ? '#137333' : '#1a56c4' }} />
+                    <div style={{ flex: 1, minWidth: '60px', height: '6px', background: 'var(--surface-subtle)', borderRadius: '4px', overflow: 'hidden' }}>
+                      <div style={{ width: `${Math.max(0, Math.min(100, Number(pl.progress) || 0))}%`, height: '100%', background: (Number(pl.progress) || 0) >= 100 ? 'var(--ok-ink)' : 'var(--info)' }} />
                     </div>
-                    <small style={{ fontSize: '11px', color: '#556b65', fontWeight: 700 }}>{Number(pl.progress) || 0}%</small>
+                    <small style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>{Number(pl.progress) || 0}%</small>
                   </div>
                 </td>
                 <td style={{ textAlign: 'center' }}>

@@ -74,15 +74,15 @@ export function formBody(ctx) {
     const st = statusInfo(editRow)
     return (
       <>
-        <div data-testid="handover-source-summary" style={{ background: '#f4f8f6', border: '1px solid #d5e0dc', borderRadius: '8px', padding: '10px 12px', fontSize: '12px', color: '#1f3a34', display: 'flex', flexDirection: 'column', gap: '3px' }}>
+        <div data-testid="handover-source-summary" style={{ background: 'var(--bg-app)', border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '10px 12px', fontSize: '12px', color: 'var(--text-main)', display: 'flex', flexDirection: 'column', gap: '3px' }}>
           <b>Sumber (tidak bisa diubah di sini)</b>
           <span>Penerimaan: <b>{refs.receivingLabel || '—'}</b>{refs.prNumber ? <> · PR asal: <b>{refs.prNumber}</b></> : null}</span>
           <span>Project: <b>{editRow.project_name || '—'}</b></span>
           <span>Status: <b>{st.delivered ? 'Sudah Diserahkan' : 'Belum Diserahkan'}</b>{st.delivered && st.diserahkanAt ? ` — ${new Date(st.diserahkanAt).toLocaleString('id-ID')}` : ''}</span>
-          {st.legacyNote && <span style={{ color: '#a15309' }}>⚠️ {st.legacyNote}</span>}
+          {st.legacyNote && <span style={{ color: 'var(--warn-ink)' }}>⚠️ {st.legacyNote}</span>}
         </div>
 
-        <div data-testid="handover-items-summary" style={{ border: '1px solid #e1e7e4', borderRadius: '8px', padding: '10px 12px', fontSize: '12px', color: '#1f3a34' }}>
+        <div data-testid="handover-items-summary" style={{ border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '10px 12px', fontSize: '12px', color: 'var(--text-main)' }}>
           <b>Rincian barang</b>
           {rinc.available ? (
             <ul style={{ margin: '5px 0 0 18px', padding: 0 }}>
@@ -106,7 +106,7 @@ export function formBody(ctx) {
             accept="image/*"
             onChange={pilihFoto}
           />
-          <span style={{ fontSize: '11px', color: '#71817d', fontWeight: 500 }}>
+          <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>
             Maksimal 2MB (JPG/PNG). Foto bukti akan tampil di tabel Serah Terima.
           </span>
         </label>
@@ -114,14 +114,14 @@ export function formBody(ctx) {
           <p className="error" role="alert" style={{ margin: 0 }}>{fotoError}</p>
         )}
         {fotoTersimpan && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#f4f8f6', border: '1px solid #d5e0dc', borderRadius: '8px', padding: '8px 10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'var(--bg-app)', border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '8px 10px' }}>
             <img
               src={fotoTersimpan}
               alt="Pratinjau bukti foto"
-              style={{ width: '56px', height: '56px', objectFit: 'cover', borderRadius: '6px', border: '1px solid #cbd8d4', flexShrink: 0 }}
+              style={{ width: '56px', height: '56px', objectFit: 'cover', borderRadius: '6px', border: '1px solid var(--border-strong)', flexShrink: 0 }}
             />
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
-              <span style={{ fontSize: '11px', fontWeight: 600, color: '#1f3a34', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={fotoNama || 'foto-bukti'}>
+              <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={fotoNama || 'foto-bukti'}>
                 📷 {fotoNama || 'Foto bukti tersimpan'}
               </span>
               <button
@@ -164,12 +164,12 @@ export function formBody(ctx) {
             </option>
           ))}
         </select>
-        <span style={{ fontSize: '11px', color: '#71817d', fontWeight: 500 }}>
+        <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>
           Serah Terima harus terhubung ke penerimaan asalnya — pilih penerimaan yang barangnya diserahkan ke tukang.
         </span>
       </label>
       {recSelected && (
-        <div data-testid="handover-create-source-summary" style={{ background: '#f4f8f6', border: '1px solid #d5e0dc', borderRadius: '8px', padding: '8px 10px', fontSize: '12px', color: '#1f3a34' }}>
+        <div data-testid="handover-create-source-summary" style={{ background: 'var(--bg-app)', border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '8px 10px', fontSize: '12px', color: 'var(--text-main)' }}>
           Project: <b>{recSelected.project_name || '—'}</b>
           {recSelected.purchase_request_id && (allRequests || []).some(p => p.id === recSelected.purchase_request_id) && (
             <> · PR asal: <b>{(allRequests || []).find(p => p.id === recSelected.purchase_request_id)?.pr_number || '—'}</b></>
@@ -177,7 +177,7 @@ export function formBody(ctx) {
         </div>
       )}
       {rincBaru && (
-        <div data-testid="handover-create-items-summary" style={{ border: '1px solid #e1e7e4', borderRadius: '8px', padding: '8px 10px', fontSize: '12px', color: '#1f3a34' }}>
+        <div data-testid="handover-create-items-summary" style={{ border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '8px 10px', fontSize: '12px', color: 'var(--text-main)' }}>
           <b>Rincian barang:</b> <span data-testid="handover-create-rincian-unavailable">{rincBaru.label}</span>
           <div className="muted" style={{ fontSize: '11px', marginTop: '3px' }}>{rincBaru.notice}</div>
         </div>
@@ -190,7 +190,7 @@ export function formBody(ctx) {
           accept="image/*"
           onChange={pilihFoto}
         />
-        <span style={{ fontSize: '11px', color: '#71817d', fontWeight: 500 }}>
+        <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>
           Maksimal 2MB (JPG/PNG). Foto bukti akan tampil di tabel Serah Terima.
         </span>
       </label>
@@ -198,14 +198,14 @@ export function formBody(ctx) {
         <p className="error" role="alert" style={{ margin: 0 }}>{fotoError}</p>
       )}
       {fotoTersimpan && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#f4f8f6', border: '1px solid #d5e0dc', borderRadius: '8px', padding: '8px 10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'var(--bg-app)', border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '8px 10px' }}>
           <img
             src={fotoTersimpan}
             alt="Pratinjau bukti foto"
-            style={{ width: '56px', height: '56px', objectFit: 'cover', borderRadius: '6px', border: '1px solid #cbd8d4', flexShrink: 0 }}
+            style={{ width: '56px', height: '56px', objectFit: 'cover', borderRadius: '6px', border: '1px solid var(--border-strong)', flexShrink: 0 }}
           />
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
-            <span style={{ fontSize: '11px', fontWeight: 600, color: '#1f3a34', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={fotoNama || 'foto-bukti'}>
+            <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={fotoNama || 'foto-bukti'}>
               📷 {fotoNama || 'Foto bukti tersimpan'}
             </span>
             <button

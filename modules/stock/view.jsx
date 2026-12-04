@@ -216,44 +216,45 @@ export default function StockModule({ allMaterials = [] }) {
         .st-header-actions { display:flex; align-items:center; gap:10px; }
         .st-badge-fase {
           display:inline-flex; align-items:center; font-size:11px; font-weight:700;
-          color:#4b523a; background:#f0f1ea; border:1px solid #d5d9ce; border-radius:999px; padding:4px 10px;
+          color:var(--text-secondary); background:var(--surface-subtle); border:1px solid var(--border-subtle); border-radius:999px; padding:4px 10px;
         }
         .st-btn-csv {
-          background:#4b523a; color:#fff; border:1px solid #3d432e; border-radius:6px;
-          padding:7px 14px; font-size:12.5px; font-weight:600; cursor:pointer; transition:all 0.15s;
+          background:var(--primary); color:var(--on-dark); border:1px solid var(--primary); border-radius:6px;
+          padding:7px 14px; font-size:12.5px; font-weight:600; cursor:pointer;
+          transition:background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
         }
-        .st-btn-csv:hover { background:#3d432e; box-shadow:0 2px 6px rgba(0,0,0,0.12); }
+        .st-btn-csv:hover { background:var(--primary-hover); box-shadow:var(--shadow-sm); }
 
         /* KPI GRID */
         .st-kpi-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-bottom:16px; }
         .st-kpi-card {
-          background:var(--card-bg, #fff); border:1px solid var(--border-light, #e0e2db);
+          background:var(--card-bg); border:1px solid var(--border-subtle);
           border-radius:10px; padding:14px 16px; display:flex; flex-direction:column; gap:2px;
         }
         .st-kpi-lbl { font-size:11px; font-weight:600; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.04em; }
         .st-kpi-val { font-size:24px; font-weight:700; color:var(--text-main); line-height:1.2; }
         .st-kpi-sub { font-size:11px; color:var(--text-muted); }
-        .st-c-ok { color:#15803d; }
-        .st-c-warn { color:#b45309; }
-        .st-c-muted { color:#6b7280; }
+        .st-c-ok { color:var(--ok-ink); }
+        .st-c-warn { color:var(--warn-ink); }
+        .st-c-muted { color:var(--text-muted); }
 
         /* TOOLBAR */
         .st-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
         .st-filter-tabs { display:flex; gap:6px; flex-wrap:wrap; }
         .st-tab {
-          border:1px solid var(--border-light, #e0e2db); background:var(--card-bg, #fff);
+          border:1px solid var(--border-subtle); background:var(--card-bg);
           color:var(--text-muted); border-radius:999px; padding:5px 12px; font-size:12px; font-weight:600; cursor:pointer;
         }
-        .st-tab.active { background:#4b523a; border-color:#3d432e; color:#fff; }
+        .st-tab.active { background:var(--primary); border-color:var(--primary); color:var(--on-dark); }
         .st-search {
-          border:1px solid var(--border-light, #e0e2db); border-radius:8px; padding:7px 12px;
-          font-size:12.5px; min-width:240px; background:var(--card-bg, #fff); color:var(--text-main);
+          border:1px solid var(--border-subtle); border-radius:8px; padding:7px 12px;
+          font-size:12.5px; min-width:240px; background:var(--card-bg); color:var(--text-main);
         }
 
         /* KARTU MATERIAL */
         .st-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:12px; }
         .st-card {
-          background:var(--card-bg, #fff); border:1px solid var(--border-light, #e0e2db);
+          background:var(--card-bg); border:1px solid var(--border-subtle);
           border-radius:10px; padding:12px 14px; display:flex; flex-direction:column; gap:8px;
         }
         .st-card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
@@ -261,23 +262,23 @@ export default function StockModule({ allMaterials = [] }) {
         .st-card-title b { display:block; font-size:13.5px; color:var(--text-main); font-weight:700; }
         .st-kode { display:block; font-size:11px; color:var(--text-muted); font-weight:600; letter-spacing:0.02em; }
         .st-card-meta { display:flex; gap:4px; flex-wrap:wrap; font-size:11.5px; color:var(--text-muted); }
-        .st-card-nums { display:flex; gap:18px; border-top:1px dashed var(--border-light, #e0e2db); padding-top:8px; }
+        .st-card-nums { display:flex; gap:18px; border-top:1px dashed var(--border-subtle); padding-top:8px; }
         .st-card-nums small { display:block; font-size:10.5px; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.04em; }
         .st-card-nums b { font-size:16px; font-weight:700; color:var(--text-main); }
-        .st-na { font-size:12px !important; font-weight:600 !important; color:#9ca3af; }
+        .st-na { font-size:12px !important; font-weight:600 !important; color:var(--slate-400); }
 
         /* PILL STATUS */
         .st-pill { display:inline-flex; align-items:center; border-radius:999px; padding:3px 9px; font-size:10.5px; font-weight:700; white-space:nowrap; }
-        .st-pill-ok { background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; }
-        .st-pill-warn { background:#fffbeb; color:#b45309; border:1px solid #fed7aa; }
-        .st-pill-muted { background:#f3f4f6; color:#6b7280; border:1px solid #e5e7eb; }
+        .st-pill-ok { background:var(--ok-tint); color:var(--ok-ink); border:1px solid var(--ok-border); }
+        .st-pill-warn { background:var(--warn-tint); color:var(--warn-ink); border:1px solid var(--warn-border); }
+        .st-pill-muted { background:var(--surface-subtle); color:var(--text-muted); border:1px solid var(--border-subtle); }
 
         .st-more { display:flex; justify-content:center; margin-top:14px; }
 
         /* BATASAN DATA */
         .st-limits {
-          margin-top:18px; background:#f7f8f5; border:1px dashed #d5d9ce; border-radius:8px;
-          padding:10px 14px; font-size:11.5px; color:#4b523a; line-height:1.6;
+          margin-top:18px; background:var(--bg-app); border:1px dashed var(--border-strong); border-radius:8px;
+          padding:10px 14px; font-size:11.5px; color:var(--text-body); line-height:1.6;
         }
         .st-limits strong { display:block; font-size:11.5px; margin-bottom:4px; }
         .st-limits ul { margin:0; padding-left:18px; }

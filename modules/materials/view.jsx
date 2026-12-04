@@ -52,7 +52,7 @@ export function banner(ctx) {
   return (
     <div
       className="notice"
-      style={{ background: '#fee2e2', borderColor: '#fca5a5', color: '#991b1b', fontWeight: 600, marginBottom: '12px' }}
+      style={{ background: 'var(--danger-tint-hover)', borderColor: 'var(--danger-border)', color: 'var(--danger-ink)', fontWeight: 600, marginBottom: '12px' }}
     >
       🔴 {stokMenipisCount} bahan habis pakai (BHP) mencapai/melewati batas minimum stok — segera buat Purchase Request pengisian ulang.
     </div>
@@ -116,7 +116,7 @@ export function filters(ctx) {
         type="button"
         className={`pill ${materialFilter === 'STOK_MENIPIS' ? 'active' : ''}`}
         onClick={() => setMaterialFilter('STOK_MENIPIS')}
-        style={stokMenipisCount > 0 ? { borderColor: '#dc2626', color: '#dc2626', fontWeight: 'bold' } : {}}
+        style={stokMenipisCount > 0 ? { borderColor: 'var(--danger)', color: 'var(--danger)', fontWeight: 'bold' } : {}}
       >
         🔴 Stok Menipis ({stokMenipisCount})
       </button>
@@ -136,7 +136,7 @@ export function AcuanRincian({ entries, formManual, onManualChange, onManualSubm
       {entries.length ? (
         <table className="acuan-table">
           <thead>
-            <tr style={{ background: '#eef3f1', textAlign: 'left' }}>
+            <tr style={{ background: 'var(--surface-subtle)', textAlign: 'left' }}>
               <th style={{ padding: '4px 8px' }}>Vendor</th>
               <th style={{ padding: '4px 8px', width: '130px', textAlign: 'right' }}>Harga per Satuan</th>
               <th style={{ padding: '4px 8px', width: '70px' }}>Satuan</th>
@@ -146,7 +146,7 @@ export function AcuanRincian({ entries, formManual, onManualChange, onManualSubm
           </thead>
           <tbody>
             {entries.map(e => (
-              <tr key={e.key} style={{ borderBottom: '1px solid #e1e7e4' }}>
+              <tr key={e.key} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
                 <td style={{ padding: '4px 8px', fontWeight: 600 }}>
                   {e.vendor || <span className="muted">Tidak dicatat</span>}
                 </td>
@@ -179,7 +179,7 @@ export function AcuanRincian({ entries, formManual, onManualChange, onManualSubm
         <p className="muted" style={{ fontSize: '12px', margin: '4px 0 6px' }}>Belum ada acuan harga.</p>
       )}
       {entries.some(e => e.source === 'MANUAL') && (
-        <small style={{ display: 'block', color: '#b45309', fontSize: '10.5px', marginTop: '4px' }}>
+        <small style={{ display: 'block', color: 'var(--warn-ink)', fontSize: '10.5px', marginTop: '4px' }}>
           ⚠️ Entri Manual berstatus <b>belum tersimpan</b> (demo penyimpanan menunggu keputusan skema).
         </small>
       )}
@@ -190,9 +190,9 @@ export function AcuanRincian({ entries, formManual, onManualChange, onManualSubm
         <form
           className="acuan-manual-form"
           onSubmit={e => { e.preventDefault(); onManualSubmit?.() }}
-          style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'flex-end', marginTop: '8px', background: '#fdf8ea', border: '1px dashed #f0dcb4', borderRadius: '6px', padding: '8px 10px' }}
+          style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'flex-end', marginTop: '8px', background: 'var(--sand-soft)', border: '1px dashed var(--sand-border)', borderRadius: '6px', padding: '8px 10px' }}
         >
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '11px', fontWeight: 600, color: '#485653' }}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '11px', fontWeight: 600, color: 'var(--text-body)' }}>
             Vendor
             <select
               value={formManual.vendorId || ''}
@@ -205,7 +205,7 @@ export function AcuanRincian({ entries, formManual, onManualChange, onManualSubm
               ))}
             </select>
           </label>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '11px', fontWeight: 600, color: '#485653' }}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '11px', fontWeight: 600, color: 'var(--text-body)' }}>
             Harga (Rp)
             <input
               type="text"
@@ -216,7 +216,7 @@ export function AcuanRincian({ entries, formManual, onManualChange, onManualSubm
               style={{ padding: '3px 6px', fontSize: '11px', width: '110px' }}
             />
           </label>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '11px', fontWeight: 600, color: '#485653' }}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '11px', fontWeight: 600, color: 'var(--text-body)' }}>
             Satuan
             <select
               value={formManual.satuan || ''}
@@ -235,7 +235,7 @@ export function AcuanRincian({ entries, formManual, onManualChange, onManualSubm
           <button type="button" className="outline" style={{ padding: '5px 10px', fontSize: '11px' }} onClick={onManualCancel}>
             Batal
           </button>
-          {manualError && <small style={{ color: '#9e2a2b', fontWeight: 600, width: '100%' }}>{manualError}</small>}
+          {manualError && <small style={{ color: 'var(--danger-ink)', fontWeight: 600, width: '100%' }}>{manualError}</small>}
         </form>
       ) : null}
     </div>
@@ -294,7 +294,7 @@ export function renderCell(h, r, rawVal, ctx) {
           <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{stokText(r.current_stock)}</span>
           <span style={{
             display: 'inline-block', width: 'fit-content',
-            background: '#dc2626', color: '#fff', border: '1px solid #b91c1c',
+            background: 'var(--danger)', color: 'var(--card-bg)', border: '1px solid var(--danger-ink)',
             borderRadius: '10px', padding: '2px 8px', fontSize: '10px',
             fontWeight: 800, whiteSpace: 'nowrap'
           }}>
@@ -363,9 +363,9 @@ export function rowExpand(r, ctx) {
   const mat = r
   return (
     <tr className="acuan-expand-row">
-      <td colSpan={columns.length + 2} style={{ background: '#fbfdfc', padding: '10px 14px' }}>
+      <td colSpan={columns.length + 2} style={{ background: 'var(--bg-app)', padding: '10px 14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
-          <div style={{ fontSize: '12px', fontWeight: 600, color: '#1f3a34' }}>
+          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-main)' }}>
             💰 Acuan Harga — {mat.name || mat.kode}
             {materialUnit(mat) && (
               <span className="muted" style={{ fontWeight: 500 }}> (satuan acuan mengikuti satuan material: <b>{materialUnit(mat)}</b>)</span>
@@ -418,7 +418,7 @@ export function mobileCard(r, ctx) {
         </span>
       </div>
       {isStokMenipis(r) && (
-        <div style={{ margin: '0 14px 8px', background: '#dc2626', color: '#fff', borderRadius: '8px', padding: '6px 10px', fontSize: '11px', fontWeight: 800, textAlign: 'center' }}>
+        <div style={{ margin: '0 14px 8px', background: 'var(--danger)', color: 'var(--card-bg)', borderRadius: '8px', padding: '6px 10px', fontSize: '11px', fontWeight: 800, textAlign: 'center' }}>
           🔴 Stok Menipis — {stokText(r.current_stock)} (batas min {stokText(r.min_stock)})
         </div>
       )}
@@ -431,7 +431,7 @@ export function mobileCard(r, ctx) {
           <>
             <div className="mobile-card-row">
               <span className="mobile-label">Stok Saat Ini:</span>
-              <span className="mobile-val" style={{ fontWeight: 700, color: isStokMenipis(r) ? '#b91c1c' : undefined }}>{stokText(r.current_stock)}</span>
+              <span className="mobile-val" style={{ fontWeight: 700, color: isStokMenipis(r) ? 'var(--danger-ink)' : undefined }}>{stokText(r.current_stock)}</span>
             </div>
             <div className="mobile-card-row">
               <span className="mobile-label">Batas Min:</span>
@@ -452,9 +452,9 @@ export function mobileCard(r, ctx) {
         {isOpen ? '▲ Tutup Acuan' : '+ Acuan Harga'}
       </button>
       {isOpen && (
-        <div style={{ margin: '8px 14px 0', background: '#fbfdfc', border: '1px solid #e1e7e4', borderRadius: '8px', padding: '10px' }}>
+        <div style={{ margin: '8px 14px 0', background: 'var(--bg-app)', border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '10px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
-            <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#1f3a34' }}>
+            <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--text-main)' }}>
               💰 Acuan Harga{materialUnit(r) ? ` — per ${materialUnit(r)}` : ''}
             </div>
             {!acuanForm && (

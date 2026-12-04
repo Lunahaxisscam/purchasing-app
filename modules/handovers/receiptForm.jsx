@@ -34,13 +34,13 @@ const num = (v) => {
 
 const S = {
   note: { fontSize: '11.5px', borderRadius: '7px', padding: '7px 10px', lineHeight: 1.45, margin: 0 },
-  line: { border: '1px solid #d5e0dc', borderRadius: '8px', padding: '9px 11px', background: '#fbfdfc' },
+  line: { border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '9px 11px', background: 'var(--bg-app)' },
   lineHead: { display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', fontSize: '12px' },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px', marginTop: '6px' },
   field: { fontSize: '11.5px', display: 'flex', flexDirection: 'column', gap: '3px' },
-  hint: { fontSize: '11px', color: '#556b65' },
-  err: { color: '#c93b2b', fontSize: '11px', marginTop: '3px' },
-  warn: { fontSize: '10.5px', color: '#8a6d1f', background: '#fdf8ea', border: '1px solid #f0dcb4', borderRadius: '4px', padding: '5px 8px' }
+  hint: { fontSize: '11px', color: 'var(--text-muted)' },
+  err: { color: 'var(--danger-ink)', fontSize: '11px', marginTop: '3px' },
+  warn: { fontSize: '10.5px', color: 'var(--warn-ink)', background: 'var(--sand-soft)', border: '1px solid var(--sand-border)', borderRadius: '4px', padding: '5px 8px' }
 }
 
 export default function ReceiptForm({ receiving, items = [], orderedFor, capability = null, say, refresh, close }) {
@@ -123,9 +123,9 @@ export default function ReceiptForm({ receiving, items = [], orderedFor, capabil
           data-testid="receipt-capability"
           style={{
             ...S.note,
-            background: ready ? '#e6f4ea' : '#fef6e7',
-            border: `1px solid ${ready ? '#ceead6' : '#fcdfa6'}`,
-            color: ready ? '#137333' : '#7a4a08'
+            background: ready ? 'var(--ok-tint)' : 'var(--warn-tint)',
+            border: `1px solid ${ready ? 'var(--ok-border)' : 'var(--warn-border)'}`,
+            color: ready ? 'var(--ok-ink)' : 'var(--warn-ink)'
           }}
         >
           {ready
@@ -134,7 +134,7 @@ export default function ReceiptForm({ receiving, items = [], orderedFor, capabil
         </div>
 
         {rows.length === 0 && (
-          <div data-testid="receipt-empty" style={{ ...S.note, background: '#eef3f1', border: '1px solid #cbd8d4', color: '#1f3a34' }}>
+          <div data-testid="receipt-empty" style={{ ...S.note, background: 'var(--surface-subtle)', border: '1px solid var(--border-strong)', color: 'var(--text-main)' }}>
             Nota ini belum punya rincian barang, jadi tidak ada yang bisa diterima per barang.
           </div>
         )}
@@ -268,7 +268,7 @@ export default function ReceiptForm({ receiving, items = [], orderedFor, capabil
         })}
 
         {errorMsg && (
-          <div data-testid="receipt-error" style={{ color: '#c93b2b', fontSize: '12px', fontWeight: 600 }}>{errorMsg}</div>
+          <div data-testid="receipt-error" style={{ color: 'var(--danger-ink)', fontSize: '12px', fontWeight: 600 }}>{errorMsg}</div>
         )}
 
         <div style={S.warn}>

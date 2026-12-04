@@ -15,7 +15,7 @@
   display: inline-block;
   font-weight: 700;
   font-size: 12.8px;
-  color: #12211d;
+  color: var(--text-main);
   cursor: pointer;
   line-height: 1.3;
   border-radius: 4px;
@@ -23,12 +23,12 @@
 }
 .crm-table .crm-name-toggle:hover,
 .crm-table .crm-name-toggle:focus-visible {
-  color: #0b5c46;
-  background: #eef5f1;
+  color: var(--primary);
+  background: var(--surface-subtle);
   outline: none;
 }
 .crm-table .crm-name-toggle .crm-caret {
-  color: #4a6b5f;
+  color: var(--text-muted);
   font-size: 11px;
 }
 
@@ -39,43 +39,43 @@
   word-break: break-word;
   line-height: 1.35;
   font-size: 12.2px;
-  color: #2f3f39;
+  color: var(--text-secondary);
   min-width: 200px;
 }
 
 /* Proyek: angka + tooltip, jangan bungkus. */
 .crm-table td.crm-cell-project {
   font-size: 12.2px;
-  color: #2f3f39;
+  color: var(--text-secondary);
 }
 
 /* Teks kosong: abu-abu yang masih terbaca (bukan putih). */
 .crm-table .crm-muted {
-  color: #7b8a84;
+  color: var(--text-muted);
 }
 
 /* Tombol Hapus: merah, tetap terbaca di atas putih. */
 .crm-table .crm-btn-hapus,
 .mobile-cards-view .crm-btn-hapus {
-  color: #b3261e !important;
-  border-color: #e6b3ae !important;
+  color: var(--danger-ink) !important;
+  border-color: var(--danger-border) !important;
 }
 .crm-table .crm-btn-hapus:hover:not(:disabled),
 .mobile-cards-view .crm-btn-hapus:hover:not(:disabled) {
-  background: #fdecea !important;
-  color: #8c1d18 !important;
+  background: var(--danger-tint) !important;
+  color: var(--danger-ink) !important;
 }
 
 /* Kolom Aksi: tombol outline kecil, teks gelap (bukan putih). */
 .crm-table td button.outline {
-  color: #12211d;
-  background: #fff;
-  border: 1px solid #cfdad5;
+  color: var(--text-main);
+  background: var(--card-bg);
+  border: 1px solid var(--border-strong);
   box-shadow: none;
 }
 .crm-table td button.outline:hover:not(:disabled) {
-  background: #f2f7f4;
-  color: #0b5c46;
+  background: var(--bg-app);
+  color: var(--primary);
   transform: none;
   box-shadow: none;
 }

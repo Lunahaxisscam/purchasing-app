@@ -291,16 +291,16 @@
   .root :global(table[data-stack] tr) {
     display: block;
     width: 100%;
-    border: 1px solid var(--border-subtle, #e2e8f0);
+    border: 1px solid var(--border-subtle);
     border-radius: 10px;
-    background: #fff;
+    background: var(--card-bg);
     padding: 4px 6px;
     margin: 0 0 8px;
   }
 
   .root :global(table[data-stack] tfoot tr) {
-    background: var(--olive-50, #f8fafc);
-    border-color: var(--olive-200, #e2e8f0);
+    background: var(--bg-app);
+    border-color: var(--border-subtle);
   }
 
   .root :global(table[data-stack] td),
@@ -311,7 +311,7 @@
     align-items: start;
     width: 100%;
     border: 0;
-    border-bottom: 1px solid var(--border-subtle, #f1f5f9);
+    border-bottom: 1px solid var(--border-light);
     padding: 5px 6px !important;
     text-align: left !important;
   }
@@ -327,7 +327,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.03em;
-    color: var(--text-muted, #64748b);
+    color: var(--text-muted);
     line-height: 1.35;
     overflow-wrap: anywhere;
   }
@@ -348,7 +348,7 @@
   .root :global(table[data-stack] td[data-label='']) {
     font-weight: 700;
     font-size: 13px;
-    border-bottom: 1px solid var(--border-subtle, #f1f5f9);
+    border-bottom: 1px solid var(--border-light);
     margin-bottom: 2px;
   }
 
@@ -405,7 +405,7 @@
   .root :global(table[data-stack='mid'] th) {
     display: table-cell;
     width: auto;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--border-light);
     padding: 7px 8px !important;
     text-align: left;
   }

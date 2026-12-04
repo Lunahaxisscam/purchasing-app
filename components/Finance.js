@@ -655,7 +655,7 @@ export default function Finance({ rows, session, refresh, initialDriveRows, init
           style={{ marginBottom: '16px', padding: '12px 16px' }}
         >
           <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-            <span style={{ fontWeight: 700, fontSize: '13px', color: 'var(--olive-700)' }}>
+            <span style={{ fontWeight: 700, fontSize: '13px', color: 'var(--slate-800)' }}>
               🗓️ Filter Periode
             </span>
             <div className="filter-tabs" style={{ marginTop: 0 }}>
@@ -811,7 +811,7 @@ export default function Finance({ rows, session, refresh, initialDriveRows, init
       </div>
 
       {view === 'drive' && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', padding: '8px 14px', background: '#eef0e6', borderRadius: 'var(--radius-sm)', border: '1px solid var(--olive-200)', marginBottom: '14px', fontSize: '12px', color: 'var(--olive-600)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', padding: '8px 14px', background: 'var(--surface-subtle)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', marginBottom: '14px', fontSize: '12px', color: 'var(--primary)' }}>
           <div>
             {refreshing ? (
               <span style={{ fontWeight: 600, color: 'var(--ok)' }}>
@@ -835,7 +835,7 @@ export default function Finance({ rows, session, refresh, initialDriveRows, init
       )}
 
       {driveError && (
-        <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: '#8a2425', marginBottom: '14px' }}>
+        <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: 'var(--danger-ink)', marginBottom: '14px' }}>
           {driveError}
         </div>
       )}
@@ -848,10 +848,10 @@ export default function Finance({ rows, session, refresh, initialDriveRows, init
           {opsC.periodOn && (
             <div
               data-testid="period-indicator"
-              style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px', marginBottom: '12px', padding: '9px 14px', background: 'var(--olive-50)', border: '1px solid var(--olive-200)', borderRadius: 'var(--radius-sm)', fontSize: '12.5px', fontWeight: 700, color: 'var(--olive-700)' }}
+              style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px', marginBottom: '12px', padding: '9px 14px', background: 'var(--bg-app)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', fontSize: '12.5px', fontWeight: 700, color: 'var(--slate-800)' }}
             >
               <span>🗓️ Menampilkan data periode: {opsC.periodLabel}</span>
-              <span style={{ fontWeight: 500, color: 'var(--olive-500)' }}>
+              <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>
                 · Biaya Periode (Penerimaan + Tukang): {rupiah(opsC.totalPeriod)}
                 {opsC.periodMaterialUnclassified > 0
                   ? ` (termasuk ${rupiah(opsC.periodMaterialUnclassified)} penerimaan tanpa proyek)`
@@ -889,7 +889,7 @@ export default function Finance({ rows, session, refresh, initialDriveRows, init
                     <td style={{ textAlign: 'right' }}>{r.material > 0 ? rupiah(r.material) : '—'}</td>
                     <td style={{ textAlign: 'right' }}>{r.labor > 0 ? rupiah(r.labor) : '—'}</td>
                     {opsC.periodOn && (
-                      <td style={{ textAlign: 'right', fontWeight: 700, color: r.periodTotal > 0 ? 'var(--olive-700)' : 'var(--text-muted)' }}>
+                      <td style={{ textAlign: 'right', fontWeight: 700, color: r.periodTotal > 0 ? 'var(--slate-800)' : 'var(--text-muted)' }}>
                         {r.periodTotal > 0 ? rupiah(r.periodTotal) : '—'}
                       </td>
                     )}
@@ -908,13 +908,13 @@ export default function Finance({ rows, session, refresh, initialDriveRows, init
               </tbody>
               {opsC.projectRows.length > 0 && (
                 <tfoot>
-                  <tr style={{ background: 'var(--olive-50)', fontWeight: 800 }}>
+                  <tr style={{ background: 'var(--bg-app)', fontWeight: 800 }}>
                     <td colSpan={2} style={{ textAlign: 'right' }}>TOTAL</td>
                     <td style={{ textAlign: 'right' }}>{rupiah(opsC.totalRevenue)}</td>
                     <td style={{ textAlign: 'right' }}>{rupiah(opsC.totalMaterial)}</td>
                     <td style={{ textAlign: 'right' }}>{rupiah(opsC.totalLabor)}</td>
                     {opsC.periodOn && (
-                      <td style={{ textAlign: 'right', color: opsC.totalPeriod > 0 ? 'var(--olive-700)' : 'var(--text-muted)' }}>
+                      <td style={{ textAlign: 'right', color: opsC.totalPeriod > 0 ? 'var(--slate-800)' : 'var(--text-muted)' }}>
                         {opsC.totalPeriod > 0 ? rupiah(opsC.totalPeriod) : '—'}
                       </td>
                     )}
@@ -978,16 +978,16 @@ export default function Finance({ rows, session, refresh, initialDriveRows, init
                   <div className="mobile-card-row"><span className="mobile-label">Material:</span><span className="mobile-val">{r.material > 0 ? rupiah(r.material) : '—'}</span></div>
                   <div className="mobile-card-row"><span className="mobile-label">Estimasi Upah WBS:</span><span className="mobile-val">{r.labor > 0 ? rupiah(r.labor) : '—'}</span></div>
                   {opsC.periodOn && (
-                    <div className="mobile-card-row"><span className="mobile-label">Biaya Periode:</span><span className="mobile-val" style={{ fontWeight: 700, color: r.periodTotal > 0 ? 'var(--olive-700)' : 'var(--text-muted)' }}>{r.periodTotal > 0 ? rupiah(r.periodTotal) : '—'}</span></div>
+                    <div className="mobile-card-row"><span className="mobile-label">Biaya Periode:</span><span className="mobile-val" style={{ fontWeight: 700, color: r.periodTotal > 0 ? 'var(--slate-800)' : 'var(--text-muted)' }}>{r.periodTotal > 0 ? rupiah(r.periodTotal) : '—'}</span></div>
                   )}
                   <div className="mobile-card-row"><span className="mobile-label">Gross Profit:</span><span className="mobile-val" style={{ fontWeight: 700, color: r.gross < 0 ? 'var(--danger)' : 'var(--ok)' }}>{rupiah(r.gross)}</span></div>
                 </div>
               </div>
             )) : <div className="panel empty">Belum ada data margin proyek.</div>}
             {opsC.periodOn && (
-              <div className="panel" style={{ fontWeight: 700, color: 'var(--olive-700)' }}>
+              <div className="panel" style={{ fontWeight: 700, color: 'var(--slate-800)' }}>
                 🗓️ Menampilkan data periode: {opsC.periodLabel}
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '6px', fontWeight: 600, color: 'var(--olive-500)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '6px', fontWeight: 600, color: 'var(--text-muted)' }}>
                   <span>Biaya Periode (Penerimaan + Tukang):</span><span>{rupiah(opsC.totalPeriod)}</span>
                 </div>
               </div>
@@ -1010,7 +1010,7 @@ export default function Finance({ rows, session, refresh, initialDriveRows, init
       {view === 'closing' ? (
         <>
           {closingError && (
-            <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: '#8a2425' }}>
+            <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: 'var(--danger-ink)' }}>
               {closingError}
             </div>
           )}
@@ -1280,7 +1280,7 @@ export default function Finance({ rows, session, refresh, initialDriveRows, init
               </tbody>
               {driveRows.length > 0 && (
                 <tfoot>
-                  <tr style={{ background: 'var(--olive-50)', fontWeight: 800 }}>
+                  <tr style={{ background: 'var(--bg-app)', fontWeight: 800 }}>
                     <td colSpan={3} style={{ textAlign: 'right' }}>TOTAL</td>
                     <td style={{ textAlign: 'right' }}>{rupiah(driveTotals.cumulative)}</td>
                     <td></td>
@@ -1567,7 +1567,7 @@ export default function Finance({ rows, session, refresh, initialDriveRows, init
                           <td />
                           <td>
                             <b>Rasio Biaya (Cost Ratio)</b> vs Target Standar (Max 70%)
-                            <div style={{ fontSize: '10.5px', color: '#555', marginTop: '2px' }}>
+                            <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', marginTop: '2px' }}>
                               Budget target 70%: {rupiah(printDoc.target_budget || 0)} —{' '}
                               <b>{(Number(printDoc.total_cost) || 0) <= (Number(printDoc.target_budget) || 0) ? '✓ HEMAT (di bawah target)' : '⚠ OVER-BUDGET (di atas target)'}</b>
                             </div>
@@ -1631,7 +1631,7 @@ export default function Finance({ rows, session, refresh, initialDriveRows, init
               <button type="button" className="icon" onClick={() => setClosingModal(null)}>×</button>
             </div>
 
-            <div className="panel" style={{ padding: '14px 18px', marginBottom: '14px', background: closingModal.underBudget ? '#eef4ee' : '#fdf2f2', borderColor: closingModal.underBudget ? 'var(--ok-border)' : 'var(--danger-border)' }}>
+            <div className="panel" style={{ padding: '14px 18px', marginBottom: '14px', background: closingModal.underBudget ? 'var(--ok-tint)' : 'var(--danger-tint)', borderColor: closingModal.underBudget ? 'var(--ok-border)' : 'var(--danger-border)' }}>
               <b style={{ color: closingModal.underBudget ? 'var(--ok)' : 'var(--danger)', fontSize: '14px' }}>
                 {closingModal.underBudget
                   ? '✓ HEMAT — Cost kumulatif berada DI BAWAH Budget Target 70%'
@@ -1663,7 +1663,7 @@ export default function Finance({ rows, session, refresh, initialDriveRows, init
                   <td style={{ paddingLeft: '26px', color: 'var(--text-muted)' }}>c. Estimasi Upah Tukang <small>(WBS Budgeting / project_plans)</small></td>
                   <td style={{ textAlign: 'right' }}>{rupiah(closingModal.labor)}</td>
                 </tr>
-                <tr style={{ background: 'var(--olive-50)' }}>
+                <tr style={{ background: 'var(--bg-app)' }}>
                   <td style={{ fontWeight: 700 }}>COST KUMULATIF (a + b + c)</td>
                   <td style={{ textAlign: 'right', fontWeight: 700 }}>{rupiah(closingModal.total)}</td>
                 </tr>
@@ -1671,7 +1671,7 @@ export default function Finance({ rows, session, refresh, initialDriveRows, init
                   <td style={{ fontWeight: 600 }}>Budget Target (70% × Revenue)</td>
                   <td style={{ textAlign: 'right', fontWeight: 600 }}>{rupiah(closingModal.target)}</td>
                 </tr>
-                <tr style={{ background: closingModal.margin < 0 ? '#fdf2f2' : '#eef4ee' }}>
+                <tr style={{ background: closingModal.margin < 0 ? 'var(--danger-tint)' : 'var(--ok-tint)' }}>
                   <td style={{ fontWeight: 700 }}>MARGIN / LABA KOTOR</td>
                   <td style={{ textAlign: 'right', fontWeight: 800, color: closingModal.margin < 0 ? 'var(--danger)' : 'var(--ok)' }}>
                     {rupiah(closingModal.margin)} ({persen(closingModal.marginPct)})

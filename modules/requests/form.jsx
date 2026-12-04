@@ -94,13 +94,13 @@ function sourceLabelFor(it) {
   const hasSavedPrice = it.estimated_price !== null && it.estimated_price !== undefined && String(it.estimated_price) !== ''
   if (hasSavedPrice) {
     return (
-      <span className="acuan-badge" style={{ background: '#eef4f0', color: '#33544a', border: '1px solid #cfe0d6' }} title="Harga tersimpan (snapshot) — metadata sumber acuan belum tersimpan (menunggu keputusan skema)">
+      <span className="acuan-badge" style={{ background: 'var(--surface-subtle)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)' }} title="Harga tersimpan (snapshot) — metadata sumber acuan belum tersimpan (menunggu keputusan skema)">
         📌 Tersimpan (snapshot)
       </span>
     )
   }
   return (
-    <span className="acuan-badge" style={{ background: '#f3f5f6', color: '#556260', border: '1px solid #d6dcde' }} title="Belum ada sumber harga valid">
+    <span className="acuan-badge" style={{ background: 'var(--surface-subtle)', color: 'var(--text-body)', border: '1px solid var(--border-subtle)' }} title="Belum ada sumber harga valid">
       Belum ada acuan
     </span>
   )
@@ -125,14 +125,14 @@ function vendorNameOf(it, allVendors) {
 function VendorSuggestion({ it, suggestions, onPick, eligible, savedName }) {
   if (!suggestions.length) {
     return (
-      <div className="pr-vendor-suggest" style={{ fontSize: '10px', color: '#71817d', marginTop: '2px' }}>
+      <div className="pr-vendor-suggest" style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '2px' }}>
         Belum ada saran vendor{eligible ? '' : ' (kategori material belum punya vendor aktif)'} — toko aktual dipilih saat belanja.
       </div>
     )
   }
   return (
     <div className="pr-vendor-suggest" style={{ display: 'flex', gap: '5px', alignItems: 'center', flexWrap: 'wrap', marginTop: '3px' }}>
-      <span style={{ fontSize: '10px', color: '#485653', fontWeight: 600 }}>Saran vendor (opsional):</span>
+      <span style={{ fontSize: '10px', color: 'var(--text-body)', fontWeight: 600 }}>Saran vendor (opsional):</span>
       {suggestions.map(v => {
         const active = it.vendor_id === v.id
         return (
@@ -149,7 +149,7 @@ function VendorSuggestion({ it, suggestions, onPick, eligible, savedName }) {
         )
       })}
       {savedName && !suggestions.some(v => v.id === it.vendor_id) && (
-        <span style={{ fontSize: '10px', color: '#b45309' }}>tersimpan: {savedName}</span>
+        <span style={{ fontSize: '10px', color: 'var(--warn-ink)' }}>tersimpan: {savedName}</span>
       )}
     </div>
   )
@@ -227,8 +227,8 @@ export function formBody(ctx) {
       <div
         className="pr-form-note"
         style={{
-          background: '#f4f7f5', border: '1px solid #dde7e1', borderRadius: '8px',
-          padding: '7px 10px', fontSize: '11.5px', color: '#485653', lineHeight: 1.45,
+          background: 'var(--bg-app)', border: '1px solid var(--border-subtle)', borderRadius: '8px',
+          padding: '7px 10px', fontSize: '11.5px', color: 'var(--text-body)', lineHeight: 1.45,
           marginBottom: '8px'
         }}
       >
@@ -241,13 +241,13 @@ export function formBody(ctx) {
         <div
           style={{
             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-            background: fieldFormState?.seeded ? '#f0fdf4' : '#f8fafc',
-            border: `1px solid ${fieldFormState?.seeded ? '#bbf7d0' : '#e2e8f0'}`,
+            background: fieldFormState?.seeded ? 'var(--ok-tint)' : 'var(--bg-app)',
+            border: `1px solid ${fieldFormState?.seeded ? 'var(--ok-border)' : 'var(--border-subtle)'}`,
             borderRadius: '8px', padding: '6px 10px', fontSize: '11px',
             marginBottom: '8px', flexWrap: 'wrap', gap: '6px'
           }}
         >
-          <span style={{ color: fieldFormState?.seeded ? '#166534' : '#475569', fontWeight: 500 }}>
+          <span style={{ color: fieldFormState?.seeded ? 'var(--ok-ink)' : 'var(--text-body)', fontWeight: 500 }}>
             {fieldFormState?.seeded
               ? `✓ Data dari Form Lapangan berhasil dimuat (${prItemsList.length} item). Anda dapat memeriksa atau menambah item.`
               : `📋 Tersedia mode input cepat berbasis Form Lapangan (template PDF).`}
@@ -309,7 +309,7 @@ export function formBody(ctx) {
           itu lebar min-content tabel item (≈820px) merambat ke grid dialog dan
           membuat dialog bergulir horizontal di layar sempit. */}
       <div className="material-picker-box" style={{ minWidth: 0, maxWidth: '100%' }}>
-        <label style={{ fontWeight: 600, color: '#1f3a34', marginBottom: '6px', display: 'block' }}>
+        <label style={{ fontWeight: 600, color: 'var(--text-main)', marginBottom: '6px', display: 'block' }}>
           📦 Item Material ({prItemsList.length} item)
         </label>
 
@@ -357,7 +357,7 @@ export function formBody(ctx) {
               ))}
             </select>
             {(materialSearch || materialCategoryFilter) && (
-              <small style={{ color: '#5b6b66' }}>{filteredMaterials.length} hasil{filteredMaterials.length >= 200 ? ' (maks 200, perbanyak kata kunci)' : ''}</small>
+              <small style={{ color: 'var(--text-muted)' }}>{filteredMaterials.length} hasil{filteredMaterials.length >= 200 ? ' (maks 200, perbanyak kata kunci)' : ''}</small>
             )}
           </label>
           <label style={{ margin: 0, fontSize: '12px' }}>Qty
@@ -388,7 +388,7 @@ export function formBody(ctx) {
           <div style={{ marginTop: '10px', maxHeight: '240px', overflowY: 'auto', overflowX: 'auto' }}>
             <table className="pr-items-table" style={{ width: '100%', fontSize: '11px', borderCollapse: 'collapse' }}>
               <thead>
-                <tr style={{ background: '#eef3f1', textAlign: 'left' }}>
+                <tr style={{ background: 'var(--surface-subtle)', textAlign: 'left' }}>
                   <th style={{ padding: '4px 6px' }}>Kode</th>
                   <th style={{ padding: '4px 6px' }}>Nama Material</th>
                   <th style={{ padding: '4px 6px', width: '60px' }}>Qty</th>
@@ -409,7 +409,7 @@ export function formBody(ctx) {
                   const savedVendor = vendorNameOf(it, allVendors)
                   return (
                   <React.Fragment key={it.material_id || idx}>
-                  <tr style={{ borderBottom: '1px dashed #e1e7e4' }}>
+                  <tr style={{ borderBottom: '1px dashed var(--border-subtle)' }}>
                     <td style={{ padding: '4px 6px' }}><b>{it.kode}</b></td>
                     <td style={{ padding: '4px 6px' }}>{it.name}</td>
                     <td style={{ padding: '4px 6px' }}>
@@ -424,7 +424,7 @@ export function formBody(ctx) {
                     <td style={{ padding: '4px 6px' }}>{it.satuan || '—'}</td>
                     <td className="pr-num" style={{ padding: '4px 6px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                       {subtotal !== null
-                        ? <b style={{ color: '#137333' }}>{rupiah(subtotal)}</b>
+                        ? <b style={{ color: 'var(--ok-ink)' }}>{rupiah(subtotal)}</b>
                         : <span className="muted">—</span>}
                     </td>
                     <td style={{ padding: '4px 6px', textAlign: 'center' }}>
@@ -438,13 +438,13 @@ export function formBody(ctx) {
                       </button>
                     </td>
                   </tr>
-                  <tr style={{ borderBottom: '1px solid #e1e7e4' }}>
-                    <td colSpan={6} style={{ padding: '3px 6px 6px', background: '#fafcfb' }}>
+                  <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                    <td colSpan={6} style={{ padding: '3px 6px 6px', background: 'var(--bg-app)' }}>
                       {/* ===== BARIS 1 (selalu terlihat): ESTIMASI HARGA =====
                           Hanya harga & acuan yang tampil di muka — ini inti PR.
                           t_cde1b8ad: pemilih Kategori/Vendor TIDAK lagi di sini. */}
                       <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-                        <label style={{ margin: 0, fontSize: '10px', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600, color: '#485653' }}>
+                        <label style={{ margin: 0, fontSize: '10px', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600, color: 'var(--text-body)' }}>
                           💰 Estimasi Harga
                           <input
                             type="text"
@@ -464,40 +464,40 @@ export function formBody(ctx) {
                         >
                           ↺ Pakai acuan
                         </button>
-                        <span style={{ fontSize: '10px', color: '#71817d' }}>
-                          {subtotal !== null ? <>Subtotal <b style={{ color: '#137333' }}>{rupiah(subtotal)}</b></> : 'Subtotal —'}
+                        <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
+                          {subtotal !== null ? <>Subtotal <b style={{ color: 'var(--ok-ink)' }}>{rupiah(subtotal)}</b></> : 'Subtotal —'}
                         </span>
                       </div>
                       {/* Sumber acuan + vendor referensi + tanggal (bila nyata) */}
                       <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', marginTop: '4px' }}>
                         {sourceLabelFor(it)}
                         {it.est_vendor && (
-                          <span style={{ fontSize: '10px', color: '#485653' }}>
+                          <span style={{ fontSize: '10px', color: 'var(--text-body)' }}>
                             🏷️ ref: <b>{it.est_vendor}</b>
                           </span>
                         )}
                         {it.est_date && (
-                          <span style={{ fontSize: '10px', color: '#485653' }}>
+                          <span style={{ fontSize: '10px', color: 'var(--text-body)' }}>
                             📅 {String(it.est_date).slice(0, 10)}
                           </span>
                         )}
                         {it.est_source === 'HISTORIS' && it.est_price_per !== null && digits && Number(digits) !== it.est_price_per && (
-                          <span style={{ fontSize: '10px', color: '#b45309' }}>
+                          <span style={{ fontSize: '10px', color: 'var(--warn-ink)' }}>
                             harga acuan terakhir {rupiah(it.est_price_per)}/{it.est_unit || it.satuan || ''}
                           </span>
                         )}
                         {it.est_source === 'PR_ESTIMATE' && it.est_vendor && (
-                          <span style={{ fontSize: '10px', color: '#556260' }}>
+                          <span style={{ fontSize: '10px', color: 'var(--text-body)' }}>
                             vendor referensi PR — belum tentu supplier aktual
                           </span>
                         )}
                         {vendorNotEligible && (
-                          <span style={{ fontSize: '10px', color: '#b45309', fontWeight: 600 }}>
+                          <span style={{ fontSize: '10px', color: 'var(--warn-ink)', fontWeight: 600 }}>
                             ⚠️ vendor tersimpan tidak aktif utk kategori material ini (lihat modul Vendor)
                           </span>
                         )}
                         {unitPrice === null && (
-                          <span style={{ fontSize: '10px', color: '#b45309', fontWeight: 600 }}>
+                          <span style={{ fontSize: '10px', color: 'var(--warn-ink)', fontWeight: 600 }}>
                             Belum ada acuan — isi estimasi manual
                           </span>
                         )}
@@ -518,14 +518,14 @@ export function formBody(ctx) {
                           memutus jalan buntu validasi vendor (save.js menolak vendor
                           yang tidak eligible). Tidak ada field wajib di sini. */}
                       <details className="pr-item-toko" style={{ marginTop: '5px' }}>
-                        <summary style={{ cursor: 'pointer', fontSize: '10px', fontWeight: 600, color: '#5b6b66', listStyle: 'revert' }}>
+                        <summary style={{ cursor: 'pointer', fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', listStyle: 'revert' }}>
                           🏷️ Rencana toko (opsional){savedVendor ? ` — tersimpan: ${savedVendor}` : ' — tidak dipilih di PR'}
                         </summary>
                         <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', marginTop: '4px' }}>
-                          <span style={{ fontSize: '10px', color: '#71817d' }}>
+                          <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
                             Toko aktual dicatat di Purchase. Isian di sini hanya rencana/referensi lama.
                           </span>
-                          <label style={{ margin: 0, fontSize: '10px', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600, color: '#485653' }}>
+                          <label style={{ margin: 0, fontSize: '10px', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600, color: 'var(--text-body)' }}>
                             Kategori
                             <select
                               value={it.supplier_category || ''}
@@ -536,7 +536,7 @@ export function formBody(ctx) {
                               {materialCategories.map(c => <option key={c} value={c}>{c}</option>)}
                             </select>
                           </label>
-                          <label style={{ margin: 0, fontSize: '10px', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600, color: '#485653' }}>
+                          <label style={{ margin: 0, fontSize: '10px', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600, color: 'var(--text-body)' }}>
                             Vendor
                             <select
                               value={it.vendor_id || ''}
@@ -574,17 +574,17 @@ export function formBody(ctx) {
             style={{
               display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end',
               gap: '10px', flexWrap: 'wrap', marginTop: '4px', paddingTop: '6px',
-              borderTop: '2px solid #1f3a34', minWidth: 0, maxWidth: '100%'
+              borderTop: '2px solid var(--text-main)', minWidth: 0, maxWidth: '100%'
             }}
           >
-            <span style={{ fontWeight: 700, color: '#1f3a34', fontSize: '11.5px' }}>Total Estimasi:</span>
-            <b style={{ fontSize: '13px', color: '#137333', whiteSpace: 'nowrap' }}>
+            <span style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '11.5px' }}>Total Estimasi:</span>
+            <b style={{ fontSize: '13px', color: 'var(--ok-ink)', whiteSpace: 'nowrap' }}>
               {rupiah(totals?.total ?? 0)}
             </b>
           </div>
             {/* Label "belum lengkap" — item tanpa acuan TIDAK dihitung 0 */}
             {totals && !totals.complete && (
-              <div style={{ marginTop: '6px', background: '#fdf8ea', border: '1px dashed #f0dcb4', borderRadius: '6px', padding: '6px 10px', fontSize: '10.5px', color: '#b45309', fontWeight: 600 }}>
+              <div style={{ marginTop: '6px', background: 'var(--sand-soft)', border: '1px dashed var(--sand-border)', borderRadius: '6px', padding: '6px 10px', fontSize: '10.5px', color: 'var(--warn-ink)', fontWeight: 600 }}>
                 ⚠️ Total estimasi BELUM LENGKAP — {totals.unknown} item belum punya harga/acuan:
                 <ul style={{ margin: '3px 0 0 16px', padding: 0 }}>
                   {missingPrice.map((it, i) => (
@@ -596,12 +596,12 @@ export function formBody(ctx) {
             {/* Data lama: rencana toko tersimpan TIDAK dihapus — dinyatakan
                 terus terang supaya tidak terlihat seperti data hilang. */}
             {itemsWithToko.length > 0 && (
-              <small style={{ display: 'block', color: '#556260', fontSize: '9.5px', marginTop: '4px' }}>
+              <small style={{ display: 'block', color: 'var(--text-body)', fontSize: '9.5px', marginTop: '4px' }}>
                 ℹ️ {itemsWithToko.length} item menyimpan rencana toko dari data lama — nilainya dipertahankan
                 (buka "Rencana toko" pada baris item untuk melihat/mengubah).
               </small>
             )}
-            <small style={{ display: 'block', color: '#71817d', fontSize: '9.5px', marginTop: '4px' }}>
+            <small style={{ display: 'block', color: 'var(--text-muted)', fontSize: '9.5px', marginTop: '4px' }}>
               Harga estimasi = harga satuan material murni (tanpa ongkir/admin). Sumber acuan belum tersimpan permanen ke DB (lihat catatan pada modul Material).
             </small>
           </React.Fragment>
@@ -621,7 +621,7 @@ export function formBody(ctx) {
           dibuka otomatis bila memang sudah ada catatan tersimpan, supaya
           data lama tidak tampak hilang. */}
       <details className="pr-notes-box" open={!!notesText.trim()} style={{ marginTop: '10px' }}>
-        <summary style={{ cursor: 'pointer', fontSize: '12px', fontWeight: 600, color: '#485653', listStyle: 'revert' }}>
+        <summary style={{ cursor: 'pointer', fontSize: '12px', fontWeight: 600, color: 'var(--text-body)', listStyle: 'revert' }}>
           📝 Catatan (opsional){notesText.trim() ? ' — ada catatan tersimpan' : ''}
         </summary>
         <label style={{ marginTop: '6px' }}>

@@ -270,7 +270,7 @@ export function renderCell(h, r, rawVal, ctx) {
             onClick={() => setOpenNoteId(openNoteId === r.id ? null : r.id)}
           />
         </div>
-        <small style={{ color: '#9aa8a4', fontSize: '10px', fontWeight: 500 }}>{format(r.created_at)}</small>
+        <small style={{ color: 'var(--slate-400)', fontSize: '10px', fontWeight: 500 }}>{format(r.created_at)}</small>
         {openNoteId === r.id && (
           <div className="note-pop">{stripLeanMarkers(r.notes) || 'Tidak ada catatan.'}</div>
         )}
@@ -300,7 +300,7 @@ export function renderCell(h, r, rawVal, ctx) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
         {requestItemRows(r).length ? requestItemRows(r).map((it, idx) => (
-          <span key={idx} style={{ fontSize: '12px', lineHeight: 1.45, color: it.vendor ? '#1a73e8' : '#9aa8a4', whiteSpace: 'normal' }}>
+          <span key={idx} style={{ fontSize: '12px', lineHeight: 1.45, color: it.vendor ? 'var(--info-ink)' : 'var(--slate-400)', whiteSpace: 'normal' }}>
             {it.vendor || '—'}
           </span>
         )) : <span className="muted" style={{ fontSize: '12px' }}>—</span>}
@@ -384,7 +384,7 @@ export function LeanCloseAction({ pr, onCloseRemaining }) {
                 autoFocus
               />
             </label>
-            {err && <p style={{ color: '#be123c', fontSize: '12px', fontWeight: 600, margin: '4px 0 0' }}>{err}</p>}
+            {err && <p style={{ color: 'var(--danger-ink)', fontSize: '12px', fontWeight: 600, margin: '4px 0 0' }}>{err}</p>}
             <div className="actions">
               <button type="button" className="outline" onClick={() => setOpen(false)}>Batal</button>
               <button type="submit" disabled={busy}>{busy ? 'Menyimpan…' : 'Tutup sisa'}</button>
@@ -448,10 +448,10 @@ function legacyDesktopRow(r, ctx) {
   // dgn subtotal item di atasnya). Grid baris: 4 (parent) + 3 + 1 + 2 = 10.
   const totalRow = est.hasItems ? [(
     <tr key="pr-est-total" className="pr-est-total-row">
-      <td colSpan={3} style={{ textAlign: 'right', fontWeight: 700, color: '#1f3a34', borderTop: '2px solid #1f3a34', background: '#fbfdfc' }}>
+      <td colSpan={3} style={{ textAlign: 'right', fontWeight: 700, color: 'var(--text-main)', borderTop: '2px solid var(--text-main)', background: 'var(--bg-app)' }}>
         Total Estimasi{est.complete ? '' : ' (belum lengkap)'}:
       </td>
-      <td style={{ fontWeight: 700, color: est.complete ? '#137333' : '#b45309', borderTop: '2px solid #1f3a34', background: '#fbfdfc', whiteSpace: 'nowrap' }}>
+      <td style={{ fontWeight: 700, color: est.complete ? 'var(--ok-ink)' : 'var(--warn-ink)', borderTop: '2px solid var(--text-main)', background: 'var(--bg-app)', whiteSpace: 'nowrap' }}>
         {rupiah(est.total)}{!est.complete ? ` — ${est.unknown} item belum ada harga` : ''}
       </td>
     </tr>
@@ -467,7 +467,7 @@ function legacyDesktopRow(r, ctx) {
   })
   const fulfilRow = hasFulfilRow ? [(
     <tr key="pr-fulfil" className="pr-fulfil-row">
-      <td colSpan={4} style={{ fontSize: '10.5px', padding: '3px 6px', background: '#fbfdfc', borderTop: '1px dashed #d8e3dd' }}>
+      <td colSpan={4} style={{ fontSize: '10.5px', padding: '3px 6px', background: 'var(--bg-app)', borderTop: '1px dashed var(--border-subtle)' }}>
         <span className={`pr-fulfil-note ${fulfil.status === FULFILL_DONE ? 'is-done' : (fulfil.status === FULFILL_CLOSED ? 'is-closed' : '')}`}>
           Pemenuhan: {fulfil.label}
           {fulfil.status === FULFILL_PARTIAL && fulfil.remaining > 0 ? ` — sisa ${fulfil.remaining}` : ''}
@@ -506,14 +506,14 @@ function legacyDesktopRow(r, ctx) {
               onClick={() => setOpenNoteId(openNoteId === r.id ? null : r.id)}
             />
           </div>
-          <small style={{ color: '#9aa8a4', fontSize: '10px', fontWeight: 500 }}>{format(r.created_at)}</small>
+          <small style={{ color: 'var(--slate-400)', fontSize: '10px', fontWeight: 500 }}>{format(r.created_at)}</small>
           {openNoteId === r.id && (
             <div className="note-pop">{stripLeanMarkers(r.notes) || 'Tidak ada catatan.'}</div>
           )}
         </div>
       </td>
       <td rowSpan={estRowSpan} style={{ verticalAlign: 'top' }}>
-        <div style={{ whiteSpace: 'normal', wordBreak: 'break-word', overflowWrap: 'break-word', fontSize: '12px', lineHeight: 1.35, fontWeight: 500, color: '#1f3a34' }} title={String(r.project_name || '')}>
+        <div style={{ whiteSpace: 'normal', wordBreak: 'break-word', overflowWrap: 'break-word', fontSize: '12px', lineHeight: 1.35, fontWeight: 500, color: 'var(--text-main)' }} title={String(r.project_name || '')}>
           {format(r.project_name)}
         </div>
       </td>
@@ -603,7 +603,7 @@ function legacyDesktopRow(r, ctx) {
         {parentStartTds(first)}
         <td className="pr-item-qty"><b>{it.qtyText}</b></td>
         <td className="pr-item-name">{it.name}</td>
-        <td className="pr-item-vendor" style={{ color: it.vendor ? '#1a73e8' : '#9aa8a4' }}>{it.vendor || '—'}</td>
+        <td className="pr-item-vendor" style={{ color: it.vendor ? 'var(--info-ink)' : 'var(--slate-400)' }}>{it.vendor || '—'}</td>
         <td className="pr-item-price">
           {/* Subtotal per item = qty × harga TERSIMPAN (snapshot) */}
           {it.savedSubtotal !== null && it.savedSubtotal !== undefined
@@ -728,13 +728,13 @@ function legacyMobileCard(r, ctx) {
                   <div key={idx} className="mobile-item-line">
                     • {it.name}
                     {it.qtyText && it.qtyText !== '—' ? <b> — {it.qtyText}</b> : null}
-                    {it.vendor ? <span style={{ color: '#1a73e8' }}> · 🛒 {it.vendor}</span> : null}
+                    {it.vendor ? <span style={{ color: 'var(--info-ink)' }}> · 🛒 {it.vendor}</span> : null}
                     {/* Subtotal per item (snapshot): fallback estPrice utk data lama */}
                     {(it.savedSubtotal !== null && it.savedSubtotal !== undefined)
-                      ? <span style={{ color: '#137333' }}> · {rupiah(it.savedSubtotal)}</span>
+                      ? <span style={{ color: 'var(--ok-ink)' }}> · {rupiah(it.savedSubtotal)}</span>
                       : (it.estPrice !== null && it.estPrice !== undefined
-                        ? <span style={{ color: '#137333' }}> · {rupiah(it.estPrice)}</span>
-                        : <span style={{ color: '#b45309' }}> · belum ada harga</span>)}
+                        ? <span style={{ color: 'var(--ok-ink)' }}> · {rupiah(it.estPrice)}</span>
+                        : <span style={{ color: 'var(--warn-ink)' }}> · belum ada harga</span>)}
                   </div>
                 ))}
               </div>
@@ -744,11 +744,11 @@ function legacyMobileCard(r, ctx) {
         {/* Total Estimasi PR — snapshot tersimpan; label jujur bila belum lengkap.
             Nilai sama seperti sebelum pengelompokan (total tidak terpengaruh). */}
         {est.hasItems && (
-          <div className="mobile-card-row" style={{ borderTop: '1px solid #e1e7e4', paddingTop: '6px' }}>
+          <div className="mobile-card-row" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '6px' }}>
             <span className="mobile-label">
               Total Estimasi{est.complete ? '' : ' (belum lengkap)'}:
             </span>
-            <span className="mobile-val" style={{ fontWeight: 700, color: est.complete ? '#137333' : '#b45309' }}>
+            <span className="mobile-val" style={{ fontWeight: 700, color: est.complete ? 'var(--ok-ink)' : 'var(--warn-ink)' }}>
               {rupiah(est.total)}{!est.complete ? ` — ${est.unknown} item belum ada harga` : ''}
             </span>
           </div>
@@ -756,9 +756,9 @@ function legacyMobileCard(r, ctx) {
         {/* PEMENUHAN (t_a5a73034): dihitung dari nota DIBELI yang valid.
             Request terkirim BUKAN berarti selesai — sisa tetap terlihat. */}
         {fulfil.counts.total > 0 && (
-          <div className="mobile-card-row" style={{ borderTop: '1px solid #e1e7e4', paddingTop: '6px', alignItems: 'flex-start' }}>
+          <div className="mobile-card-row" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '6px', alignItems: 'flex-start' }}>
             <span className="mobile-label">Pemenuhan:</span>
-            <span className="mobile-val" style={{ fontWeight: 700, color: fulfil.status === FULFILL_DONE ? '#047857' : (fulfil.status === FULFILL_CLOSED ? '#64748b' : '#b45309') }}>
+            <span className="mobile-val" style={{ fontWeight: 700, color: fulfil.status === FULFILL_DONE ? 'var(--ok-ink)' : (fulfil.status === FULFILL_CLOSED ? 'var(--text-muted)' : 'var(--warn-ink)') }}>
               {fulfil.label}
               {fulfil.status === FULFILL_PARTIAL && fulfil.remaining > 0 ? ` — sisa ${fulfil.remaining}` : ''}
             </span>

@@ -52,39 +52,40 @@ import { openPhysicalModal } from './physicalModal'
 import { PhysicalModalHost } from './physicalHost'
 import { getReceiptCapability } from '../receivings/receiptCapability'
 
-// Gaya inline (hindari benturan dengan styles/globals.css milik sesi lain).
+// Gaya inline (selaras dengan token Noir Living tanpa benturan cascade).
 const S = {
-  card: { border: '1px solid #2a2a35', borderRadius: 10, padding: 12, marginBottom: 10, background: '#16161f', color: '#f1f5f9' },
+  card: { border: '1px solid var(--border-subtle)', borderRadius: 12, padding: 14, marginBottom: 10, background: 'var(--card-bg)', color: 'var(--text-main)', boxShadow: 'var(--shadow-sm)' },
   head: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 8 },
-  title: { display: 'block', fontSize: 14, color: '#ffffff', fontWeight: 600 },
-  sub: { display: 'block', fontSize: 12, opacity: 0.95, marginTop: 2, color: '#94a3b8' },
+  title: { display: 'block', fontSize: 14, color: 'var(--text-main)', fontWeight: 700 },
+  sub: { display: 'block', fontSize: 12, opacity: 0.95, marginTop: 2, color: 'var(--text-muted)' },
   tags: { display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', justifyContent: 'flex-end' },
-  tag: { fontSize: 11, border: '1px solid #475569', borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap', color: '#cbd5e1' },
-  warnTag: { fontSize: 11, border: '1px solid #a15309', color: '#e8a33d', borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' },
+  tag: { fontSize: 11, border: '1px solid var(--border-subtle)', background: 'var(--surface-subtle)', borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap', color: 'var(--text-secondary)', fontWeight: 600 },
+  warnTag: { fontSize: 11, border: '1px solid var(--warn-border)', background: 'var(--warn-tint)', color: 'var(--warn-ink)', borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap', fontWeight: 600 },
   actions: { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
-  btn: { fontSize: 13, padding: '7px 12px', cursor: 'pointer', background: '#1e293b', color: '#f1f5f9', border: '1px solid #475569' },
+  btn: { fontSize: 13, padding: '7px 12px', cursor: 'pointer', background: 'var(--primary)', color: 'var(--on-dark)', border: '1px solid var(--primary)', boxShadow: 'var(--shadow-sm)' },
   subtleBtn: {
     fontSize: 11.5,
     padding: '4px 9px',
     cursor: 'pointer',
     background: 'transparent',
-    color: '#e2e8f0',
-    border: '1px dashed #64748b',
+    color: 'var(--text-body)',
+    border: '1px dashed var(--border-strong)',
     borderRadius: 6,
-    lineHeight: 1.2
+    lineHeight: 1.2,
+    boxShadow: 'none'
   },
-  panel: { flexBasis: '100%', border: '1px solid #475569', borderRadius: 8, padding: 10, marginTop: 2, background: '#12121a' },
-  panelText: { fontSize: 11.5, lineHeight: 1.45, opacity: 0.95, color: '#e2e8f0' },
+  panel: { flexBasis: '100%', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: 10, marginTop: 2, background: 'var(--bg-app)' },
+  panelText: { fontSize: 11.5, lineHeight: 1.45, opacity: 0.95, color: 'var(--text-secondary)' },
   row: { display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 },
-  finish: { marginTop: 10, borderTop: '1px dashed #475569', paddingTop: 10 },
-  finishLabel: { display: 'block', fontSize: 11.5, opacity: 0.9, marginBottom: 6, color: '#cbd5e1' },
-  detailToggle: { marginTop: 10, background: 'transparent', border: 'none', color: '#8fb0a6', fontSize: 11.5, cursor: 'pointer', padding: 0 },
-  detail: { marginTop: 6, borderTop: '1px dashed #475569', paddingTop: 8, fontSize: 11.5, lineHeight: 1.5, color: '#e2e8f0' },
-  detailLine: { display: 'block', opacity: 0.95, color: '#e2e8f0' },
+  finish: { marginTop: 10, borderTop: '1px dashed var(--border-subtle)', paddingTop: 10 },
+  finishLabel: { display: 'block', fontSize: 11.5, opacity: 0.9, marginBottom: 6, color: 'var(--text-body)' },
+  detailToggle: { marginTop: 10, background: 'transparent', border: 'none', color: 'var(--text-secondary)', fontSize: 11.5, cursor: 'pointer', padding: 0, boxShadow: 'none' },
+  detail: { marginTop: 6, borderTop: '1px dashed var(--border-subtle)', paddingTop: 8, fontSize: 11.5, lineHeight: 1.5, color: 'var(--text-body)' },
+  detailLine: { display: 'block', opacity: 0.95, color: 'var(--text-body)' },
   banner: { marginBottom: 14 },
   bannerHead: { display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 10 },
-  label: { display: 'block', fontSize: 12, marginBottom: 6, color: '#cbd5e1' },
-  input: { display: 'block', width: '100%', maxWidth: 280, marginTop: 4, padding: '6px 8px', background: '#1e293b', color: '#f1f5f9', border: '1px solid #475569', borderRadius: 6 }
+  label: { display: 'block', fontSize: 12, marginBottom: 6, color: 'var(--text-main)' },
+  input: { display: 'block', width: '100%', maxWidth: 280, marginTop: 4, padding: '6px 8px', background: 'var(--card-bg)', color: 'var(--text-main)', border: '1px solid var(--border-strong)', borderRadius: 6 }
 }
 
 // ------------------------------------------------------------
@@ -448,7 +449,7 @@ function ActionCard({ entry, ctx, onDone, cap }) {
               />
             </label>
             {!receivedBy.trim() && (
-              <div style={{ ...S.panelText, color: '#a15309' }} data-testid={`queue-terima-wajib-${handover.id}`}>
+              <div style={{ ...S.panelText, color: 'var(--warn-ink)' }} data-testid={`queue-terima-wajib-${handover.id}`}>
                 Nama penerima wajib diisi supaya bukti serah terima bisa dipertanggungjawabkan.
               </div>
             )}

@@ -373,9 +373,9 @@ export default function CreateInvoiceModal({
                       />
                       <span className="si-code-status">
                         {isDuplicateProjectCode ? (
-                          <span style={{ color: '#d32f2f' }}>❌ sudah dipakai</span>
+                          <span style={{ color: 'var(--danger-ink)' }}>❌ sudah dipakai</span>
                         ) : cleanCode ? (
-                          <span style={{ color: '#2e7d32' }}>✓ tampak tersedia</span>
+                          <span style={{ color: 'var(--ok-ink)' }}>✓ tampak tersedia</span>
                         ) : null}
                       </span>
                     </div>
@@ -501,7 +501,7 @@ export default function CreateInvoiceModal({
                   <span>TOTAL TAGIHAN KLIEN:</span>
                   <span className="si-grand-badge">Rp {grandTotal.toLocaleString('id-ID')}</span>
                 </div>
-                <div className="si-calc-row" style={{ fontSize: 11, color: '#6b6f66' }}>
+                <div className="si-calc-row" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                   Total dihitung ulang di server; angka kiriman klien tidak dipercaya.
                 </div>
               </div>
@@ -605,78 +605,78 @@ export default function CreateInvoiceModal({
 
       <style>{`
         .si-modal-overlay {
-          position: fixed; inset: 0; background: rgba(20, 24, 20, 0.65);
+          position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65);
           display: flex; align-items: center; justify-content: center;
           z-index: 1000; padding: 16px; backdrop-filter: blur(4px);
         }
         .si-modal-card {
-          background: #ffffff; width: 100%; max-width: 760px;
+          background: var(--card-bg); width: 100%; max-width: 760px;
           max-height: 92vh; border-radius: 14px; display: flex; flex-direction: column;
-          box-shadow: 0 12px 36px rgba(0,0,0,0.22); overflow: hidden;
-          border: 1px solid #dcded8;
+          box-shadow: var(--shadow-modal); overflow: hidden;
+          border: 1px solid var(--border-subtle);
         }
         .si-modal-head {
-          padding: 16px 20px; background: #f7f8f5; border-bottom: 1px solid #e2e4de;
+          padding: 16px 20px; background: var(--bg-app); border-bottom: 1px solid var(--border-subtle);
           display: flex; align-items: center; justify-content: space-between;
         }
-        .si-modal-head h3 { margin: 0; font-size: 16px; color: #232720; font-weight: 700; }
-        .si-modal-head p { margin: 3px 0 0; font-size: 12px; color: #6b6f66; }
+        .si-modal-head h3 { margin: 0; font-size: 16px; color: var(--text-main); font-weight: 700; }
+        .si-modal-head p { margin: 3px 0 0; font-size: 12px; color: var(--text-muted); }
         .si-modal-close {
-          background: none; border: none; font-size: 18px; color: #888;
+          background: none; border: none; font-size: 18px; color: var(--text-muted);
           cursor: pointer; padding: 4px 8px; border-radius: 4px;
         }
-        .si-modal-close:hover { background: #eaece6; color: #222; }
+        .si-modal-close:hover { background: var(--surface-subtle); color: var(--text-main); }
         .si-modal-body { padding: 18px 22px; overflow-y: auto; flex: 1; }
         .si-modal-err {
-          background: #fde8e8; color: #b71c1c; padding: 10px 14px;
+          background: var(--danger-tint); color: var(--danger-ink); padding: 10px 14px;
           border-radius: 8px; font-size: 12.5px; margin-bottom: 16px;
-          border: 1px solid #f5c6c6;
+          border: 1px solid var(--danger-border);
         }
         .si-modal-note {
-          background: #eef4ea; color: #33502a; padding: 10px 14px;
+          background: var(--ok-tint); color: var(--ok-ink); padding: 10px 14px;
           border-radius: 8px; font-size: 12px; margin-bottom: 16px;
-          border: 1px solid #cfe0c4; line-height: 1.5;
+          border: 1px solid var(--ok-border); line-height: 1.5;
         }
         .si-form-section {
-          background: #fafbf9; border: 1px solid #e5e7e0;
+          background: var(--bg-app); border: 1px solid var(--border-subtle);
           border-radius: 10px; padding: 14px 16px; margin-bottom: 16px;
         }
-        .si-sec-highlight { background: #fdfaf2; border-color: #eeddb2; }
+        .si-sec-highlight { background: var(--sand-soft); border-color: var(--sand-border); }
         .si-sec-title {
           display: flex; align-items: center; gap: 8px;
-          font-size: 13.5px; font-weight: 700; color: #3b4233; margin-bottom: 10px;
+          font-size: 13.5px; font-weight: 700; color: var(--text-main); margin-bottom: 10px;
         }
         .si-sec-num {
-          background: #4b523a; color: #fff; width: 20px; height: 20px;
+          background: var(--primary); color: var(--on-dark); width: 20px; height: 20px;
           border-radius: 50%; display: grid; place-items: center; font-size: 11px;
         }
-        .si-sec-hint { font-size: 11.5px; color: #6b6f66; margin: 0 0 12px; line-height: 1.5; }
+        .si-sec-hint { font-size: 11.5px; color: var(--text-muted); margin: 0 0 12px; line-height: 1.5; }
         .si-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
         .si-grid-3 { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 12px; }
         .si-field { margin-bottom: 10px; }
         .si-field label {
           display: block; font-size: 11.5px; font-weight: 600;
-          color: #4b523a; margin-bottom: 5px;
+          color: var(--text-secondary); margin-bottom: 5px;
         }
         .si-field input, .si-field select, .si-field textarea {
-          width: 100%; border: 1px solid #cfd3c7; border-radius: 6px;
-          padding: 7px 10px; font-size: 12.5px; color: #232720;
-          background: #fff; font-family: inherit;
+          width: 100%; border: 1px solid var(--border-strong); border-radius: 6px;
+          padding: 7px 10px; font-size: 12.5px; color: var(--text-main);
+          background: var(--card-bg); font-family: inherit;
         }
         .si-field input:focus, .si-field select:focus, .si-field textarea:focus {
-          border-color: #4b523a; outline: none; box-shadow: 0 0 0 2px rgba(75,82,58,0.15);
+          border-color: var(--primary); outline: none; box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.12);
         }
-        .si-field input.input-error { border-color: #d32f2f; background: #fff8f8; }
-        .si-field small { display: block; font-size: 11px; color: #7a7e75; margin-top: 4px; }
+        .si-field input.input-error { border-color: var(--danger); background: var(--danger-tint); }
+        .si-field small { display: block; font-size: 11px; color: var(--text-muted); margin-top: 4px; }
         .si-proj-options { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
         .si-radio-opt {
           display: flex; align-items: center; gap: 8px; font-size: 12.5px;
-          color: #333; cursor: pointer; padding: 6px 10px; border-radius: 6px;
-          background: #ffffff; border: 1px solid #e2e4dc;
+          color: var(--text-secondary); cursor: pointer; padding: 6px 10px; border-radius: 6px;
+          background: var(--card-bg); border: 1px solid var(--border-subtle);
         }
-        .si-radio-opt:hover { background: #f5f6f0; }
+        .si-radio-opt:hover { background: var(--surface-subtle); }
         .si-new-proj-box {
-          background: #ffffff; border: 1px dashed #d5d8cc;
+          background: var(--card-bg); border: 1px dashed var(--border-strong);
           padding: 12px 14px; border-radius: 8px;
         }
         .si-code-input-wrap { display: flex; align-items: center; gap: 12px; }
@@ -688,58 +688,58 @@ export default function CreateInvoiceModal({
           font-weight: normal; font-size: 12.5px;
         }
         .si-calc-summary {
-          background: #f0f2eb; border: 1px solid #d8dccf;
+          background: var(--surface-subtle); border: 1px solid var(--border-subtle);
           border-radius: 8px; padding: 10px 14px; margin-top: 6px;
         }
         .si-calc-row {
           display: flex; justify-content: space-between; align-items: center;
-          font-size: 12px; color: #555; padding: 3px 0;
+          font-size: 12px; color: var(--text-body); padding: 3px 0;
         }
         .si-calc-grand {
-          margin-top: 6px; padding-top: 6px; border-top: 1px dashed #cfd4c5;
-          font-weight: 700; color: #232720;
+          margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border-strong);
+          font-weight: 700; color: var(--text-main);
         }
-        .si-grand-badge { font-size: 14px; color: #1b6348; font-weight: 800; }
+        .si-grand-badge { font-size: 14px; color: var(--ok-ink); font-weight: 800; }
         .si-terms-head {
           display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
         }
-        .si-terms-head label { display: block; font-size: 11.5px; font-weight: 600; color: #4b523a; }
-        .si-terms-sum { font-size: 12px; font-weight: 700; color: #1b6348; }
-        .si-terms-hint { font-size: 11px; color: #6b6f66; margin: 4px 0 10px; line-height: 1.5; }
+        .si-terms-head label { display: block; font-size: 11.5px; font-weight: 600; color: var(--text-secondary); }
+        .si-terms-sum { font-size: 12px; font-weight: 700; color: var(--ok-ink); }
+        .si-terms-hint { font-size: 11px; color: var(--text-muted); margin: 4px 0 10px; line-height: 1.5; }
         .si-terms-grid {
           display: grid; grid-template-columns: 70px 90px 1fr; gap: 10px;
           align-items: center; margin-bottom: 6px;
         }
-        .si-terms-head-row { font-size: 10.5px; font-weight: 700; color: #7a7e75; text-transform: uppercase; }
-        .si-terms-label { font-size: 12px; color: #3b4233; font-weight: 600; }
+        .si-terms-head-row { font-size: 10.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; }
+        .si-terms-label { font-size: 12px; color: var(--text-main); font-weight: 600; }
         .si-terms-row input { width: 100%; }
         .si-terms-check {
           font-size: 11.5px; padding: 7px 10px; border-radius: 6px; margin-top: 4px;
           border: 1px solid transparent;
         }
-        .si-terms-check.ok { background: #eef4ea; color: #33502a; border-color: #cfe0c4; }
-        .si-terms-check.bad { background: #fde8e8; color: #b71c1c; border-color: #f5c6c6; }
+        .si-terms-check.ok { background: var(--ok-tint); color: var(--ok-ink); border-color: var(--ok-border); }
+        .si-terms-check.bad { background: var(--danger-tint); color: var(--danger-ink); border-color: var(--danger-border); }
         .si-modal-foot {
-          padding: 14px 20px; background: #f7f8f5; border-top: 1px solid #e2e4de;
+          padding: 14px 20px; background: var(--bg-app); border-top: 1px solid var(--border-subtle);
           display: flex; justify-content: flex-end; gap: 10px;
         }
         .si-btn-cancel {
-          background: #ffffff; border: 1px solid #cfd3c7; color: #555;
+          background: var(--card-bg); border: 1px solid var(--border-strong); color: var(--text-body);
           padding: 7px 14px; border-radius: 6px; font-size: 12.5px; cursor: pointer;
         }
-        .si-btn-cancel:hover { background: #eaece5; color: #222; }
+        .si-btn-cancel:hover { background: var(--surface-subtle); color: var(--text-main); }
         .si-btn-draft {
-          background: #ffffff; border: 1px solid #4b523a; color: #3b4233;
+          background: var(--card-bg); border: 1px solid var(--primary); color: var(--primary);
           padding: 7px 14px; border-radius: 6px; font-size: 12.5px;
           font-weight: 600; cursor: pointer;
         }
-        .si-btn-draft:hover { background: #f0f2ea; }
+        .si-btn-draft:hover { background: var(--surface-subtle); }
         .si-btn-submit {
-          background: #4b523a; border: 1px solid #3d432e; color: #ffffff;
+          background: var(--primary); border: 1px solid var(--primary); color: var(--on-dark);
           padding: 7px 18px; border-radius: 6px; font-size: 12.5px; font-weight: 600;
-          cursor: pointer; transition: all 0.15s;
+          cursor: pointer; transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
         }
-        .si-btn-submit:hover { background: #3d432e; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+        .si-btn-submit:hover { background: var(--primary-hover); box-shadow: var(--shadow-sm); }
         .si-btn-submit:disabled, .si-btn-draft:disabled { opacity: 0.55; cursor: not-allowed; }
       `}</style>
     </div>

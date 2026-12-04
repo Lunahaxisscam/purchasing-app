@@ -257,7 +257,7 @@ export default function FieldFormComponent({
                 )}
               </div>
               <div className={styles.sectionHeaderRight}>
-                <span style={{ fontSize: '11px', color: '#64748b' }}>
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
                   Halaman {sec.page}
                 </span>
                 <span>{isOpen ? '▲' : '▼'}</span>
@@ -378,7 +378,7 @@ export default function FieldFormComponent({
                                         className={styles.codeInput}
                                       />
                                     ) : (
-                                      <span style={{ fontSize: '11px', color: '#475569' }}>
+                                      <span style={{ fontSize: '11px', color: 'var(--text-body)' }}>
                                         {r.type || '—'}
                                       </span>
                                     )}
@@ -489,7 +489,7 @@ export default function FieldFormComponent({
           <button
             type="button"
             className="btn-review-pr"
-            style={{ background: '#1e6648', color: '#fff', border: 'none' }}
+            style={{ background: 'var(--primary)', color: 'var(--card-bg)', border: 'none' }}
             onClick={handleReviewClick}
           >
             Tinjau sebagai PR →

@@ -1149,7 +1149,7 @@ function ItemRow({ item, index, availableItems, useManual, pricePlaceholder, uni
 // dengan source (brand #969b7c = --olive-400, brand-deep = --olive-800).
 // ============================================================
 const boqScopedCss = `
-.boq-root { --boq-paper:#fcfcf8; --boq-surface:#ffffff; --boq-surface-2:#f1f2eb; --boq-ink:#20251f; --boq-muted:#667064; --boq-line:#d5d9ce; --boq-line-strong:#b9c0b2; --boq-brand:#969b7c; --boq-brand-dark:#60664d; --boq-brand-deep:#3d4435; --boq-brand-soft:#e7e9de; --boq-focus:#71824f; --boq-danger:#a3493f; --boq-shadow:0 22px 60px rgba(38,44,34,.10); --boq-radius:14px; color:var(--boq-ink); }
+.boq-root { --boq-paper:#f8fafc; --boq-surface:#ffffff; --boq-surface-2:#f1f5f9; --boq-ink:#0f172a; --boq-muted:#64748b; --boq-line:#e2e8f0; --boq-line-strong:#cbd5e1; --boq-brand:#090d16; --boq-brand-dark:#1e293b; --boq-brand-deep:#0f172a; --boq-brand-soft:#f1f5f9; --boq-accent:#c5a059; --boq-focus:#0284c7; --boq-danger:#e11d48; --boq-shadow:0 22px 60px rgba(15,23,42,.08); --boq-radius:14px; color:var(--boq-ink); }
 .boq-root button { cursor:pointer; }
 /* t_18564dce run 58 (feedback DAT screenshot 1792155666579): global rules
    "aside{background:var(--sidebar-bg);color:#e6e7dc}" dan rule "header"/
@@ -1176,14 +1176,14 @@ const boqScopedCss = `
    (dipindah dari atas workspace) — margin atas menggantikan margin bawah lama
    supaya jarak ke tabel/sidebar di atasnya tetap 14px dan tidak ada gap
    menggantung di dasar halaman. */
-.boq-offer-status { margin:14px 0 0; padding:12px 15px; border:1px solid var(--boq-line); border-left:4px solid var(--boq-brand-dark); border-radius:10px; background:var(--boq-surface-2); }
+.boq-offer-status { margin:14px 0 0; padding:12px 15px; border:1px solid var(--boq-line); border-left:4px solid var(--boq-accent); border-radius:10px; background:var(--boq-surface-2); }
 .boq-offer-status-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
 .boq-offer-status-head strong { font-size:12px; font-weight:700; color:var(--boq-ink); letter-spacing:.02em; text-transform:uppercase; }
 .boq-status-badge { display:inline-block; padding:3px 10px; border-radius:99px; font-size:10.5px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
-.boq-status-DRAFT { background:#eceee3; color:#4a5140; border:1px solid #c9cfc0; }
-.boq-status-TERKIRIM { background:#e7edf2; color:#31506b; border:1px solid #b9cbda; }
-.boq-status-DISETUJUI { background:#e2ecdd; color:#2f5233; border:1px solid #b4cbae; }
-.boq-status-DITOLAK { background:#f3e2df; color:#7c3029; border:1px solid #ddb1aa; }
+.boq-status-DRAFT { background:var(--surface-subtle); color:var(--text-body); border:1px solid var(--border-subtle); }
+.boq-status-TERKIRIM { background:var(--info-tint); color:var(--info-ink); border:1px solid var(--info-border); }
+.boq-status-DISETUJUI { background:var(--ok-tint); color:var(--ok-ink); border:1px solid var(--ok-border); }
+.boq-status-DITOLAK { background:var(--danger-tint); color:var(--danger-ink); border:1px solid var(--danger-border); }
 .boq-status-meta { margin:7px 0 9px; font-size:11.5px; line-height:1.5; color:var(--boq-ink); font-weight:500; }
 .boq-status-actions { display:flex; gap:8px; flex-wrap:wrap; }
 .boq-decision-form { margin-top:10px; padding:10px 11px; border:1px solid var(--boq-line-strong); border-radius:8px; background:var(--boq-surface); }
@@ -1208,7 +1208,7 @@ const boqScopedCss = `
 .boq-doc-head { min-height:136px; display:flex; align-items:center; justify-content:space-between; gap:24px; padding:24px 28px; background:var(--boq-brand); color:#fff; }
 .boq-brand-mark { display:flex; align-items:center; gap:14px; }
 .boq-mark { width:58px; font-size:33px; font-weight:700; line-height:.72; letter-spacing:-.06em; }
-.boq-mark .boq-logo-dot { display:inline-block; margin-left:1px; font-size:.72em; letter-spacing:0; }
+.boq-mark .boq-logo-dot { display:inline-block; margin-left:1px; font-size:.72em; letter-spacing:0; color:var(--boq-accent); }
 .boq-mark small { display:block; margin-left:10px; margin-top:5px; font-size:15px; letter-spacing:.04em; }
 .boq-brand-label { font-size:15px; font-weight:600; line-height:1.3; letter-spacing:-.01em; opacity:.92; }
 .boq-doc-title { text-align:right; }
@@ -1251,7 +1251,7 @@ const boqScopedCss = `
 .boq-picker-kode { font-weight:800; font-variant-numeric:tabular-nums; }
 .boq-picker-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .boq-picker-status { font-size:9px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--boq-muted); }
-.boq-picker-row.selected .boq-picker-status { color:#d9dcc4; }
+.boq-picker-row.selected .boq-picker-status { color:var(--boq-accent); }
 .boq-picker-ref { font-size:10px; font-weight:700; color:var(--boq-brand-dark); font-variant-numeric:tabular-nums; }
 .boq-picker-row.selected .boq-picker-ref { color:#fff; }
 .boq-picker-empty { padding:12px 10px; font-size:11px; color:var(--boq-muted); }
@@ -1264,11 +1264,11 @@ const boqScopedCss = `
    permukaan putih. Fix scoped: warna teks HEX EKSPLISIT (bukan var()) supaya
    tidak bisa jatuh ke inherit global di environment mana pun — nilai sama
    dengan token .boq-root (di atas), modul tidak punya tema lain. */
-.boq-template-pill { padding:6px 10px; border:1px solid #b9c0b2; border-radius:7px; background:#ffffff; color:#20251f; font-size:11px; font-weight:700; }
-.boq-template-pill:hover { border-color:#60664d; background:#e7e9de; color:#3d4435; }
-.boq-template-pill:focus-visible { outline:2px solid #71824f; outline-offset:1px; }
-.boq-template-pill.active { background:#3d4435; border-color:#3d4435; color:#ffffff; }
-.boq-template-pill.active:hover { background:#60664d; border-color:#60664d; color:#ffffff; }
+.boq-template-pill { padding:6px 10px; border:1px solid #cbd5e1; border-radius:7px; background:#ffffff; color:#0f172a; font-size:11px; font-weight:700; }
+.boq-template-pill:hover { border-color:#1e293b; background:#f1f5f9; color:#0f172a; }
+.boq-template-pill:focus-visible { outline:2px solid #0284c7; outline-offset:1px; }
+.boq-template-pill.active { background:#0f172a; border-color:#0f172a; color:#ffffff; }
+.boq-template-pill.active:hover { background:#1e293b; border-color:#1e293b; color:#ffffff; }
 .boq-plain-choices { padding:14px 15px; border-bottom:1px solid var(--boq-line); background:var(--boq-paper); }
 /* t_f14a71ac poin 3: rule heading pilihan template dihapus (elemen heading-nya
    sudah tidak dirender; grid kartu pilihan tetap). */
@@ -1306,7 +1306,7 @@ const boqScopedCss = `
 .boq-row-actions { display:flex; align-items:center; justify-content:center; gap:2px; }
 .boq-cost-toggle, .boq-delete-row { width:28px; height:28px; padding:0; border:0; border-radius:6px; background:transparent; color:var(--text-muted); font-size:15px; font-weight:700; }
 .boq-cost-toggle:hover, .boq-cost-toggle.active { background:var(--boq-brand-soft); color:var(--boq-brand-dark); }
-.boq-delete-row:hover { background:rgba(163,73,63,.12); color:var(--boq-danger); }
+.boq-delete-row:hover { background:var(--danger-tint); color:var(--boq-danger); }
 .boq-breakdown-row td { padding:0 5px 10px 42px; border-bottom:1px solid var(--boq-line); }
 .boq-breakdown-panel { padding:12px; border:1px solid var(--boq-line); border-radius:8px; background:var(--boq-surface-2); }
 .boq-breakdown-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; }
@@ -1325,7 +1325,7 @@ const boqScopedCss = `
 .boq-cost-subtotal span { color:var(--text-muted); font-weight:700; }
 .boq-cost-subtotal strong { min-width:96px; color:var(--boq-brand-deep); text-align:right; font-variant-numeric:tabular-nums; }
 .boq-remove-cost { width:28px; height:28px; padding:0; border:0; border-radius:6px; background:transparent; color:var(--text-muted); font-size:16px; }
-.boq-remove-cost:hover { background:rgba(163,73,63,.12); color:var(--boq-danger); }
+.boq-remove-cost:hover { background:var(--danger-tint); color:var(--boq-danger); }
 .boq-add-cost { margin-top:8px; min-height:32px; padding:6px 9px; }
 .boq-empty-row { padding:34px 10px; color:var(--text-muted); text-align:center; }
 .boq-add-row { margin-top:11px; }
@@ -1341,7 +1341,7 @@ const boqScopedCss = `
 .boq-active-note { display:grid; grid-template-columns:22px minmax(0,1fr) 30px; gap:7px; align-items:start; padding:9px 9px 9px 7px; border-bottom:1px solid var(--boq-line); background:var(--boq-paper); font-size:11px; line-height:1.45; }
 .boq-active-note-number { color:var(--boq-brand-dark); font-weight:700; text-align:center; }
 .boq-remove-note { width:28px; height:28px; padding:0; border:0; border-radius:6px; background:transparent; color:var(--text-muted); font-size:16px; }
-.boq-remove-note:hover { background:rgba(163,73,63,.12); color:var(--boq-danger); }
+.boq-remove-note:hover { background:var(--danger-tint); color:var(--boq-danger); }
 .boq-notes-empty { margin:11px 0 0; color:var(--text-muted); font-size:11px; }
 .boq-side { position:sticky; top:16px; display:grid; gap:12px; }
 .boq-summary, .boq-controls { padding:18px; border-radius:12px; }

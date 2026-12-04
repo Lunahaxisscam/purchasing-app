@@ -69,14 +69,14 @@ const S = {
   badge: (tone) => ({
     display: 'inline-block', fontSize: 11, fontWeight: 700, borderRadius: 999,
     padding: '3px 9px', letterSpacing: '0.02em',
-    background: tone === 'customer' ? '#e6f4ea' : '#fef6e7',
-    color: tone === 'customer' ? '#137333' : '#7a4a08',
-    border: `1px solid ${tone === 'customer' ? '#ceead6' : '#fcdfa6'}`
+    background: tone === 'customer' ? 'var(--ok-tint)' : 'var(--warn-tint)',
+    color: tone === 'customer' ? 'var(--ok-ink)' : 'var(--warn-ink)',
+    border: `1px solid ${tone === 'customer' ? 'var(--ok-border)' : 'var(--warn-border)'}`
   }),
-  warn: { background: '#fef6e7', border: '1px solid #fcdfa6', color: '#7a4a08', borderRadius: 8, padding: '8px 11px', fontSize: 12.5, margin: 0 },
-  err: { background: '#fee2e2', border: '1px solid #fca5a5', color: '#991b1b', borderRadius: 8, padding: '8px 11px', fontSize: 12.5, margin: 0 },
-  ok: { background: '#e6f4ea', border: '1px solid #ceead6', color: '#137333', borderRadius: 8, padding: '8px 11px', fontSize: 12.5, margin: 0 },
-  sub: { display: 'block', fontSize: 11, color: '#68746b', marginTop: 2 }
+  warn: { background: 'var(--warn-tint)', border: '1px solid var(--warn-border)', color: 'var(--warn-ink)', borderRadius: 8, padding: '8px 11px', fontSize: 12.5, margin: 0 },
+  err: { background: 'var(--danger-tint-hover)', border: '1px solid var(--danger-border)', color: 'var(--danger-ink)', borderRadius: 8, padding: '8px 11px', fontSize: 12.5, margin: 0 },
+  ok: { background: 'var(--ok-tint)', border: '1px solid var(--ok-border)', color: 'var(--ok-ink)', borderRadius: 8, padding: '8px 11px', fontSize: 12.5, margin: 0 },
+  sub: { display: 'block', fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }
 }
 
 export default function CustomerCrmPage({ rows = {}, refresh, say }) {
@@ -242,7 +242,7 @@ export default function CustomerCrmPage({ rows = {}, refresh, say }) {
     <div className="ops-container" style={S.wrap} data-testid="crm-page">
       <div className="panel" style={{ padding: '14px 18px' }}>
         <b>Customer CRM</b>
-        <div style={{ fontSize: 12.5, color: '#4a5a54', marginTop: 4 }}>
+        <div style={{ fontSize: 12.5, color: 'var(--text-body)', marginTop: 4 }}>
           Data customer tersimpan di database. Satu akun customer bisa punya banyak project —
           project menempel ke customer, bukan customer diduplikasi.
         </div>
@@ -255,7 +255,7 @@ export default function CustomerCrmPage({ rows = {}, refresh, say }) {
           ['Prospek', counts.prospek, 'belum jadi customer']
         ].map(([label, val, sub]) => (
           <div key={label} className="panel" style={{ padding: '10px 16px', minWidth: 150 }}>
-            <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#68746b' }}>{label}</div>
+            <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)' }}>{label}</div>
             <b style={{ fontSize: 22 }} data-testid={`crm-count-${label.split(' ')[0].toLowerCase()}`}>{val}</b>
             <small style={S.sub}>{sub}</small>
           </div>
@@ -305,7 +305,7 @@ export default function CustomerCrmPage({ rows = {}, refresh, say }) {
                 placeholder="Contoh: Bu Santi"
                 data-testid="crm-input-nama"
               />
-              {errors.nama && <small style={{ color: '#c93b2b' }} data-testid="crm-error-nama">{errors.nama}</small>}
+              {errors.nama && <small style={{ color: 'var(--danger-ink)' }} data-testid="crm-error-nama">{errors.nama}</small>}
             </label>
             <label style={S.field}>
               No. WhatsApp
@@ -315,7 +315,7 @@ export default function CustomerCrmPage({ rows = {}, refresh, say }) {
                 placeholder="08xxxxxxxxxx"
                 data-testid="crm-input-wa"
               />
-              {errors.wa && <small style={{ color: '#c93b2b' }} data-testid="crm-error-wa">{errors.wa}</small>}
+              {errors.wa && <small style={{ color: 'var(--danger-ink)' }} data-testid="crm-error-wa">{errors.wa}</small>}
             </label>
             <label style={S.field}>
               Alamat proyek (opsional)
@@ -389,13 +389,13 @@ export default function CustomerCrmPage({ rows = {}, refresh, say }) {
                     {open && (
                       <div style={{ marginTop: 8, fontSize: 12 }} data-testid={`crm-projects-${c.id}`}>
                         {linked.length === 0 ? (
-                          <span style={{ color: '#5a6b64' }}>Belum ada project tertaut.</span>
+                          <span style={{ color: 'var(--text-muted)' }}>Belum ada project tertaut.</span>
                         ) : (
                           <ul style={{ margin: 0, paddingLeft: 16 }}>
                             {linked.map((p) => (
                               <li key={p.id} style={{ marginBottom: 3 }}>
                                 {p.kode ? `[${p.kode}] ` : ''}{p.name}
-                                <small style={{ color: '#5a6b64' }}> · {p.status || '—'}</small>
+                                <small style={{ color: 'var(--text-muted)' }}> · {p.status || '—'}</small>
                                 <button
                                   type="button"
                                   className="outline"

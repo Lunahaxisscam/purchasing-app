@@ -303,7 +303,7 @@ export default function Settings({ role = 'user', session }) {
 
       {tab === 'logs' ? (
         <>
-          {logsError && <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: '#8a2425' }}>Gagal memuat log: {logsError}</div>}
+          {logsError && <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: 'var(--danger-ink)' }}>Gagal memuat log: {logsError}</div>}
           <div className="panel table desktop-table-view">
             <table>
               <thead>
@@ -359,7 +359,7 @@ export default function Settings({ role = 'user', session }) {
         </>
       ) : (
         <>
-          {usersError && <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: '#8a2425' }}>Gagal memuat akun: {usersError}</div>}
+          {usersError && <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: 'var(--danger-ink)' }}>Gagal memuat akun: {usersError}</div>}
           <div className="panel" style={{ marginBottom: '18px', padding: '16px 22px' }}>
             <p className="muted" style={{ margin: 0 }}>
               Daftar akun aktif beserta rolenya. <b>Admin</b> dapat mengakses seluruh modul termasuk Finance &amp; Settings;
@@ -403,7 +403,7 @@ export default function Settings({ role = 'user', session }) {
                           <span className="muted" style={{ fontSize: '12px' }}>⏳ Memuat…</span>
                         ) : rev && rev.found ? (
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                            <code style={{ background: '#f0f1ea', padding: '3px 8px', borderRadius: '6px', fontSize: '12px' }}>{rev.password}</code>
+                            <code style={{ background: 'var(--surface-subtle)', padding: '3px 8px', borderRadius: '6px', fontSize: '12px' }}>{rev.password}</code>
                             <button type="button" className="icon" title="Sembunyikan" onClick={() => toggleReveal(u)}>🙈</button>
                           </span>
                         ) : rev && !rev.found ? (
@@ -471,7 +471,7 @@ export default function Settings({ role = 'user', session }) {
                       <span className="mobile-val">
                         {rev === 'loading' ? '⏳ Memuat…' : rev && rev.found ? (
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                            <code style={{ background: '#f0f1ea', padding: '2px 6px', borderRadius: '6px', fontSize: '12px' }}>{rev.password}</code>
+                            <code style={{ background: 'var(--surface-subtle)', padding: '2px 6px', borderRadius: '6px', fontSize: '12px' }}>{rev.password}</code>
                             <button type="button" className="icon" onClick={() => toggleReveal(u)}>🙈</button>
                           </span>
                         ) : rev && !rev.found ? (
@@ -526,7 +526,7 @@ export default function Settings({ role = 'user', session }) {
               Akun langsung aktif (email terkonfirmasi otomatis). Password tercatat dan bisa dilihat admin lewat tombol 👁 Lihat di tabel.
             </p>
             {addError && (
-              <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: '#8a2425', margin: 0 }}>{addError}</div>
+              <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: 'var(--danger-ink)', margin: 0 }}>{addError}</div>
             )}
             <label>Email
               <input
@@ -581,7 +581,7 @@ export default function Settings({ role = 'user', session }) {
               Password baru langsung aktif untuk login akun ini, dan tercatat supaya admin bisa melihatnya lewat tombol 👁 Lihat.
             </p>
             {pwError && (
-              <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: '#8a2425', margin: 0 }}>{pwError}</div>
+              <div className="notice" style={{ background: 'var(--danger-tint)', borderColor: 'var(--danger-border)', color: 'var(--danger-ink)', margin: 0 }}>{pwError}</div>
             )}
             <label>Password Baru (min. 8 karakter)
               <input
