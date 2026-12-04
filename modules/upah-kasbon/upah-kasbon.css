@@ -26,7 +26,7 @@
   background: var(--bg-app);
   padding-block: 8px;
   border-bottom: 1px solid var(--border-subtle);
-  gap: 8px 16px;
+  gap: 10px 16px;
 }
 
 .upah-kasbon-toolbar-slot {
@@ -37,45 +37,106 @@
 
 .upah-kasbon-toolbar-slot:empty { display: none; }
 
-.upah-kasbon-toolbar-slot .tukangbar,
-.upah-kasbon-toolbar-slot .tukangbar label,
-.upah-kasbon-toolbar-slot .tukangbar .sep {
+.content-upah-kasbon .upah-kasbon-toolbar-slot .tukangbar,
+.content-upah-kasbon .upah-kasbon-toolbar-slot .tukangbar label,
+.content-upah-kasbon .upah-kasbon-toolbar-slot .tukangbar .sep {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
 }
 
-.upah-kasbon-toolbar-slot .tukangbar label { font-size: 13px; }
-
-.upah-kasbon-toolbar-slot :is(select, input, button) {
-  min-height: 36px;
-  padding: 6px 9px;
-  font-size: 13px;
-  border-radius: 8px;
+.content-upah-kasbon .upah-kasbon-toolbar-slot .tukangbar {
+  flex-wrap: wrap;
+  gap: 8px 12px;
 }
 
-.upah-kasbon-toolbar-slot :is(select, input, .danger) {
+.content-upah-kasbon .upah-kasbon-toolbar-slot .tukangbar label {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.content-upah-kasbon .upah-kasbon-toolbar-slot .tukangbar .sep {
+  flex-wrap: nowrap;
+}
+
+/* Override specificity globals.css `input:not([type='checkbox']):not([type='radio'])` (0,2,1)
+   so all controls share identical height, radius, padding, and single-row alignment. */
+.content-upah-kasbon .upah-kasbon-toolbar-slot :is(select, input:not([type='checkbox']):not([type='radio']), button) {
+  height: 36px;
+  min-height: 36px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 11px;
+  font-size: 13px;
+  line-height: 1.2;
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+}
+
+.content-upah-kasbon .upah-kasbon-toolbar-slot :is(select, input:not([type='checkbox']):not([type='radio']), .danger) {
   background: var(--card-bg);
   border: 1px solid var(--border-subtle);
 }
 
-.upah-kasbon-toolbar-slot select { width: clamp(100px, 14vw, 180px); }
-.upah-kasbon-toolbar-slot input { width: 146px; }
-.upah-kasbon-toolbar-slot .danger { color: var(--danger); }
-.upah-kasbon-toolbar-slot .danger:hover:not(:disabled) { background: var(--danger-tint); }
+.content-upah-kasbon .upah-kasbon-toolbar-slot button.primary {
+  border: 1px solid var(--primary);
+}
+
+.content-upah-kasbon .upah-kasbon-toolbar-slot select { width: clamp(110px, 12vw, 170px); }
+.content-upah-kasbon .upah-kasbon-toolbar-slot input:not([type='checkbox']):not([type='radio']) { width: 152px; }
+.content-upah-kasbon .upah-kasbon-toolbar-slot .danger { color: var(--danger); }
+.content-upah-kasbon .upah-kasbon-toolbar-slot .danger:hover:not(:disabled) {
+  background: var(--danger-tint);
+  color: var(--danger-ink);
+  border-color: var(--danger-border);
+  box-shadow: var(--shadow-sm);
+}
 
 @media (max-width: 1024px) {
   .content-upah-kasbon > .upah-kasbon-header { top: var(--upah-header-top, 68px); }
-  .upah-kasbon-toolbar-slot :is(select, input, button) { min-height: 44px; }
+  .content-upah-kasbon .upah-kasbon-toolbar-slot :is(select, input:not([type='checkbox']):not([type='radio']), button) {
+    height: 44px;
+    min-height: 44px;
+  }
+  /* 16px anti-zoom mobile font butuh ruang sedikit lebih lebar agar placeholder tidak terpotong */
+  .content-upah-kasbon .upah-kasbon-toolbar-slot input:not([type='checkbox']):not([type='radio']) {
+    width: 176px;
+  }
 }
 
 @media (max-width: 540px) {
-  .upah-kasbon-toolbar-slot { width: 100%; }
-  .upah-kasbon-toolbar-slot .tukangbar .sep { width: 100%; }
-  .upah-kasbon-toolbar-slot input { flex: 1 1 110px; min-width: 0; }
+  .content-upah-kasbon .upah-kasbon-toolbar-slot {
+    width: 100%;
+    margin-left: 0;
+  }
+  .content-upah-kasbon .upah-kasbon-toolbar-slot .tukangbar,
+  .content-upah-kasbon .upah-kasbon-toolbar-slot .tukangbar .sep {
+    justify-content: flex-start;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .content-upah-kasbon .upah-kasbon-toolbar-slot .tukangbar label {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .content-upah-kasbon .upah-kasbon-toolbar-slot select {
+    flex: 1 1 140px;
+    width: auto;
+  }
+  .content-upah-kasbon .upah-kasbon-toolbar-slot input:not([type='checkbox']):not([type='radio']) {
+    flex: 1 0 100%;
+    width: 100%;
+    min-width: 0;
+  }
+  .content-upah-kasbon .upah-kasbon-toolbar-slot .tukangbar .sep button {
+    flex: 1 1 0;
+  }
 }
 
 .upah-kasbon-wrap {
