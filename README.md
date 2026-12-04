@@ -20,8 +20,10 @@ Produksi dideploy via Vercel & Supabase.
 
 ## Project Finance — aktivasi database baru
 
-1. Siapkan **database PostgreSQL terpisah**. Jangan gunakan database Supabase utama aplikasi. Jalankan [`database/project-finance/001_ledger.sql`](database/project-finance/001_ledger.sql) sebagai pemilik schema. Migrasi mencatat tanggal mulai (WIB); sesuaikan `project_finance.settings.starts_on` sebelum membuka pencatatan jika jadwal aktivasi berbeda.
+1. Siapkan **database PostgreSQL terpisah**. Jangan gunakan database Supabase utama aplikasi. Sebagai pemilik schema, jalankan [`001_ledger.sql`](database/project-finance/001_ledger.sql) lalu [`002_labor_estimate.sql`](database/project-finance/002_labor_estimate.sql). Migrasi pertama mencatat tanggal mulai (WIB); sesuaikan `project_finance.settings.starts_on` sebelum membuka pencatatan jika jadwal aktivasi berbeda.
 2. Buat login PostgreSQL khusus aplikasi, bukan pemilik schema. Beri `CONNECT` ke database, `USAGE` pada schema `project_finance`, `SELECT` pada `settings`, serta `SELECT, INSERT` pada `entries` dan `USAGE` pada sequence schema tersebut. Jangan beri `UPDATE`, `DELETE`, `TRUNCATE`, atau DDL. Pastikan database mewajibkan TLS.
 3. Set `PROJECT_FINANCE_DATABASE_URL` sebagai secret server di Vercel, bukan `NEXT_PUBLIC_*`. Gunakan URI PostgreSQL yang valid dengan endpoint yang mendukung TLS tepercaya; jangan tambahkan opsi `ssl*` ke URI. Deploy setelah database siap dan verifikasi dengan sesi admin.
 
 Tidak ada impor, saldo awal, sinkronisasi Drive, atau posting dari Pengadaan. Master proyek dan login admin tetap memakai Supabase utama. Admin mencatat transaksi dengan referensi bukti; koreksi melalui transaksi pembalik dengan alasan. Menu Finance & Closing dan data historisnya tidak diubah oleh aktivasi ini.
+
+Ringkasan per proyek: **Revenue − Actual Material − Estimasi Upah = Project Margin (Gross Profit)**. Estimasi Upah dicatat manual sebagai kategori tersendiri. Upah Aktual dan Biaya Lain tetap ada di riwayat, tetapi tidak mengurangi Project Margin.

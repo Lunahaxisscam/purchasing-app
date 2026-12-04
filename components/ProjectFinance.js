@@ -3,8 +3,12 @@ import { normalizeStatus } from '../lib/constants'
 import CompactRoot from './CompactRoot'
 import styles from './project-finance.module.css'
 
-const categories = { revenue: 'Pendapatan', material: 'Material', labor: 'Upah', other: 'Biaya lain' }
+const categories = {
+  revenue: 'Revenue', material: 'Actual Material', labor_estimate: 'Estimasi Upah',
+  labor: 'Upah Aktual', other: 'Biaya Lain'
+}
 const currency = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 })
+const percentage = new Intl.NumberFormat('id-ID', { style: 'percent', maximumFractionDigits: 1 })
 const loggedAt = new Intl.DateTimeFormat('id-ID', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Jakarta' })
 const rupiah = value => currency.format(BigInt(value ?? 0))
 const emptyForm = date => ({ kind: 'material', entryDate: date, amount: '', reference: '', description: '' })
@@ -119,18 +123,24 @@ function ProjectLedger({ project, token }) {
   if (loadError) return <section className="panel"><p role="alert">{loadError}</p><button type="button" onClick={() => { setLoadError(''); setRevision(n => n + 1) }}>Coba lagi</button></section>
   if (!ledger || !form) return <p className="panel" role="status">Memuat catatan Finance…</p>
 
-  const costs = ['material', 'labor', 'other'].reduce((sum, kind) => sum + BigInt(ledger.totals[kind] ?? 0), 0n)
-  const balance = BigInt(ledger.totals.revenue ?? 0) - costs
+  const revenue = BigInt(ledger.totals.revenue ?? 0)
+  const material = BigInt(ledger.totals.material ?? 0)
+  const laborEstimate = BigInt(ledger.totals.labor_estimate ?? 0)
+  const margin = revenue > 0n ? revenue - material - laborEstimate : null
   const canRecord = ledger.today >= ledger.startsOn
   const change = e => setForm(current => ({ ...current, [e.target.name]: e.target.value }))
   return (
     <>
       <section className="panel" aria-labelledby="pf-totals">
         <h2 id="pf-totals">Ringkasan · {project.name}</h2>
-        <p>Catatan sejak {ledger.startsOn}. Saldo ini bukan saldo historis atau margin proyek penuh.</p>
+        <p>Angka berasal dari catatan sejak {ledger.startsOn}. Margin memakai estimasi upah, bukan upah aktual, dan tidak termasuk biaya lain.</p>
         <dl className={styles.totals}>
-          {Object.entries(categories).map(([kind, label]) => <div key={kind}><dt>{label}</dt><dd>{rupiah(ledger.totals[kind])}</dd></div>)}
-          <div><dt>Selisih tercatat</dt><dd>{rupiah(balance)}</dd></div>
+          <div><dt>Revenue</dt><dd>{revenue > 0n ? rupiah(revenue) : '—'}</dd></div>
+          <div><dt>Actual Material</dt><dd>{rupiah(material)}</dd></div>
+          <div><dt>Estimasi Upah</dt><dd>{rupiah(laborEstimate)}</dd></div>
+          <div><dt>Project Margin (Gross Profit)</dt><dd>{margin === null ? '—' : (
+            <>{rupiah(margin)} <small>({percentage.format(Number(margin) / Number(revenue))})</small></>
+          )}</dd></div>
         </dl>
       </section>
       {message && <p className="panel" role="status">{message}</p>}
@@ -149,6 +159,7 @@ function ProjectLedger({ project, token }) {
                   <label className={styles.field}>Kategori<select name="kind" value={form.kind} onChange={change}>
                     {Object.entries(categories).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
                   </select></label>
+                  {form.kind === 'labor_estimate' && <p className={styles.full}>Masukkan taksiran upah, bukan upah yang sudah dibayar.</p>}
                   <label className={styles.field}>Tanggal<input name="entryDate" type="date" min={ledger.startsOn} max={ledger.today} required value={form.entryDate} onChange={change} /></label>
                   <label className={styles.field}>Nominal (Rp)<input name="amount" inputMode="numeric" pattern="[0-9]+" maxLength={15} required value={form.amount} onChange={change} /></label>
                   <label className={styles.field}>Referensi nota atau bukti<input name="reference" required maxLength={100} value={form.reference} onChange={change} /></label>
