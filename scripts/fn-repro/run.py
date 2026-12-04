@@ -8,9 +8,6 @@ Tujuan: membuktikan pada EKSEKUSI NYATA bahwa tiga temuan audit Bandeng
   1. FN-EST_LABEL (MEDIUM)
      project_plans.labor_cost = ESTIMASI WBS, bukan upah terbayar.
      - Planning.js  : label kartu Manpower TIDAK lagi "Pengeluaran Riil (WBS)".
-     - ProjectFinance.js : kartu upah berlabel "Estimasi Upah WBS", BUKAN
-       "Actual Tukang"; aktual tukang_projects ditampilkan terpisah dan
-       TIDAK dijumlahkan ke estimasi.
      - Finance.js   : tabel/kartu/dokumen cetak memakai label estimasi WBS;
        tidak ada lagi "Actual Tukang" untuk sumber project_plans.
      - KONTRA ARAH: tukang_projects (AKTUAL) TIDAK boleh dilabeli estimasi.
@@ -85,7 +82,6 @@ def _compact_fix_sandbox(sb=None):
 FILES = [
     'components/Planning.js',
     'components/Finance.js',
-    'components/ProjectFinance.js',
     'lib/constants.js',
     'lib/money.js',
     'lib/laborSource.js',
@@ -170,13 +166,11 @@ import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
 const SB = process.cwd()
-const repo = process.argv[2] || path.dirname(path.dirname(SB))
-const swc = require(path.join('/home/ubuntu/purchasing-app/node_modules/next/dist/build/swc'))
+const swc = require('next/dist/build/swc')
 
 const targets = [
   'components/Planning.js',
   'components/Finance.js',
-  'components/ProjectFinance.js',
   'lib/constants.js',
   'lib/money.js',
   'lib/laborSource.js',

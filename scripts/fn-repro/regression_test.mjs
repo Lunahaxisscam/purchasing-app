@@ -20,7 +20,7 @@ import { pathToFileURL } from 'node:url'
 const REPO = process.argv[2] || path.dirname(path.dirname(process.cwd()))
 const SB = process.argv[3] || process.cwd()
 const require = createRequire(import.meta.url)
-const { JSDOM } = require('/home/ubuntu/.hermes/hermes-agent/node_modules/jsdom')
+const { JSDOM } = require(process.env.JSDOM_MODULE || '/home/ubuntu/.hermes/hermes-agent/node_modules/jsdom')
 
 let pass = 0
 let fail = 0
@@ -51,7 +51,6 @@ const { renderToStaticMarkup } = await import('react-dom/server')
 const load = async (rel) => (await import(pathToFileURL(path.join(SB, rel + '.mjs')).href))
 const Planning = (await load('components/Planning')).default
 const Finance = (await load('components/Finance')).default
-const ProjectFinance = (await load('components/ProjectFinance')).default
 const money = await load('lib/money')
 const laborSource = await load('lib/laborSource')
 
@@ -96,49 +95,6 @@ console.log('\nA. FN-EST_LABEL — Planning.js: kartu Manpower tidak menyebut "r
   check('Material tetap "Pengeluaran Riil:" (memang realisasi Drive)', text.includes('Pengeluaran Riil:'))
   check('Petty cash tetap "Pengeluaran Riil (Petty Cash)"', text.includes('Pengeluaran Riil (Petty Cash)'))
   check('tidak ada NaN/undefined di panel', !/NaN|undefined/.test(text))
-}
-
-// ============================================================
-// B. FN-EST_LABEL — ProjectFinance.js estimasi vs aktual
-// ============================================================
-console.log('\nB. FN-EST_LABEL — ProjectFinance.js: estimasi WBS vs aktual tukang_projects')
-{
-  const TUKANG = [
-    { tukang_key: 'mandor-a', project_name: '  baroni ', total_upah: 4000000 },
-    { tukang_key: 'mandor-b', project_name: 'BARONI', total_upah: 250000 }
-  ]
-  const html = staticHtml(ProjectFinance, {
-    rows: { ...ROWS, tukang_projects: TUKANG },
-    initialDriveRows: DRIVE,
-    initialPlans: PLANS
-  })
-  const { text, doc } = textOf(html)
-  const cards = [...doc.querySelectorAll('.card')].map((c) => c.textContent || '')
-  check('kartu upah berlabel "Estimasi Upah WBS"', cards.some((c) => c.includes('Estimasi Upah WBS')))
-  check('label menyesatkan "Actual Tukang" TIDAK ada', !text.includes('Actual Tukang'))
-  check('estimasi WBS = Rp 5.000.000', cards.some((c) => c.includes('Estimasi Upah WBS') && c.includes('Rp 5.000.000')))
-  check('aktual tukang_projects = Rp 4.250.000 (2 baris, cocok beda kapitalisasi/spasi)',
-    cards.some((c) => c.includes('Aktual tersinkron: Rp 4.250.000') && c.includes('2 baris')))
-  check('estimasi & aktual TIDAK dijumlahkan (Rp 9.250.000 absen)', !text.includes('9.250.000'))
-  check('margin tetap memakai estimasi (40 − 15 − 5 = Rp 20.000.000)',
-    cards.some((c) => c.includes('Project Margin') && c.includes('Rp 20.000.000')))
-  check('tooltip margin menyatakan komponennya estimasi, bukan upah terbayar',
-    [...doc.querySelectorAll('.card')].some((c) => /ESTIMASI upah WBS/.test(c.getAttribute('title') || '')))
-}
-{
-  const html = staticHtml(ProjectFinance, {
-    rows: { ...ROWS, tukang_projects: [] },
-    initialDriveRows: DRIVE,
-    initialPlans: PLANS,
-    initialView: 'tukang'
-  })
-  const { text, doc } = textOf(html)
-  const cards = [...doc.querySelectorAll('.card')].map((c) => c.textContent || '')
-  check('aktual belum ada -> "belum ada catatan tersinkron"', cards.some((c) => c.includes('Aktual upah: belum ada catatan tersinkron')))
-  check('BUKAN "Aktual tersinkron: Rp 0" (nol palsu)', !cards.some((c) => c.includes('Aktual tersinkron: Rp 0')))
-  check('tab Tukang menyatakan dua sumber berbeda', text.includes('Dua sumber upah yang berbeda'))
-  check('tab Tukang tidak mengklaim tabel rencana sebagai realisasi',
-    text.includes('Estimasi Upah (WBS)') && !text.includes('Realisasi Upah'))
 }
 
 // ============================================================

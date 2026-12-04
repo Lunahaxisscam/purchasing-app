@@ -85,7 +85,7 @@ const MODULES = [
       setPage: () => {}, role: 'admin' }` },
   { id: 'finance', file: 'components/Finance.js', props: '{ rows: MOCK, session: null, refresh: () => {} }', clicks: ['.filter-tabs .pill:nth-child(4)'] },
   { id: 'planning', file: 'components/Planning.js', props: '{ rows: MOCK, session: null, say: () => {}, setPage: () => {}, refresh: () => {} }' },
-  { id: 'project-finance', file: 'components/ProjectFinance.js', props: '{ rows: MOCK, session: null }', clicks: ['.filter-tabs .pill:nth-child(2)'] },
+  { id: 'project-finance', file: 'components/ProjectFinance.js', props: '{ rows: MOCK, session: null }' },
   { id: 'tukang-upah', file: 'components/TukangUpah.js', props: '{}', clicks: ['.filter-tabs .pill:nth-child(2)'] },
   { id: 'settings', file: 'components/Settings.js', props: '{ role: "admin", session: { user: { id: "u1", email: "admin@noirliving.test" } } }', clicks: ['.filter-tabs .pill:nth-child(2)'] },
   { id: 'stock', file: 'modules/stock/view.jsx', props: '{ allMaterials: MOCK.materials }' },

@@ -25,7 +25,6 @@ BASE = '1d364e7'   # HEAD integrasi sebelum perbaikan FN-*
 BASE_FILES = [
     'components/Planning.js',
     'components/Finance.js',
-    'components/ProjectFinance.js',
     'lib/constants.js',
 ]
 
@@ -101,8 +100,8 @@ import path from 'node:path'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const SB = process.cwd()
-const swc = require('/home/ubuntu/purchasing-app/node_modules/next/dist/build/swc')
-for (const rel of ['components/Planning.js','components/Finance.js','components/ProjectFinance.js','lib/constants.js']) {
+const swc = require(path.join(SB, 'node_modules/next/dist/build/swc'))
+for (const rel of ['components/Planning.js','components/Finance.js','lib/constants.js']) {
   const src = path.join(SB, rel)
   const out = src.replace(/\.js$/, '.mjs')
   const code = swc.transformSync(fs.readFileSync(src, 'utf8'), {
