@@ -13,6 +13,8 @@ Di tab **Kasbon** dan **Totalan & Slip**, pilih **Periode riwayat** di bawah for
 
 Filter berlaku terpisah per tab. Tabel dan rekap bulanan Kasbon mengikuti periode yang dipilih. Saldo berjalan, status potongan, serta pilihan proyek dan kasbon untuk Totalan baru tetap dihitung dari data lengkap. Filter tidak menyimpan atau mengubah transaksi.
 
+Di tab **Kasbon**, menu **Urutkan riwayat** di sebelah **Periode riwayat** bisa mendahulukan kasbon yang sudah atau belum terpotong. Urutan ini tidak menyembunyikan transaksi atau mengubah rekap bulanan.
+
 
 **v8 (2026-10-22): kunci anti-dobel totalan.** Proyek/kasbon yang sudah
 pernah ditotal tidak bisa masuk totalan lagi (nonaktif di form + penjaga

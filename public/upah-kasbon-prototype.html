@@ -264,6 +264,13 @@
           <option value="custom">Rentang tanggal</option>
         </select>
       </label>
+      <label class="f">Urutkan riwayat
+        <select id="kasbonHistorySort">
+          <option value="date">Tanggal (terlama dulu)</option>
+          <option value="deducted">Sudah terpotong dulu</option>
+          <option value="pending">Belum terpotong dulu</option>
+        </select>
+      </label>
       <div class="history-filter-dates" id="kasbonHistoryDates" hidden>
         <label class="f">Tanggal mulai<input id="kasbonHistoryStart" type="date"></label>
         <label class="f">Tanggal akhir<input id="kasbonHistoryEnd" type="date"></label>
@@ -1130,15 +1137,16 @@ function renderKasbon(){
   const finalLocks = totalanFinalLocks(d)
   const finalNoByKasbon = new Map()
   for(const t of d.totalans || []) if(t.final === true) for(const id of t.kasbonIds || []) finalNoByKasbon.set(id, t.no)
-  const rows = [...filterHistory(d.kasbon, 'kasbon', 'transaksi')].sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)))
+  const sort = document.getElementById('kasbonHistorySort').value
+  const rank = k => k.jenis !== 'Kasbon' ? 2 : Number(k.terpotong !== (sort === 'deducted'))
+  const rows = [...filterHistory(statusKasbon(d), 'kasbon', 'transaksi')].sort((a, b) =>
+    (sort === 'date' ? 0 : rank(a) - rank(b)) || String(a.tanggal).localeCompare(String(b.tanggal)))
   if(!rows.length){ wrap.innerHTML = '<div class="empty">' + (d.kasbon.length ? 'Tidak ada transaksi pada periode ini.' : 'Belum ada kasbon untuk tukang ini.') + '</div>' }
   else{
     let html = '<div class="table-responsive"><table class="kasbon-table"><thead><tr><th class="col-tanggal">Tanggal</th><th class="col-jenis">Jenis</th><th class="col-deskripsi">Deskripsi</th><th class="col-metode">Metode</th><th class="col-nominal num">Nominal</th><th class="col-bukti">Bukti</th><th class="col-status-potongan">Status Potongan</th><th class="col-aksi"></th></tr></thead><tbody>'
-    const petaStatus = new Map(statusKasbon(d).map(k => [k.id, k]))
     for(const k of rows){
-      const stK = petaStatus.get(k.id)
       const selStatus = k.jenis !== 'Kasbon' ? '<span style="color:var(--muted)">—</span>'
-        : (stK && stK.terpotong ? '<span class="badge lunas">Terpotong — ' + esc(stK.totalanNo) + '</span>' + (stK.modeAlokasi === 'otomatis' ? ' <span class="badge grey">totalan lama</span>' : '')
+        : (k.terpotong ? '<span class="badge lunas">Terpotong — ' + esc(k.totalanNo) + '</span>' + (k.modeAlokasi === 'otomatis' ? ' <span class="badge grey">totalan lama</span>' : '')
         : '<span class="badge cek">Belum terpotong</span>')
       const actions = finalLocks.kasbon.has(k.id) ? '<span class="badge grey">Dikunci — ' + esc(finalNoByKasbon.get(k.id) || 'totalan final') + '</span>' : '<button class="small" data-edit-kasbon="' + k.id + '">Edit</button> <button class="small danger" data-del-kasbon="' + k.id + '">Hapus</button>'
       html += '<tr><td class="col-tanggal">' + fmtTgl(k.tanggal) + '</td><td class="col-jenis">' + esc(k.jenis) + '</td><td class="col-deskripsi">' + esc(k.deskripsi || '') + '</td><td class="col-metode">' + esc(k.metode || '') + '</td><td class="col-nominal num">' + fmtRp(k.nominal) + '</td><td class="col-bukti">' + (k.bukti ? ('<a href="' + esc(k.bukti) + '" target="_blank" rel="noopener">lihat</a>') : '') + '</td><td class="col-status-potongan">' + selStatus + '</td><td class="col-aksi" style="white-space:nowrap">' + actions + '</td></tr>'
@@ -1259,6 +1267,7 @@ for(const suffix of ['Period', 'Start', 'End']){
     renderSlip()
   })
 }
+document.getElementById('kasbonHistorySort').addEventListener('change', renderKasbon)
 
 /* ---------- Events: tukang ---------- */
 tukangSwitch.addEventListener('change', e => {
