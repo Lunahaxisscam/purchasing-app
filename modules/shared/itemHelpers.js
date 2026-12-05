@@ -7,7 +7,7 @@
 // Dipakai oleh: requests, approvals, receivings (+ mobile card).
 // ============================================================
 
-export function makeItemHelpers({ allPrItems = [], allVendors = [], allMaterials = [], allReceivingItems = [], allRequests = [] }) {
+export function makeItemHelpers({ allPrItems = [], allVendors = [], allMaterials = [], allReceivingItems = [] }) {
   // Indeks Map O(1) untuk lookup instan antar-relasi pengadaan
   const prMap = new Map()
   const prItemById = new Map()
@@ -37,11 +37,9 @@ export function makeItemHelpers({ allPrItems = [], allVendors = [], allMaterials
 
   const vendorMap = new Map((allVendors || []).map(v => [v.id, v]))
   const materialMap = new Map((allMaterials || []).map(m => [m.id, m]))
-  const reqMap = new Map((allRequests || []).map(r => [r.id, r]))
 
   const prItemsForPr = (prId) => prMap.get(prId) || []
   const vendorName = (vendorId) => vendorMap.get(vendorId)?.name || ''
-  const approvalItems = (approval) => prItemsForPr(approval?.purchase_request_id)
   const receivingItemsForReceiving = (recId) => recMap.get(recId) || []
 
   // --- Poin 2: progres penerimaan (parsial vs lengkap) ---
@@ -86,41 +84,6 @@ export function makeItemHelpers({ allPrItems = [], allVendors = [], allMaterials
       kendala: !!kendala
     }
   }
-
-  // Status persetujuan per material: ORDERED (sudah dipesan) > APPROVED (disetujui) > PENDING (menunggu)
-  const itemState = (it) => {
-    const s = String(it?.status || '').toUpperCase()
-    if (s === 'ORDERED') return 'ORDERED'
-    if (s === 'APPROVED') return 'APPROVED'
-    return 'PENDING'
-  }
-
-  // Baris item utk modul Approval: pakai pr_items; jika kosong (data lama),
-  // fallback ke ringkasan material PR supaya barang yang perlu di-approve tetap terlihat.
-  // Satu sumber data utk kolom Item Material + QTY (modul Approval) supaya baris
-  // kedua kolom TIDAK PERNAH meleset: setiap entri { text, qty } dipakai bersama.
-  const approvalItemRows = (approval) => {
-    const items = approvalItems(approval)
-    if (items.length) {
-      return items.map(it => {
-        // Kolom Item Material HANYA nama item (kategori & vendor tidak menempel).
-        const text = String(it.item_name || it.kode || '').trim() || '—'
-        const q = (it.quantity ?? '') === '' ? '' : `${it.quantity ?? ''} ${it.unit || ''}`.trim()
-        return { text, qty: q || '—' }
-      })
-    }
-    const pr = reqMap.get(approval.purchase_request_id)
-    const s = String(pr?.materials_summary || '').trim()
-    if (!s) return []
-    // Data lama: ringkasan "4 Lembar Triplek" — pisahkan qty utk kolom QTY.
-    return s.split(',').map(x => x.trim()).filter(Boolean).map(line => {
-      const m = line.match(/^(\d+(?:[.,]\d+)?)\s+(\S+)\s+(.*)$/)
-      return m ? { text: m[3], qty: `${m[1]} ${m[2]}` } : { text: line, qty: '—' }
-    })
-  }
-
-  const approvalItemLines = (approval) => approvalItemRows(approval).map(r => r.text)
-  const approvalItemQtys = (approval) => approvalItemRows(approval).map(r => r.qty)
 
   // Satu sumber data untuk kolom Item Material + Qty + Vendor (modul PR) supaya
   // baris antar kolom tidak pernah meleset. Kolom Item Material HANYA nama item;
@@ -180,16 +143,11 @@ export function makeItemHelpers({ allPrItems = [], allVendors = [], allMaterials
   return {
     prItemsForPr,
     vendorName,
-    approvalItems,
     receivingItemsForReceiving,
     orderedQtyFor,
     itemReceiveStatus,
     itemBadgeStyle,
     receivingProgress,
-    itemState,
-    approvalItemRows,
-    approvalItemLines,
-    approvalItemQtys,
     requestItemRows,
     requestItemLines
   }

@@ -5,14 +5,14 @@
 // dihitung dari helper item modul terkait.
 // ============================================================
 
-export function sortRows(displayRows, { sortKey, sortDir, page, requestItemRows, approvalItemQtys }) {
+export function sortRows(displayRows, { sortKey, sortDir, page, requestItemRows }) {
   if (sortKey) {
     const dir = sortDir === 'desc' ? -1 : 1
     const valOf = (row) => {
       if (sortKey === 'kode') return row.kode || row.code
-      // Kolom QTY (Approval & PR) = nilai virtual: pakai qty item pertama utk sortir.
-      if (sortKey === 'items_qty') {
-        const q = page === 'requests' ? (requestItemRows(row)[0] || {}).qtyText : approvalItemQtys(row)[0]
+      // Kolom QTY PR = nilai virtual dari item pertama.
+      if (sortKey === 'items_qty' && page === 'requests') {
+        const q = requestItemRows(row)[0]?.qtyText
         const m = String(q || '').match(/^([\d.,]+)/)
         return m ? Number(String(m[1]).replace(',', '.')) : null
       }

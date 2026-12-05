@@ -13,10 +13,6 @@
 import React from 'react'
 import { requestFilters, compactDesktopRow, compactMobileCard } from './compactView'
 import { format, rupiah } from '../../lib/constants'
-// t_50b783de (Approval OFF): label tombol kirim ulang mengikuti kebijakan
-// terpusat — saat Approval OFF, PR REJECTED yang diperbaiki dikirim ulang
-// lewat jalur lean dengan ID yang sama (bukan ke antrean approval).
-import { isApprovalEnabled } from '../../lib/constants'
 import { classifyRequest, requestStatusLabel, isLeanMarked, closeReasonOf, stripLeanMarkers } from './leanRequest'
 import { requestFulfillment, FULFILL_DONE, FULFILL_CLOSED, FULFILL_PARTIAL } from './fulfillment'
 
@@ -90,7 +86,7 @@ export function prEstimateRows(items, materialMap) {
 // Pengelompokan HANYA tampilan: urutan item asli di dalam grup dipertahankan
 // (ordering stabil), urutan grup = kemunculan pertama (pr_items datang
 // berurutan sort_order dari loadAll). TIDAK mengubah DB/tersimpan/total.
-// Dipakai bersama modul PR & Approval.
+// Dipakai oleh modul PR.
 export const UNCATEGORIZED_LABEL = 'Belum Berkategori'
 
 function categoryOfItem(it, materialMap) {
@@ -99,7 +95,7 @@ function categoryOfItem(it, materialMap) {
   return cat || null
 }
 
-// Kelompokkan baris item (output requestItemRows/approvalItemRows + source
+// Kelompokkan baris item (output requestItemRows + source
 // pr_items mentah utk lookup kategori) -> [{ heading, items, estSubtotal }].
 // Urutan grup & item stabil (kemunculan pertama); heading null utk yang tak
 // berkategori — label tampilan "Belum Berkategori" dipakai saat render.
@@ -140,7 +136,7 @@ export function materialMapFrom(allMaterials) {
 }
 
 // Tempelkan material_id dari pr_items mentah ke baris tampilan (zip per index:
-// requestItemRows/approvalItemRows memetakan prItems 1:1 dgn urutan sama).
+// requestItemRows memetakan prItems 1:1 dgn urutan sama).
 // Fallback legacy (ringkasan teks, tanpa pr_items) tidak punya material_id →
 // baris tetap tanpa material_id → masuk "Belum Berkategori". Murni tampilan —
 // objek baris baru, data tersimpan tidak disentuh.
@@ -203,14 +199,9 @@ function legacyFilters(ctx) {
 //   SUBMITTED tanpa penanda  -> "Submitted lama (…)" : riwayat, bukan antrean.
 // Class warna dipisah (badge-lean / badge-legacy) supaya tidak tertukar.
 
-// t_50b783de: tooltip tombol kirim ulang mengikuti kebijakan Approval.
-// Saat OFF: kirim ulang jalur lean (ID sama, riwayat penolakan tetap).
-// Saat ON : perilaku lama — kembali ke antrean approval.
+// PR yang ditolak dapat dikirim ulang tanpa membuat antrean approval.
 export function resubmitTitle(r, fallbackTitle) {
   const label = r?.pr_number || fallbackTitle
-  if (isApprovalEnabled()) {
-    return `Submit Ulang — kirim kembali ${label} ke modul Approval (riwayat lama dipertahankan)`
-  }
   return `Submit ulang ${label} tanpa meneruskan ke Pembelian. Nomor dan riwayat penolakan tetap tersimpan.`
 }
 

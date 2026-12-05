@@ -11,14 +11,14 @@ export function renderGenericCell(page, h, r, rawVal, ctx) {
   const { H } = ctx
   const { requestItemLines } = H
 
-  if (['requests', 'approvals'].includes(page) && h === 'project_name') {
+  if (page === 'requests' && h === 'project_name') {
     return (
     <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={String(rawVal || '')}>
       {format(rawVal)}
     </div>
     )
   }
-  if (['requests', 'approvals'].includes(page) && (h === 'notes' || h === 'note')) {
+  if (page === 'requests' && (h === 'notes' || h === 'note')) {
     return (
     <div style={{ whiteSpace: 'normal', overflowWrap: 'break-word', lineHeight: 1.4, fontSize: '12px' }}>
       {format(rawVal)}
@@ -28,7 +28,7 @@ export function renderGenericCell(page, h, r, rawVal, ctx) {
   if (h === 'title') {
     return (
     <div
-      style={{ maxWidth: ['requests', 'approvals'].includes(page) ? '100%' : '170px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+      style={{ maxWidth: page === 'requests' ? '100%' : '170px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
       title={String(rawVal || '')}
     >
       {format(rawVal)}

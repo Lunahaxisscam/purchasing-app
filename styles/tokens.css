@@ -1,0 +1,231 @@
+/* ==========================================================================
+   Noir Living Purchasing App — Design Tokens & Base Styles (Noir Sage v0.2)
+   Single source of truth for palette, WCAG AA contrast, typography, rhythm,
+   radii, elevation, focus ring, and reduced-motion rules.
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* ---- Authentic Noir Living / Noir Sage v0.2 Palette ---- */
+  --charcoal-rail: #17170F;
+  --charcoal-ink: #17170F;
+  --sage: #959676;
+  --sage-dark: #7A7B5F;
+  --sage-tint: #F1F2EC;
+  --sage-ink: #4B523A;
+  --accent-gold: #C5A059;
+  --sand-soft: #FBF7EE;
+  --sand-border: #EAD7AD;
+  --bg-app: #F4F4F0;
+  --card-bg: #FFFFFF;
+  --border-subtle: #DCDCD4;
+  --border-soft: #ECEAE2;
+  --text-main: #17170F;
+  --text-body: #55554C;
+
+  /* ---- Derived WCAG AA Accessibility Tokens ---- */
+  --primary: #5A6147;
+  --primary-hover: #4A503A;
+  --primary-active: #3B402E;
+  --primary-soft-tint: #EEF1E8;
+  --on-primary: #FFFFFF;
+  --mark-bg: #26291D;
+  --mark-border: rgba(197, 160, 89, 0.42);
+  --nav-text: #D6D6CC;
+  --nav-hover-bg: rgba(149, 150, 118, 0.16);
+  --nav-active-border: rgba(149, 150, 118, 0.55);
+  --text-muted: #66665C;
+  --border-control: #7A7B5F;
+  --focus-ring: #4B523A;
+  --focus-ring-dark: #C5A059;
+  --focus-halo: rgba(149, 150, 118, 0.28);
+  --scrim-bg: rgba(23, 23, 15, 0.54);
+
+  /* ---- Semantic Status Tokens (Strictly Separated from Brand Sage) ---- */
+  --ok-ink: #047857;
+  --ok-tint: #ECFDF5;
+  --ok-border: #A7F3D0;
+
+  --warn-ink: #92400E;
+  --warn-tint: #FFFBEB;
+  --warn-border: #FDE68A;
+
+  --danger-ink: #BE123C;
+  --danger-tint: #FFF1F2;
+  --danger-border: #FECDD3;
+  --danger-hover: #9F1239;
+  --danger-halo: rgba(190, 18, 60, 0.18);
+
+  --info-ink: #0369A1;
+  --info-tint: #F0F9FF;
+  --info-border: #BAE6FD;
+
+  --neutral-ink: #55554C;
+  --neutral-tint: #F1F2EC;
+  --neutral-border: #DCDCD4;
+
+  /* ---- Typography ---- */
+  --font-heading: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-h1: clamp(1.5rem, 3.2vw, 1.75rem);
+
+  /* ---- 4px Rhythm & Spacing ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* ---- Radii (8px controls, 12px panels/tables, 16px cards/dialogs) ---- */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-pill: 999px;
+
+  /* ---- Touch Targets, Layout & Z-Index ---- */
+  --touch-min: 44px;
+  --control-h-sm: 36px;
+  --control-h-md: 40px;
+  --sidebar-w: 248px;
+  --content-max: 1240px;
+  --z-sticky: 20;
+  --z-header: 30;
+  --z-scrim: 40;
+  --z-drawer: 50;
+  --z-modal: 100;
+
+  /* ---- Elevation (Border first; shadows for floating layers only) ---- */
+  --shadow-float: 0 10px 24px -4px rgba(23, 23, 15, 0.14), 0 2px 6px -1px rgba(23, 23, 15, 0.08);
+  --shadow-modal: 0 24px 48px -12px rgba(23, 23, 15, 0.28), 0 0 0 1px rgba(23, 23, 15, 0.08);
+
+  /* ---- Motion ---- */
+  --motion-fast: 140ms;
+  --motion-base: 180ms;
+}
+
+/* ---- Base Reset & Document Typography ---- */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  overflow-x: clip;
+  background: var(--bg-app);
+  color: var(--charcoal-ink);
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-heading);
+  color: inherit;
+  margin: 0;
+  font-weight: 700;
+  line-height: 1.24;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+h1 { font-size: var(--text-h1); letter-spacing: -0.03em; }
+h2 { font-size: var(--text-xl); letter-spacing: -0.02em; }
+h3 { font-size: var(--text-lg); letter-spacing: -0.01em; }
+p { margin: 0; }
+
+a {
+  color: var(--sage-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--sage);
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1.5px;
+}
+
+a:hover {
+  color: var(--primary-hover);
+  text-decoration-color: var(--primary-hover);
+  text-decoration-thickness: 2px;
+}
+
+code, pre {
+  font-family: var(--font-mono);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* ---- Shared Utility Primitives ---- */
+.ui-amount {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ui-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ui-skip-link {
+  position: fixed;
+  top: -120px;
+  left: var(--space-4);
+  z-index: var(--z-modal);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-sm);
+  background: var(--charcoal-rail);
+  color: var(--on-primary);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  font-weight: 600;
+  text-decoration: none;
+  border: 2px solid var(--accent-gold);
+}
+
+.ui-skip-link:focus {
+  top: var(--space-3);
+}
+
+/* ---- Reduced Motion (token-driven, zero override flags) ---- */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+  }
+
+  html {
+    scroll-behavior: auto;
+  }
+
+  *, *::before, *::after {
+    transition-duration: 0.01ms;
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+  }
+}

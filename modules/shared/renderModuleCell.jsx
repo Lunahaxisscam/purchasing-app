@@ -9,7 +9,6 @@ import * as projects from '../projects/view'
 import * as vendors from '../vendors/view'
 import * as materials from '../materials/view'
 import * as requests from '../requests/view'
-import * as approvals from '../approvals/view'
 import * as handovers from '../handovers/view'
 
 // CATATAN (t_9109cf5e): modul Purchase (receivings) TIDAK lagi terdaftar di
@@ -24,15 +23,13 @@ const MODULES = {
   vendors,
   materials,
   requests,
-  approvals,
   handovers
 }
 
 // Kelas <table> khusus per modul (undefined = tabel standar).
 const TABLE_CLASS = {
   materials: 'materials-table',
-  requests: 'requests-compact-table',
-  approvals: 'approvals-table'
+  requests: 'requests-compact-table'
 }
 
 export function renderModuleTableClass(page) {
@@ -95,8 +92,6 @@ export function renderModuleMobileCard(page, r, ctx) {
 
 // Modal khusus modul (mis. form Terima Barang di Purchase). null = tidak ada.
 // Dipanggil SEKALI per render halaman (bukan per baris).
-// t_ff02257a S1: hook sama kini juga dipakai modul Approval untuk DRAWER DETAIL
-// (portal document.body, read-only) — bukan baris perluasan di dalam tbody.
 export function renderModuleModal(page, ctx) {
   const m = MODULES[page]
   return (m && m.receiptForm) ? m.receiptForm(ctx) : null

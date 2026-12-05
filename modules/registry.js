@@ -59,18 +59,6 @@ export const modules = [
     files: ['modules/requests/view.jsx', 'modules/requests/form.jsx', 'modules/requests/save.js']
   },
   {
-    id: 'approvals',
-    label: 'Approval',
-    adminOnly: false,
-    source: 'module',
-    // t_50b783de: modul ini dinonaktifkan sementara lewat lib/constants.js.
-    // Entri manifest TETAP ada (bukan dihapus) supaya bisa dihidupkan lagi
-    // tanpa menulis ulang registry; `enabled` dibaca dari satu kebijakan.
-    enabled: false,
-    disabledBy: 'APPROVAL_MODULE_ENABLED (lib/constants.js)',
-    files: ['modules/approvals/view.jsx']
-  },
-  {
     id: 'receivings',
     // t_31871b64 (Sprint 1, arahan DAT): label terlihat 'Purchase' ->
     // 'Pembelian'. id modul, permission, source, files TIDAK berubah.
@@ -88,8 +76,7 @@ export const modules = [
       'modules/receivings/purchaseLogic.js',
       'modules/receivings/purchaseSave.js',
       'modules/receivings/attachments.js',
-      'lib/purchaseNote.js',
-      'scripts/purchase-flow-test/run.py'
+      'lib/purchaseNote.js'
     ]
   },
   {
@@ -111,8 +98,7 @@ export const modules = [
       // penulis DB (3 aksi), dan banner React.
       'modules/handovers/logic.js',
       'modules/handovers/actions.js',
-      'modules/handovers/queue.jsx',
-      'scripts/handover-flow-test/run.py'
+      'modules/handovers/queue.jsx'
     ]
   },
   {
@@ -134,13 +120,6 @@ export const modules = [
 
   // --- Modul admin (folder masing-masing, sudah terpisah sejak awal) ---
   {
-    id: 'planning',
-    label: 'Budgeting',
-    adminOnly: true,
-    source: 'core',
-    files: ['components/Planning.js', 'migrations/2026-10-10_planning_closing.sql']
-  },
-  {
     id: 'project_finance',
     label: 'Project Finance',
     adminOnly: true,
@@ -153,36 +132,6 @@ export const modules = [
     adminOnly: true,
     source: 'core',
     files: ['components/Finance.js']
-  },
-  {
-    id: 'tukang_upah',
-    label: 'Upah Tukang',
-    adminOnly: true,
-    source: 'core',
-    files: ['components/TukangUpah.js']
-  },
-  {
-    // t_upah_kasbon (arahan DAT 24 Okt 2026): modul INPUT upah borongan,
-    // kasbon, dan totalan/slip tukang — pelengkap modul `tukang_upah` yang
-    // read-only (hasil sync Google Sheets). Sengaja id TERPISAH supaya
-    // modul sync lama tetap utuh sampai keputusan sumber data diambil
-    // (SPEC.md risiko #1: tabel tukang_* masih ditimpa sync).
-    // Tahap 1: prototipe DAT dijalankan apa adanya lewat iframe
-    // (/public/upah-kasbon-prototype.html) agar logika teruji 41/41 tidak
-    // berubah. Tahap 2: port React memakai logic.js yang sudah ada.
-    id: 'upah_kasbon',
-    label: 'Upah & Kasbon',
-    adminOnly: true,
-    source: 'core',
-    files: [
-      'modules/upah-kasbon/view.jsx',
-      'modules/upah-kasbon/logic.js',
-      'modules/upah-kasbon/store.js',
-      'modules/upah-kasbon/upah-kasbon.css',
-      'modules/upah-kasbon/README.md',
-      'modules/upah-kasbon/SPEC.md',
-      'public/upah-kasbon-prototype.html'
-    ]
   },
   {
     // RAB & BOQ (t_18564dce) — port modul DAT perhitungan-rab-otomatis-2.html.
@@ -206,8 +155,7 @@ export const modules = [
       'modules/rab-boq/pdf.js',
       'modules/rab-boq/csvExport.js',
       'modules/rab-boq/CreateProjectModal.jsx',
-      'modules/rab-boq/README.md',
-      'scripts/rab-boq-test/run.py'
+      'modules/rab-boq/README.md'
     ]
   },
   {
@@ -247,76 +195,10 @@ export const modules = [
       'modules/sales-invoice/README.md',
       'pages/api/sales-invoices.js',
       'docs/sales-invoice-contract.md',
-      'docs/report-t_fca26349.md',
-      'scripts/sales-invoice-test/run.py'
+      'docs/report-t_fca26349.md'
     ]
   },
   {
-    // Modul "Stok Workshop" (t_02e5f5fd) — READ-ONLY, admin-only.
-    // Halaman sendiri (source:'core', dirender pages/index.js) seperti
-    // RAB & BOQ & Invoice Penjualan: tampilannya kumpulan kartu ringkas,
-    // bukan tabel CRUD. TIDAK ada tabel DB baru, tidak ada penulisan:
-    // hanya membaca rows.materials (katalog master). Angka stok berasal
-    // dari materials.current_stock (ditulis RPC receive_to_warehouse) —
-    // TIDAK pernah diturunkan dari status PR/header, dan yang tidak ada
-    // ditandai "Tidak tersedia". Detail keterbatasan: modules/stock/logic.js.
-    id: 'stock',
-    label: 'Stok Workshop',
-    adminOnly: true,
-    source: 'core',
-    // t_da4a9ef8 (B3): menu digabung ke Material — lihat
-    // lib/constants.js STOCK_MENU_CONSOLIDATED. Komponen tetap ada dan tetap
-    // dirender di /__smoke (bukan stub): rute lama dialihkan, data tidak dihapus.
-    mergedInto: 'materials',
-    files: [
-      'modules/stock/view.jsx',
-      'modules/stock/logic.js',
-      'scripts/stock-view-test/run.py'
-    ]
-  },
-  {
-    // Modul "Perbandingan RAB vs RAP vs Aktual" (t_a5ba5f73) — READ-ONLY,
-    // admin-only. Halaman sendiri (source:'core', dirender pages/index.js)
-    // seperti RAB & BOQ & Stok Workshop. Tidak ada tabel DB baru, tidak ada
-    // penulisan: draft RAP hidup di memori halaman saja (React state), reset
-    // saat ganti proyek. Acuan RAB datang lewat prop (fixture/JSON) karena
-    // repo menyimpan RAB di memori halaman, bukan tabel boq_items; AKTUAL
-    // dibaca dari rows.receivings + rows.receiving_items. Aturan kejujuran:
-    // tidak ada aktual -> "Belum ada aktual" BUKAN Rp 0; pagu tidak dikirim
-    // -> "Pagu belum diketahui" BUKAN "aman"; yang dibandingkan nilai dasar
-    // baris (qty x harga), bukan grand total quotation yang sudah markup/PPN.
-    // Detail: modules/rap-compare/README.md.
-    //
-    // t_4f37cdd1 (arahan DAT): modul ini DIHILANGKAN dari navigasi lewat
-    // kebijakan terpusat (RAP_COMPARE_MODULE_ENABLED di lib/constants.js).
-    // Entri manifest TETAP ada (bukan dihapus) supaya reversible tanpa
-    // menulis ulang registry — pola sama seperti Approval OFF / labor_stock
-    // / marketing. `enabled` dibaca dari kebijakan, bukan angka mati di file.
-    id: 'rap_compare',
-    label: 'Perbandingan RAB/RAP/Aktual',
-    adminOnly: true,
-    source: 'core',
-    enabled: false,
-    disabledBy: 'RAP_COMPARE_MODULE_ENABLED (lib/constants.js)',
-    files: [
-      'modules/rap-compare/view.jsx',
-      'modules/rap-compare/logic.js',
-      'modules/rap-compare/README.md',
-      'scripts/rap-compare-test/run.py'
-    ]
-  },
-  {
-    // Modul "Customer CRM" (t_7253b859) — READ-ONLY, admin-only.
-    // Halaman sendiri (source:'core', dirender pages/index.js) seperti
-    // Stok Workshop & Perbandingan RAB/RAP/Aktual. TIDAK ada tabel DB baru,
-    // TIDAK ada RPC, TIDAK ada migrasi, TIDAK ada penulisan: customer dari
-    // form hidup sebagai DRAF memori halaman dan diberi label "Draf halaman".
-    // Sumber data = prop `customers` dari host (atau rows.customers); tidak
-    // dikirim -> capability 'unavailable' dengan panel penjelasan, BUKAN
-    // daftar kosong yang terlihat seperti bug. Kontak kosong = "Tidak
-    // tersedia" (bukan string kosong); hitungan relasi invoice yang tidak
-    // dikirim host = "tidak dikirim", BUKAN 0. Tidak ada customer contoh.
-    // Detail: modules/crm/README.md.
     id: 'crm',
     label: 'Customer CRM',
     adminOnly: true,
@@ -326,45 +208,7 @@ export const modules = [
       'modules/crm/customerPage.jsx',
       'modules/crm/selector.jsx',
       'modules/crm/logic.js',
-      'modules/crm/README.md',
-      'migrations/2026-10-24_sales_customers.sql',
-      'scripts/crm-tahap1-test/run.cjs',
-      'scripts/crm-test/run.py'
-    ]
-  },
-  {
-    // Modul "Actual Labor & Workshop Stock" (t_62e41e91) — READ-ONLY,
-    // admin-only. Halaman sendiri (source:'core', dirender pages/index.js)
-    // seperti Stok Workshop, Perbandingan RAB/RAP/Aktual, dan Customer CRM.
-    // TIDAK ada tabel DB baru, TIDAK ada RPC, TIDAK ada migrasi, TIDAK ada
-    // penulisan, dan formula finance TIDAK disentuh: halaman ini hanya
-    // menghadirkan dua ringkasan yang sudah ada di repo.
-    //   1) ACTUAL LABOR  — tukang_projects.total_upah (aktual, hasil sync
-    //      Google Sheets tim finance) dibandingkan dengan project_plans.
-    //      labor_cost (estimasi). Estimasi dan aktual TIDAK pernah
-    //      dijumlahkan/ditukar; sumber tidak dikirim -> panel penjelasan,
-    //      BUKAN angka 0; nilai tidak ada -> "Tidak tersedia".
-    //   2) WORKSHOP STOCK — ringkasan rows.materials (membaca kembali
-    //      modules/stock/logic.js supaya aturan "bukan 0" konsisten).
-    // Detail: modules/labor-stock/README.md.
-    //
-    // t_6a18a263 (arahan DAT, screenshot 21 Okt 2026): modul ini
-    // DIHILANGKAN dari navigasi lewat kebijakan terpusat
-    // (LABOR_STOCK_MODULE_ENABLED di lib/constants.js). Entri manifest
-    // TETAP ada (bukan dihapus) supaya reversible tanpa menulis ulang
-    // registry — pola sama seperti Approval OFF. `enabled` dibaca dari
-    // kebijakan, bukan dari angka mati di file ini.
-    id: 'labor_stock',
-    label: 'Actual Labor & Stok',
-    adminOnly: true,
-    source: 'core',
-    enabled: false,
-    disabledBy: 'LABOR_STOCK_MODULE_ENABLED (lib/constants.js)',
-    files: [
-      'modules/labor-stock/view.jsx',
-      'modules/labor-stock/logic.js',
-      'modules/labor-stock/README.md',
-      'scripts/labor-stock-test/run.py'
+      'modules/crm/README.md'
     ]
   },
   {
@@ -374,36 +218,6 @@ export const modules = [
     source: 'core',
     files: ['components/Settings.js']
   },
-  {
-    // Modul "Marketing / Lead Pipeline" (t_31a1a9f9) — READ-ONLY,
-    // admin-only. Halaman sendiri (source:'core', dirender pages/index.js)
-    // seperti Customer CRM dan Actual Labor & Stok: tampilannya papan
-    // tahap + filter + form draf, bukan CRUD generik.
-    // TIDAK ada tabel leads baru, TIDAK ada RPC, TIDAK ada migrasi, TIDAK
-    // ada penulisan DB, dan formula finance TIDAK disentuh. Lead dari
-    // form hidup sebagai draf memori halaman dan diberi label "Draf
-    // halaman". Lead dengan tahap yang tidak dikenali ditaruh di ember
-    // "Tahap tidak diketahui" — tidak dipaksa masuk New Lead.
-    // Detail: modules/marketing/README.md.
-    //
-    // t_6a18a263 (arahan DAT, screenshot 21 Okt 2026): modul ini
-    // DIHILANGKAN dari navigasi lewat kebijakan terpusat
-    // (MARKETING_MODULE_ENABLED di lib/constants.js). Entri manifest TETAP
-    // ada (reversible, tidak menulis ulang registry) — pola sama seperti
-    // Approval OFF. Tidak ada data customer/lead yang dihapus.
-    id: 'marketing',
-    label: 'Marketing / Lead Pipeline',
-    adminOnly: true,
-    source: 'core',
-    enabled: false,
-    disabledBy: 'MARKETING_MODULE_ENABLED (lib/constants.js)',
-    files: [
-      'modules/marketing/view.jsx',
-      'modules/marketing/logic.js',
-      'modules/marketing/README.md',
-      'scripts/marketing-test/run.py'
-    ]
-  }
 ]
 
 export const moduleById = Object.fromEntries(modules.map(m => [m.id, m]))

@@ -1,0 +1,130 @@
+import React, { useEffect, useMemo, useState } from 'react'
+import Head from 'next/head'
+import { useRouter } from 'next/router'
+import { AppShell, Button, Card, Icon } from '../components/ui'
+import { getSessionContext, signOut, subscribeAuthChange } from '../lib/v2/clientAuth'
+import FinancePanel from '../components/admin/FinancePanel'
+import UpahKasbonPanel from '../components/admin/UpahKasbonPanel'
+import BoqPanel from '../components/admin/BoqPanel'
+import InvoicesPanel from '../components/admin/InvoicesPanel'
+import CrmPanel from '../components/admin/CrmPanel'
+import SettingsPanel from '../components/admin/SettingsPanel'
+
+const ADMIN_MODULES = [
+  { id: 'finance', label: 'Finance & Project Finance', icon: 'finance', summary: 'Ringkasan keuangan perusahaan dan proyek, opening balance, biaya tambahan, dan closing proyek.' },
+  { id: 'upah_kasbon', label: 'Upah & Kasbon', icon: 'upah_kasbon', summary: 'Daftar tukang, pencatatan upah kotor, kasbon, potongan, dan saldo per tukang.' },
+  { id: 'boq', label: 'BOQ', icon: 'list', summary: 'Daftar dan penyusunan Bill of Quantities dalam format ringkas Rp (000) serta ekspor PDF.' },
+  { id: 'sales_invoice', label: 'Invoice Penjualan', icon: 'sales_invoice', summary: 'Invoice Noir & Kabineku: buat draf, terbitkan nomor, catat pembayaran, batal, dan unduh PDF.' },
+  { id: 'crm', label: 'Customer CRM', icon: 'crm', summary: 'Master data customer yang terhubung ke proyek dan invoice penjualan.' },
+  { id: 'settings', label: 'Settings & Token Bakpau', icon: 'settings', summary: 'Rotasi dan pencabutan token akses penuh Bakpau.' }
+]
+
+const ADMIN_MODULE_IDS = new Set(ADMIN_MODULES.map((m) => m.id))
+
+const ADMIN_VIEW_SLOTS = {
+  finance: FinancePanel,
+  upah_kasbon: UpahKasbonPanel,
+  boq: BoqPanel,
+  sales_invoice: InvoicesPanel,
+  crm: CrmPanel,
+  settings: SettingsPanel
+}
+
+export default function AdminPage() {
+  const router = useRouter()
+  const [auth, setAuth] = useState({ status: 'loading', context: null })
+  const [activeId, setActiveId] = useState('finance')
+  const [boqTab, setBoqTab] = useState('list')
+
+  useEffect(() => {
+    const tab = String(router.query?.tab || '')
+    if (ADMIN_MODULE_IDS.has(tab)) setActiveId(tab)
+  }, [router.query?.tab])
+
+  useEffect(() => {
+    let active = true
+    async function syncSession() {
+      const ctx = await getSessionContext()
+      if (!active) return
+      if (!ctx.configured) { setAuth({ status: 'unconfigured', context: ctx }); return }
+      if (!ctx.authenticated) {
+        setAuth({ status: 'unauthenticated', context: ctx })
+        router.replace('/login?next=/admin')
+        return
+      }
+      if (ctx.role !== 'admin') {
+        setAuth({ status: 'forbidden', context: ctx })
+        router.replace('/ops')
+        return
+      }
+      setAuth({ status: 'ready', context: ctx })
+    }
+    syncSession()
+    const unsubscribe = subscribeAuthChange(() => { syncSession() })
+    return () => { active = false; unsubscribe() }
+  }, [router])
+
+  const activeModule = useMemo(() => ADMIN_MODULES.find((m) => m.id === activeId) || ADMIN_MODULES[0], [activeId])
+  const navSections = useMemo(() => ([{ id: 'admin', label: 'Admin Suite', items: ADMIN_MODULES }]), [])
+  const ActivePanel = ADMIN_VIEW_SLOTS[activeModule.id]
+
+  async function handleLogout() {
+    await signOut()
+    router.replace('/login')
+  }
+
+  if (auth.status !== 'ready') {
+    const isForbidden = auth.status === 'forbidden'
+    const isUnconfigured = auth.status === 'unconfigured'
+    return (
+      <>
+        <Head><title>Admin - Noir Living Purchasing</title></Head>
+        <main style={{ minHeight: '100vh', background: 'var(--bg-app)', display: 'grid', placeItems: 'center', padding: 'var(--space-4, 16px)' }}>
+          <Card
+            title={isForbidden ? 'Akses Ditolak' : (isUnconfigured ? 'Konfigurasi Diperlukan' : undefined)}
+            subtitle={isForbidden ? 'Halaman ini khusus Admin. Mengalihkan ke Operasional...' : (isUnconfigured ? auth.context?.error : undefined)}
+            padding="lg"
+          >
+            {isForbidden ? (
+              <Button variant="primary" onClick={() => router.replace('/ops')}>Buka Operasional (/ops)</Button>
+            ) : isUnconfigured ? (
+              <Button variant="primary" onClick={() => router.push('/login')}>Ke Halaman Login</Button>
+            ) : (
+              <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2, 8px)', color: 'var(--text-body)' }}>
+                <Icon name="loader" size={18} />
+                <span>{auth.status === 'unauthenticated' ? 'Mengalihkan ke halaman masuk...' : 'Memverifikasi akses admin...'}</span>
+              </div>
+            )}
+          </Card>
+        </main>
+      </>
+    )
+  }
+
+  const ctx = auth.context
+
+  return (
+    <>
+      <Head><title>{activeModule.label} - Admin Purchasing</title></Head>
+      <AppShell
+        brand={{ mark: 'NL', name: 'NOIR LIVING', product: 'Admin Suite' }}
+        sections={navSections}
+        activeId={activeModule.id}
+        onNavigate={(id) => setActiveId(id)}
+        account={{
+          name: ctx.profile?.fullName || ctx.user?.email || 'Admin',
+          email: ctx.user?.email || '',
+          roleLabel: 'Admin',
+          isAdmin: true
+        }}
+        onLogout={handleLogout}
+        pageTitle={activeModule.label}
+        pageSubtitle={activeModule.summary}
+        pageActions={<Button variant="secondary" size="sm" onClick={() => router.push('/ops')}>Workspace Operasional</Button>}
+        sidebarFooter={<Button variant="secondary" size="sm" fullWidth onClick={() => router.push('/ops')}>Buka Operasional (/ops)</Button>}
+      >
+        <ActivePanel moduleMeta={activeModule} boqTab={boqTab} onBoqTabChange={setBoqTab} onNavigate={setActiveId} />
+      </AppShell>
+    </>
+  )
+}

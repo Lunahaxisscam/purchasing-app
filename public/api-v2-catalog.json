@@ -1,0 +1,167 @@
+{
+  "catalogVersion": "1.0.0",
+  "apiVersion": "v2",
+  "basePath": "/api/v2",
+  "auth": {
+    "business": ["admin", "bakpau"],
+    "operator": {"modules": ["projects", "vendors", "materials", "purchase-requests", "purchases", "handovers"], "projectMethods": ["GET", "POST", "PATCH"], "projectWritesRequireStatus": "ACTIVE"},
+    "tokenManagement": ["admin"],
+    "human": {"header": "Authorization", "format": "Bearer <session-access-token>", "auditActorType": "human"},
+    "bakpau": {"header": "x-bakpau-token", "format": "<token>", "bearerAlternative": "Bearer <token>", "scope": "full_access", "maxActiveTokens": 1, "auditActorType": "ai_agent"},
+    "multipleCredentials": "INVALID_REQUEST"
+  },
+  "headers": {
+    "Content-Type": {"jsonBody": "application/json"},
+    "Idempotency-Key": {"requiredFor": ["POST", "PATCH", "DELETE"], "maxLength": 255, "scope": ["actor_type", "actor_id"], "fingerprint": ["method", "path", "sorted_query", "canonical_body"], "conflictCode": "IDEMPOTENCY_CONFLICT"}
+  },
+  "responses": {
+    "success": {"ok": true, "data": "operation result", "error": null},
+    "failure": {"ok": false, "data": null, "error": {"code": "STABLE_CODE", "message": "human-readable text"}},
+    "list": {"dataKeys": ["items", "next_cursor"], "query": ["limit", "cursor"], "defaultLimit": 50, "maxLimit": 200, "terminalCursor": null, "order": ["created_at DESC", "id DESC"]},
+    "binarySuccess": {"mediaType": "application/pdf", "contentDisposition": "attachment"},
+    "httpStatus": {
+      "200": ["success"], "201": ["created"],
+      "400": ["INVALID_REQUEST", "IDEMPOTENCY_KEY_REQUIRED"],
+      "401": ["UNAUTHENTICATED", "TOKEN_REVOKED"], "403": ["FORBIDDEN"],
+      "404": ["NOT_FOUND"], "405": ["METHOD_NOT_ALLOWED"],
+      "409": ["CONFLICT", "INVALID_STATE", "IDEMPOTENCY_CONFLICT", "REQUEST_IN_PROGRESS"],
+      "415": ["UNSUPPORTED_MEDIA_TYPE"], "422": ["VALIDATION_FAILED"],
+      "429": ["RATE_LIMITED"], "500": ["INTERNAL_ERROR"], "503": ["UNAVAILABLE"]
+    }
+  },
+  "types": {"id": "UUID", "date": "YYYY-MM-DD", "timestamp": "ISO 8601 with timezone", "money": "decimal string in IDR", "quantity": "decimal string in the material or work unit"},
+  "enums": {
+    "projectStatus": ["ACTIVE", "DONE"],
+    "requestStatus": ["OPEN", "PARTIAL", "FULFILLED", "CANCELLED"],
+    "purchaseAllocation": ["project", "warehouse_stock"],
+    "purchasePaymentStatus": ["UNPAID", "PARTIAL", "PAID"],
+    "stockMovementType": ["IN_PURCHASE", "OUT_HANDOVER", "ADJUSTMENT", "OPENING_BALANCE"],
+    "wageType": ["BORONGAN", "HARIAN"],
+    "kasbonEntryType": ["KASBON", "POTONGAN", "PELUNASAN"],
+    "boqStatus": ["DRAFT", "SENT", "APPROVED", "CANCELLED"],
+    "invoiceBrand": ["NOIR", "KABINEKU"],
+    "invoiceStatus": ["DRAFT", "TERBIT", "TERBAYAR", "BATAL"]
+  },
+  "modules": {
+    "projects": [
+      {"method":"GET","path":"/projects","operationId":"listProjects","filters":["status","customer_id","code","search"],"success":200},
+      {"method":"POST","path":"/projects","operationId":"createProject","required":["code","name"],"optional":["customer_id","contract_value","notes"],"success":201},
+      {"method":"GET","path":"/projects/{id}","operationId":"getProject","success":200},
+      {"method":"PATCH","path":"/projects/{id}","operationId":"updateProject","optional":["name","customer_id","contract_value","notes","status"],"enum":{"status":["ACTIVE"]},"success":200}
+    ],
+    "customers": [
+      {"method":"GET","path":"/customers","operationId":"listCustomers","filters":["name","search","is_active"],"success":200},
+      {"method":"POST","path":"/customers","operationId":"createCustomer","required":["name"],"optional":["contact_name","phone","email","address","notes"],"success":201},
+      {"method":"GET","path":"/customers/{id}","operationId":"getCustomer","success":200},
+      {"method":"PATCH","path":"/customers/{id}","operationId":"updateCustomer","optional":["name","contact_name","phone","email","address","notes"],"success":200},
+      {"method":"DELETE","path":"/customers/{id}","operationId":"disableCustomer","success":200}
+    ],
+    "vendors": [
+      {"method":"GET","path":"/vendors","operationId":"listVendors","filters":["name","search","is_active","active"],"success":200},
+      {"method":"POST","path":"/vendors","operationId":"createVendor","required":["name"],"optional":["contact_name","phone","email","address","bank_name","bank_account_number","bank_account_holder","is_active","notes"],"success":201},
+      {"method":"GET","path":"/vendors/{id}","operationId":"getVendor","success":200},
+      {"method":"PATCH","path":"/vendors/{id}","operationId":"updateVendor","optional":["name","contact_name","phone","email","address","bank_name","bank_account_number","bank_account_holder","is_active","notes"],"success":200},
+      {"method":"DELETE","path":"/vendors/{id}","operationId":"disableVendor","success":200}
+    ],
+    "materials": [
+      {"method":"GET","path":"/materials","operationId":"listMaterials","filters":["sku","name","search","category"],"success":200},
+      {"method":"POST","path":"/materials","operationId":"createMaterial","required":["name","unit"],"optional":["sku","category","reference_price"],"success":201},
+      {"method":"GET","path":"/materials/{id}","operationId":"getMaterial","includes":["stock_movements (20 most recent)"],"success":200},
+      {"method":"PATCH","path":"/materials/{id}","operationId":"updateMaterial","optional":["name","sku","category","reference_price"],"success":200},
+      {"method":"GET","path":"/materials/{id}/stock-movements","operationId":"listStockMovements","success":200}
+    ],
+    "purchase-requests": [
+      {"method":"GET","path":"/purchase-requests","operationId":"listPurchaseRequests","filters":["project_id","status","request_ref"],"success":200},
+      {"method":"POST","path":"/purchase-requests","operationId":"createPurchaseRequest","required":["request_ref","items"],"optional":["project_id","notes"],"itemsSchema":"requestItem","success":201},
+      {"method":"GET","path":"/purchase-requests/{id}","operationId":"getPurchaseRequest","success":200},
+      {"method":"PATCH","path":"/purchase-requests/{id}","operationId":"updateOpenPurchaseRequest","optional":["notes","items","status","reason"],"enum":{"status":["CANCELLED"]},"itemsSchema":"requestItem","success":200},
+      {"method":"POST","path":"/purchase-requests/{id}/cancel","operationId":"cancelPurchaseRequest","required":["reason"],"success":200}
+    ],
+    "purchases": [
+      {"method":"GET","path":"/purchases","operationId":"listPurchases","filters":["project_id","vendor_id","purchase_request_id","allocation_type","status","payment_status","purchase_ref"],"success":200},
+      {"method":"POST","path":"/purchases","operationId":"createPurchase","required":["purchase_ref","vendor_id","allocation_type","purchase_date","items"],"optional":["purchase_request_id","project_id","shipping_cost","extra_cost","payment_status","receipt_path","notes"],"itemsSchema":"purchaseItem","success":201},
+      {"method":"GET","path":"/purchases/{id}","operationId":"getPurchase","success":200},
+      {"method":"POST","path":"/purchases/{id}/void","operationId":"voidPurchase","required":["reason"],"success":200}
+    ],
+    "handovers": [
+      {"method":"GET","path":"/handovers","operationId":"listHandovers","filters":["project_id","handover_ref"],"success":200},
+      {"method":"POST","path":"/handovers","operationId":"createHandover","required":["handover_ref","project_id","recipient_name","items"],"optional":["notes"],"itemsSchema":"handoverItem","success":201},
+      {"method":"GET","path":"/handovers/{id}","operationId":"getHandover","success":200},
+      {"method":"POST","path":"/handovers/{id}/confirm","operationId":"confirmHandover","required":["proof_path"],"success":200}
+    ],
+    "finance": [
+      {"method":"GET","path":"/finance","operationId":"listProjectFinance","filters":["status","project_id"],"order":["project_id ASC"],"success":200},
+      {"method":"GET","path":"/finance/summary","operationId":"listProjectFinanceAlias","aliasFor":"listProjectFinance","filters":["status","project_id"],"order":["project_id ASC"],"success":200},
+      {"method":"POST","path":"/finance/opening-balances","operationId":"createFinanceOpeningBalanceByBody","required":["project_id","cutoff_date","material_cost","labor_cost","other_cost"],"optional":["notes"],"success":201},
+      {"method":"POST","path":"/finance/extra-costs","operationId":"createProjectExtraCostByBody","required":["project_id","cost_date","amount","description"],"optional":["receipt_path"],"success":201},
+      {"method":"GET","path":"/finance/projects/{id}","operationId":"getProjectFinance","success":200},
+      {"method":"GET","path":"/finance/projects/{id}/opening-balance","operationId":"getFinanceOpeningBalance","success":200},
+      {"method":"POST","path":"/finance/projects/{id}/opening-balance","operationId":"createFinanceOpeningBalance","required":["cutoff_date","material_cost","labor_cost","other_cost"],"optional":["notes"],"success":201},
+      {"method":"POST","path":"/finance/projects/{id}/extra-costs","operationId":"createProjectExtraCost","required":["cost_date","amount","description"],"optional":["receipt_path"],"success":201},
+      {"method":"GET","path":"/finance/projects/{id}/closing","operationId":"getProjectClosing","success":200},
+      {"method":"POST","path":"/finance/projects/{id}/closing","operationId":"closeProject","optional":["notes"],"success":201},
+      {"method":"POST","path":"/finance/projects/{id}/close","operationId":"closeProjectAlias","aliasFor":"closeProject","optional":["notes"],"success":201}
+    ],
+    "upah": [
+      {"method":"GET","path":"/upah/workers","operationId":"listWorkers","filters":["full_name","is_active"],"order":["full_name ASC","id ASC"],"success":200},
+      {"method":"POST","path":"/upah/workers","operationId":"createWorker","required":["full_name"],"optional":["phone","is_active","notes"],"success":201},
+      {"method":"GET","path":"/upah","operationId":"listWageEntries","filters":["project_id","worker_id"],"success":200},
+      {"method":"POST","path":"/upah","operationId":"createWageEntry","required":["project_id","worker_id","work_date","wage_type","amount"],"optional":["notes"],"success":201}
+    ],
+    "kasbon": [
+      {"method":"GET","path":"/kasbon","operationId":"listKasbonEntries","filters":["project_id","worker_id","entry_type"],"success":200},
+      {"method":"POST","path":"/kasbon","operationId":"recordKasbonEntry","required":["worker_id","entry_date","entry_type","amount"],"optional":["project_id","upah_entry_id","notes"],"success":201},
+      {"method":"GET","path":"/kasbon/balances","operationId":"listKasbonBalances","filters":["worker_id","open"],"order":["worker_id ASC"],"success":200}
+    ],
+    "boqs": [
+      {"method":"GET","path":"/boqs","operationId":"listBoqs","filters":["project_id","status"],"success":200},
+      {"method":"POST","path":"/boqs","operationId":"createBoq","required":["boq_ref","project_id","title","items"],"optional":["notes"],"itemsSchema":"boqItem","success":201},
+      {"method":"GET","path":"/boqs/{id}","operationId":"getBoq","success":200},
+      {"method":"PATCH","path":"/boqs/{id}","operationId":"updateBoq","optional":["title","items","notes"],"itemsSchema":"boqItem","success":200},
+      {"method":"GET","path":"/boqs/{id}/pdf","operationId":"exportBoqPdf","success":200,"mediaType":"application/pdf"}
+    ],
+    "invoices": [
+      {"method":"GET","path":"/invoices","operationId":"listInvoices","filters":["brand","project_id","customer_id","status"],"success":200},
+      {"method":"POST","path":"/invoices","operationId":"createInvoiceDraft","required":["brand","customer_id","items"],"optional":["project_id","due_date","installments","notes"],"itemsSchema":"invoiceItem","success":201},
+      {"method":"GET","path":"/invoices/{id}","operationId":"getInvoice","success":200},
+      {"method":"PATCH","path":"/invoices/{id}","operationId":"updateInvoiceDraft","optional":["customer_id","project_id","due_date","items","installments","notes"],"itemsSchema":"invoiceItem","success":200},
+      {"method":"POST","path":"/invoices/{id}/issue","operationId":"issueInvoice","success":200},
+      {"method":"POST","path":"/invoices/{id}/pay","operationId":"recordInvoicePayment","required":["amount"],"optional":["payment_ref","proof_path","paid_at","notes"],"atLeastOneRequired":["payment_ref","proof_path"],"success":200},
+      {"method":"POST","path":"/invoices/{id}/cancel","operationId":"cancelInvoice","success":200},
+      {"method":"GET","path":"/invoices/{id}/pdf","operationId":"exportInvoicePdf","success":200,"mediaType":"application/pdf"}
+    ],
+    "api-tokens": [
+      {"method":"GET","path":"/api-tokens","operationId":"listApiTokens","access":"tokenManagement","success":200},
+      {"method":"POST","path":"/api-tokens","operationId":"issueApiToken","access":"tokenManagement","required":["name"],"success":201,"secretFields":["token"]},
+      {"method":"POST","path":"/api-tokens/rotate","operationId":"rotateApiToken","aliasFor":"issueApiToken","access":"tokenManagement","required":["name"],"success":201,"secretFields":["token"]},
+      {"method":"POST","path":"/api-tokens/{id}/revoke","operationId":"revokeApiToken","access":"tokenManagement","success":200}
+    ]
+  },
+  "itemSchemas": {
+    "requestItem": {"required":["material_id","qty"],"optional":["notes"]},
+    "purchaseItem": {"required":["material_id","qty","unit_price"],"optional":["purchase_request_item_id"]},
+    "handoverItem": {"required":["material_id","qty"],"oneOfRequired":[["project_purchase_item_id"],["warehouse_unit_cost"]]},
+    "boqItem": {"required":["description","qty","unit","unit_price"]},
+    "invoiceItem": {"required":["description","qty","unit_price"]}
+  },
+  "fieldEnums": {
+    "projects.status": "projectStatus", "purchase-requests.status": "requestStatus",
+    "purchases.allocation_type": "purchaseAllocation", "purchases.payment_status": "purchasePaymentStatus",
+    "materials.stock-movements.movement_type": "stockMovementType", "upah.wage_type": "wageType",
+    "kasbon.entry_type": "kasbonEntryType", "boqs.status": "boqStatus",
+    "invoices.brand": "invoiceBrand", "invoices.status": "invoiceStatus"
+  },
+  "rules": {
+    "directPurchase": {"purchase_request_id": null, "purchase_request_item_id": null},
+    "projectPurchase": {"allocation_type": "project", "project_id": "required"},
+    "warehousePurchase": {"allocation_type": "warehouse_stock", "project_id": null},
+    "linkedPurchase": {"requires_matching_allocation": true, "requires_linked_request_items": true},
+    "stock": {"balanceField": "current_stock", "balanceWritable": false, "warehousePurchaseAddsStock": true, "warehouseHandoverConfirmationSubtractsStock": true, "negativeStockAllowed": false},
+    "financeOpening": {"cutoffInclusive": true, "categories": {"material_cost":"MATERIAL", "labor_cost":"UPAH", "other_cost":"EXTRA"}},
+    "financialClosing": {"from": "ACTIVE", "to": "DONE", "recomputeOnServer": true},
+    "invoiceTransitions": {"DRAFT": ["TERBIT", "BATAL"], "TERBIT": ["TERBAYAR", "BATAL"], "TERBAYAR": [], "BATAL": []},
+    "invoiceInstallment": {"required": ["label", "amount"], "optional": ["due_date"]},
+    "idempotencyReplay": {"sameRequest": "original HTTP status and body", "secretRedactedOnReplay": ["issueApiToken","rotateApiToken"]},
+    "audit": {"writes": true, "includesActorAndRecord": true, "redactCredentials": true}
+  }
+}

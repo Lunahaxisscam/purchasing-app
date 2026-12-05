@@ -1,0 +1,86 @@
+/* FormField CSS Module (Noir Sage v0.2) */
+
+.field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+}
+
+.fieldLabel {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--charcoal-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.requiredMark {
+  color: var(--danger-ink);
+}
+
+.control {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border-control);
+  background: var(--card-bg);
+  color: var(--charcoal-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  line-height: 1.45;
+  transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
+}
+
+.controlTextarea {
+  min-height: 92px;
+  resize: vertical;
+}
+
+.control:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px var(--focus-halo);
+}
+
+.controlInvalid {
+  border-color: var(--danger-ink);
+  border-width: 1.5px;
+}
+
+.controlInvalid:focus-visible {
+  outline-color: var(--danger-ink);
+  border-color: var(--danger-ink);
+  box-shadow: 0 0 0 4px var(--danger-halo);
+}
+
+.control:disabled,
+.control[readonly] {
+  background: var(--bg-app);
+  color: var(--text-body);
+  cursor: not-allowed;
+}
+
+.fieldHint {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.fieldError {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--danger-ink);
+}
+
+@media (max-width: 1024px) {
+  .control {
+    font-size: 1rem;
+  }
+}

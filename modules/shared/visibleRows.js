@@ -14,7 +14,7 @@
 //      baris tetap ada di memori, hanya yang terlihat yang dibatasi.
 //   3. Default 10 untuk desktop & mobile; pindah modul / filter / search /
 //      sort me-reset ke 10 (dilakukan shell lewat useEffect).
-//   4. Tidak menyentuh modul finance/custom (Planning, Finance, dll) yang
+//   4. Tidak menyentuh modul finance/custom yang
 //      punya layout sendiri di luar shell ModuleView.
 // ============================================================
 
@@ -25,7 +25,6 @@ export const PAGINATED_MODULE_PAGES = [
   'vendors',
   'materials',
   'requests',
-  'approvals',
   'handovers'
 ]
 

@@ -241,8 +241,8 @@ Rincian kontrak: `docs/receiving-events-contract.md`.
 
 ## Smoke test
 
-`pages/__smoke.js` merender SEMUA modul (desktop + mobile + form) dengan data mock —
-tanpa koneksi database. Jalankan `npm run build`; error render akan menggagalkan build.
+`pages/__smoke.js` merender modul dengan data mock tanpa koneksi database.
+Jalankan `npm run smoke`; error render akan menggagalkan build.
 Halaman ini berguna sebagai regression harness saat memecah modul lebih lanjut.
 
 ## Fase berikutnya (belum dikerjakan)
@@ -259,7 +259,7 @@ Halaman ini berguna sebagai regression harness saat memecah modul lebih lanjut.
   registry, shared helpers & dispatcher. Diaudit Brooklyn; 6 temuan diperbaiki.
 - **Fase 2 (selesai):** ekstraksi logika `save()` ke `modules/<modul>/save.js`
   + `shared/saveHelpers.js` + `shared/saveDispatcher.js`. Shell `CreateModal.js`
-  kini 251 baris, murni state form + ctx. Diverifikasi 44 test mock (npm run test:save).
+  kini 251 baris, murni state form + ctx.
 
 ## Test
 
@@ -267,4 +267,3 @@ Halaman ini berguna sebagai regression harness saat memecah modul lebih lanjut.
 |---|---|
 | `npm run build` | Build produksi (rute /__smoke = 404) |
 | `npm run smoke` | Build + render semua modul dengan data mock (ENABLE_SMOKE=1) |
-| `npm run test:save` | 44 test logika save per modul (mock Supabase, tanpa DB) |

@@ -9,10 +9,6 @@ import { sortRows } from '../modules/shared/sortRows'
 import {
   PAGE_SIZE, limitRows, shownLabel
 } from '../modules/shared/visibleRows'
-// t_50b783de (Approval OFF): guard lapis kedua di shell modul. Kalau ada
-// pemanggil lain (smoke/uji/state lama) yang memaksa page='approvals', tabel
-// approval TIDAK dirender — fallback aman, bukan sekadar menu disembunyikan.
-import { isApprovalEnabled, APPROVAL_OFF_MESSAGE } from '../lib/constants'
 import { renderGenericCell } from '../modules/shared/renderGenericCell'
 // t_27e26b0e: Export Data Material (CSV & PDF) — modul-terisolasi.
 import { MaterialExportButtons } from '../modules/materials/export'
@@ -43,7 +39,7 @@ import {
 // Shell ini hanya perlu disentuh bila mengubah kontrak bersama (mis. prop baru
 // dari pages/index.js) — perubahan itu harus lewat Tech Lead (docs/owners.md).
 // ============================================================
-export default function Module({ page, rows, allProjects, allMaterials = [], allPrItems = [], allReceivingItems = [], allRequests = [], allReceivings = [], allVendors = [], refresh, say, onStatusChange, onReceivingStatusChange, onMoveToWarehouse, onSendToTukang, onMarkHandoverDelivered, onDecideApproval, onReviseApproval, onApproveItem, onFinishPr, onCloseRemaining, onMarkPrItemOrdered, onDelete, setPage, projectTab: projectTabProp = 'active' }) {
+export default function Module({ page, rows, allProjects, allMaterials = [], allPrItems = [], allReceivingItems = [], allRequests = [], allReceivings = [], allVendors = [], refresh, say, onStatusChange, onReceivingStatusChange, onMoveToWarehouse, onSendToTukang, onMarkHandoverDelivered, onFinishPr, onCloseRemaining, onDelete, setPage, projectTab: projectTabProp = 'active' }) {
   const [open, setOpen] = useState(false)
   const [createMode, setCreateMode] = useState('standard')
   const [projectFilter, setProjectFilter] = useState('active')
@@ -54,16 +50,10 @@ export default function Module({ page, rows, allProjects, allMaterials = [], all
   const [projectTab, setProjectTab] = useState(projectTabProp)
   const [receivingFilter, setReceivingFilter] = useState('all')
   const [prFilter, setPrFilter] = useState('all')
-  // Antrean Approval default "Menunggu" (PENDING) — arahan DAT (t_0a35264f):
-  // modul Approval yang baru dibuka TIDAK lagi menampilkan riwayat APPROVED
-  // lebih dulu. Riwayat (Disetujui/Revisi/Ditolak/Semua) tetap bisa dibuka
-  // eksplisit lewat tab-nya masing-masing.
-  const [approvalFilter, setApprovalFilter] = useState('PENDING')
   const [materialFilter, setMaterialFilter] = useState('all')
   const [vendorFilter, setVendorFilter] = useState('all')
   const [handoverFilter, setHandoverFilter] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
-  const [expandedApproval, setExpandedApproval] = useState(null)
   // Panel legacy "Langkah 1 — Cek Fisik" DIHAPUS (t_5196b689): penggantinya
   // state receiptRow — baris Purchase yang form Terima Barang-nya dibuka.
   // null = modal tertutup. Tidak ada state perluasan receiving lagi.
@@ -143,10 +133,6 @@ export default function Module({ page, rows, allProjects, allMaterials = [], all
 
   const [openNoteId, setOpenNoteId] = useState(null)
   const [editRow, setEditRow] = useState(null)
-  // Drawer detail Approval (t_ff02257a S1): id approval yang drawer-nya
-  // terbuka (null = tutup). Dirender via renderModuleModal → portal document.
-  // Keputusan tetap di baris/kartu daftar — drawer hanya baca.
-  const [approvalDetailId, setApprovalDetailId] = useState(null)
   const [sortKey, setSortKey] = useState(null)
   const [sortDir, setSortDir] = useState('asc')
   // Arahan DAT (t_cf05c96f): daftar modul jangan panjang ke bawah — default
@@ -172,19 +158,13 @@ export default function Module({ page, rows, allProjects, allMaterials = [], all
     setExpandedAcuan(null)
     setAcuanForm(null)
     setAcuanFormError('')
-    // Arahan DAT (t_0a35264f): setiap pindah modul lalu masuk/buka ulang
-    // Approval, antrean SELALU kembali ke "Menunggu" (PENDING) — bukan filter
-    // terakhir yang dipakai. Modul lain mempertahankan filter terakhirnya.
-    if (page === 'approvals') setApprovalFilter('PENDING')
-    // Drawer detail approval tidak bocor antar modul (t_ff02257a S1).
-    setApprovalDetailId(null)
   }, [page])
 
   // Arahan DAT (t_cf05c96f): limit kembali ke 10 setiap kali filter tab /
   // pencarian / urutan berubah — pengguna selalu mulai dari potongan awal.
   useEffect(() => {
     setListLimit(PAGE_SIZE)
-  }, [projectFilter, receivingFilter, prFilter, approvalFilter, materialFilter, vendorFilter, handoverFilter, projectTab, searchQuery, sortKey, sortDir])
+  }, [projectFilter, receivingFilter, prFilter, materialFilter, vendorFilter, handoverFilter, projectTab, searchQuery, sortKey, sortDir])
 
   function toggleSort(key) {
     if (sortKey === key) setSortDir(d => (d === 'asc' ? 'desc' : 'asc'))
@@ -199,7 +179,7 @@ export default function Module({ page, rows, allProjects, allMaterials = [], all
   const displayRows = useMemo(() => {
     let list = filterRows({
       page, rows, allProjects,
-      projectFilter, receivingFilter, prFilter, approvalFilter,
+      projectFilter, receivingFilter, prFilter,
       materialFilter, vendorFilter, handoverFilter,
       projectTab
     })
@@ -213,12 +193,11 @@ export default function Module({ page, rows, allProjects, allMaterials = [], all
 
     return sortRows(list, {
       sortKey, sortDir, page,
-      requestItemRows: H.requestItemRows,
-      approvalItemQtys: H.approvalItemQtys
+      requestItemRows: H.requestItemRows
     })
   }, [
     page, rows, allProjects,
-    projectFilter, receivingFilter, prFilter, approvalFilter,
+    projectFilter, receivingFilter, prFilter,
     materialFilter, vendorFilter, handoverFilter,
     projectTab,
     searchQuery, sortKey, sortDir, H
@@ -235,12 +214,7 @@ export default function Module({ page, rows, allProjects, allMaterials = [], all
   const columns = headersFor(page, displayRows)
   const hasDeleteAction = ['vendors', 'materials', 'requests', 'handovers', 'projects', 'past_projects'].includes(page)
 
-  // Empty state jelas per konteks — arahan DAT (t_0a35264f): antrean Approval
-  // "Menunggu" yang kosong TIDAK boleh fallback menampilkan data APPROVED;
-  // tampilkan pesan tegas bahwa tidak ada yang perlu disetujui.
-  const emptyMessage = page === 'approvals' && approvalFilter === 'PENDING'
-    ? 'Tidak ada pengajuan yang perlu disetujui.'
-    : 'Belum ada data.'
+  const emptyMessage = 'Belum ada data.'
 
   // Konteks bersama untuk semua modul: helper, state UI, dan callback halaman.
   // Modul TIDAK boleh menambah/mengubah isi ctx — kontrak ini dijaga Tech Lead.
@@ -259,16 +233,11 @@ export default function Module({ page, rows, allProjects, allMaterials = [], all
     projectTab, setProjectTab,
     receivingFilter, setReceivingFilter,
     prFilter, setPrFilter,
-    approvalFilter, setApprovalFilter,
     materialFilter, setMaterialFilter,
     vendorFilter, setVendorFilter,
     handoverFilter, setHandoverFilter,
     listLimit, setListLimit,
     openNoteId, setOpenNoteId,
-    // Drawer detail Approval (t_ff02257a S1): state dibuka-tutup via hook
-    // receiptForm modul; dirender sebagai portal di luar tabel.
-    approvalDetailId, setApprovalDetailId,
-    expandedApproval, setExpandedApproval,
     // Form Terima Barang (t_5196b689): baris Purchase terpilih + penutup.
     receiptRow, setReceiptRow,
     // Acuan harga material (t_090127ad): state expand + prototype form manual.
@@ -282,26 +251,7 @@ export default function Module({ page, rows, allProjects, allMaterials = [], all
     toggleSort, sortKey, sortDir,
     setEditRow,
     onStatusChange, onReceivingStatusChange, onMoveToWarehouse, onSendToTukang,
-    onMarkHandoverDelivered, onDecideApproval, onReviseApproval, onApproveItem,
-    onFinishPr, onCloseRemaining, onMarkPrItemOrdered, onDelete, setPage
-  }
-
-  // t_50b783de: fallback aman bila modul Approval dimatikan tetapi shell ini
-  // dipanggil dengan page='approvals' (mis. rute lama/stub). Tidak ada tabel,
-  // tidak ada tombol keputusan, tidak ada query — hanya penjelasan.
-  if (page === 'approvals' && !isApprovalEnabled()) {
-    return (
-      <div className={styles.opsContainer || 'ops-container'}>
-        <div className="panel empty" role="status" data-testid="approval-off-fallback">
-          <h2 style={{ marginTop: 0 }}>Modul Approval dinonaktifkan sementara</h2>
-          <p style={{ maxWidth: '640px', lineHeight: 1.6 }}>{APPROVAL_OFF_MESSAGE}</p>
-          <p style={{ maxWidth: '640px', lineHeight: 1.6 }}>
-            Klik <b>Submit</b> di Purchase Request. Jika sudah siap dibeli, klik <b>Teruskan ke Pembelian</b>.
-            Riwayat approval lama tetap tersimpan.
-          </p>
-        </div>
-      </div>
-    )
+    onMarkHandoverDelivered, onFinishPr, onCloseRemaining, onDelete, setPage
   }
 
   return (
@@ -413,8 +363,8 @@ export default function Module({ page, rows, allProjects, allMaterials = [], all
                   {sortKey === h ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''}
                 </th>
               ))}
-              {(hasDeleteAction || page === 'approvals') && (
-                <th style={{ width: page === 'approvals' ? '11%' : (page === 'requests' ? '5%' : '8%'), textAlign: 'center' }}>Aksi</th>
+              {hasDeleteAction && (
+                <th style={{ width: page === 'requests' ? '5%' : '8%', textAlign: 'center' }}>Aksi</th>
               )}
             </tr>
           </thead>
@@ -447,7 +397,7 @@ export default function Module({ page, rows, allProjects, allMaterials = [], all
               )})
             ) : (
               <tr>
-                <td colSpan={columns.length + (hasDeleteAction || page === 'approvals' ? 1 : 0)} className="empty">
+                <td colSpan={columns.length + (hasDeleteAction ? 1 : 0)} className="empty">
                   {emptyMessage}
                 </td>
               </tr>

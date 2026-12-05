@@ -8,18 +8,7 @@ import Module from '../components/ModuleView'
 import Create from '../components/CreateModal'
 import PurchasePage from '../modules/receivings/page'
 import SalesInvoiceModule from '../modules/sales-invoice/view'
-// t_35cd0354 (integrasi): modul Bit Dev yang kini ter-wire — dirender di
-// smoke build supaya error render tertangkap saat build, bukan saat dibuka
-// user. Semua read-only dan tanpa query Supabase tambahan.
-import RapCompareModule from '../modules/rap-compare/view'
-import StockModule from '../modules/stock/view'
 import CrmModule from '../modules/crm/view'
-// t_6a18a263 (arahan DAT): modul Actual Labor & Stok dinonaktifkan dari
-// navigasi. Import-nya DIHAPUS dari smoke (bukan disembunyikan) supaya
-// build benar-benar tidak lagi memasang komponen itu; kode modul tetap
-// utuh di modules/labor-stock/ dan bisa dihidupkan lagi dari
-// lib/constants.js.
-
 // ------------------------------------------------------------
 // GUARD PRODUKSI (temuan audit Brooklyn #A.2):
 // Halaman ini HANYA dirender bila ENABLE_SMOKE=1. Tanpa env var itu
@@ -60,9 +49,6 @@ const mock = {
     // pemenuhan ter-render di SSR tanpa error. r2 di atas (SUBMITTED tanpa
     // penanda) adalah legacy dan HARUS tetap tampil sebagai "Submitted lama".
     { id: 'r3', pr_number: 'PR-003', project_name: '[99] Baroni', project_id: 'p1', title: 'Kebutuhan Tukang', status: 'SUBMITTED', priority: 'NORMAL', notes: 'Kebutuhan rangka\n[Jalur: LEAN]', materials_summary: '2 Lembar Triplek', created_at: '2026-10-04T00:00:00Z' }
-  ],
-  approvals: [
-    { id: 'a1', pr_number: 'PR-001', project_name: '[99] Baroni', title: 'Material dinding', purchase_request_id: 'r1', step_number: 1, status: 'PENDING', note: 'note', decided_at: null }
   ],
   receivings: [
     // t_9109cf5e: nota DIBELI dari alur belanja baru (tab Riwayat Pembelian).
@@ -128,9 +114,7 @@ const mock = {
 // t_9109cf5e: 'receivings' TIDAK lagi dirender lewat ModuleView (Purchase kini
 // halaman sendiri: dua tab + dialog Proses Pembelian) — diuji terpisah di
 // bawah lewat PurchasePage.
-// t_50b783de: section 'approvals' tetap ada di smoke, tetapi shell ModuleView
-// kini merender FALLBACK saat Approval OFF (dibuktikan di build & uji runtime).
-const PAGES = ['projects', 'past_projects', 'vendors', 'materials', 'requests', 'approvals', 'handovers']
+const PAGES = ['projects', 'past_projects', 'vendors', 'materials', 'requests', 'handovers']
 
 export default function SmokePage() {
   return (
@@ -158,12 +142,8 @@ export default function SmokePage() {
               onMoveToWarehouse={noop}
               onSendToTukang={noop}
               onMarkHandoverDelivered={noop}
-              onDecideApproval={noop}
-              onReviseApproval={noop}
-              onApproveItem={noop}
               onFinishPr={noop}
               onCloseRemaining={async () => ({ ok: true })}
-              onMarkPrItemOrdered={noop}
               onDelete={noop}
               setPage={noop}
             />
@@ -199,27 +179,8 @@ export default function SmokePage() {
           say={noop}
         />
       </section>
-      {/* t_35cd0354 (integrasi): tiga modul Bit Dev yang sudah ter-wire ke
-          pages/index.js juga dirender di sini — supaya "bisa dibuka" dibuktikan
-          oleh build, bukan hanya oleh entri nav. Semua read-only: data dari
-          mock/rows, tanpa query Supabase, tanpa penulisan. */}
-      <section id="mod-rap-compare">
-        <RapCompareModule rows={mock} allProjects={mock.projects} say={noop} />
-      </section>
-      <section id="mod-stock">
-        <StockModule allMaterials={mock.materials} />
-      </section>
       <section id="mod-crm">
         <CrmModule rows={mock} customers={mock.customers} invoiceCounts={null} say={noop} />
-      </section>
-      {/* t_6a18a263 (arahan DAT): modul Actual Labor & Stok dihilangkan
-          dari navigasi (kebijakan LABOR_STOCK_MODULE_ENABLED), jadi section
-          smoke-nya juga dibuang — build tidak lagi memasang komponen itu.
-          Kode modul tetap ada di repo (reversible); import dibiarkan tidak
-          dipakai TIDAK dilakukan (lint build) — lihat catatan import di
-          bawah: section ini sengaja diganti komentar penanda. */}
-      <section id="mod-labor-stock-disabled">
-        <p className="smoke-note">Actual Labor &amp; Stok: modul dinonaktifkan dari navigasi (t_6a18a263)</p>
       </section>
       {/* Form tambah/edit per modul (data mock) */}
       {PAGES.map(p => (

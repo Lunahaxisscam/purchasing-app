@@ -1,0 +1,140 @@
+import React, { useEffect, useMemo, useState } from 'react'
+import Head from 'next/head'
+import { useRouter } from 'next/router'
+import { AppShell, Button, Card, Icon } from '../components/ui'
+import { getSessionContext, signOut, subscribeAuthChange } from '../lib/v2/clientAuth'
+import DashboardPanel from '../components/ops/DashboardPanel'
+import ProjectsPanel from '../components/ops/ProjectsPanel'
+import VendorsPanel from '../components/ops/VendorsPanel'
+import MaterialsPanel from '../components/ops/MaterialsPanel'
+import RequestsPanel from '../components/ops/RequestsPanel'
+import PurchasesPanel from '../components/ops/PurchasesPanel'
+import HandoversPanel from '../components/ops/HandoversPanel'
+
+const OPS_MODULES = [
+  { id: 'dashboard', label: 'Dashboard', icon: 'dashboard', summary: 'Ringkasan pengadaan, PR terbuka, pembelian terbaru, dan antrean serah terima.' },
+  { id: 'projects', label: 'Project', icon: 'projects', summary: 'Daftar proyek operasional dengan pemisahan tab Aktif dan Past Project (DONE).' },
+  { id: 'vendors', label: 'Vendor', icon: 'vendors', summary: 'Direktori pemasok material, kontak PIC, dan detail rekening.' },
+  { id: 'materials', label: 'Material & Stok', icon: 'materials', summary: 'Katalog material, stok berjalan, harga acuan, dan kartu stok.' },
+  { id: 'requests', label: 'Purchase Request', icon: 'requests', summary: 'Pengajuan kebutuhan material per proyek atau stok gudang tanpa approval.' },
+  { id: 'receivings', label: 'Pembelian', icon: 'receivings', summary: 'Pencatatan pembelian langsung maupun terkait PR serta void transaksi.' },
+  { id: 'handovers', label: 'Serah Terima', icon: 'handovers', summary: 'Pembuatan draf serah terima dan konfirmasi fisik penerimaan barang.' }
+]
+
+const OPS_MODULE_IDS = new Set(OPS_MODULES.map((m) => m.id))
+
+const OPS_VIEW_SLOTS = {
+  dashboard: DashboardPanel,
+  projects: ProjectsPanel,
+  vendors: VendorsPanel,
+  materials: MaterialsPanel,
+  requests: RequestsPanel,
+  receivings: PurchasesPanel,
+  handovers: HandoversPanel
+}
+
+export default function OpsPage() {
+  const router = useRouter()
+  const [auth, setAuth] = useState({ status: 'loading', context: null })
+  const [activeId, setActiveId] = useState('dashboard')
+  const [projectTab, setProjectTab] = useState('active')
+
+  useEffect(() => {
+    const tab = String(router.query?.tab || '')
+    if (OPS_MODULE_IDS.has(tab)) setActiveId(tab)
+  }, [router.query?.tab])
+
+  useEffect(() => {
+    let active = true
+    async function syncSession() {
+      const ctx = await getSessionContext()
+      if (!active) return
+      if (!ctx.configured) { setAuth({ status: 'unconfigured', context: ctx }); return }
+      if (!ctx.authenticated) {
+        setAuth({ status: 'unauthenticated', context: ctx })
+        router.replace('/login?next=/ops')
+        return
+      }
+      setAuth({ status: 'ready', context: ctx })
+    }
+    syncSession()
+    const unsubscribe = subscribeAuthChange(() => { syncSession() })
+    return () => { active = false; unsubscribe() }
+  }, [router])
+
+  const activeModule = useMemo(() => OPS_MODULES.find((m) => m.id === activeId) || OPS_MODULES[0], [activeId])
+  const navSections = useMemo(() => ([{ id: 'ops', label: 'Operasional', items: OPS_MODULES }]), [])
+  const ActivePanel = OPS_VIEW_SLOTS[activeModule.id]
+
+  async function handleLogout() {
+    await signOut()
+    router.replace('/login')
+  }
+
+  if (auth.status === 'loading' || auth.status === 'unauthenticated') {
+    return (
+      <>
+        <Head><title>Operasional - Noir Living Purchasing</title></Head>
+        <main style={{ minHeight: '100vh', background: 'var(--bg-app)', display: 'grid', placeItems: 'center', padding: 'var(--space-4, 16px)' }}>
+          <Card padding="lg">
+            <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2, 8px)', color: 'var(--text-body)' }}>
+              <Icon name="loader" size={18} />
+              <span>{auth.status === 'unauthenticated' ? 'Mengalihkan ke halaman masuk...' : 'Memuat workspace operasional...'}</span>
+            </div>
+          </Card>
+        </main>
+      </>
+    )
+  }
+
+  if (auth.status === 'unconfigured') {
+    return (
+      <>
+        <Head><title>Operasional - Noir Living Purchasing</title></Head>
+        <main style={{ minHeight: '100vh', background: 'var(--bg-app)', display: 'grid', placeItems: 'center', padding: 'var(--space-4, 16px)' }}>
+          <Card title="Konfigurasi Diperlukan" subtitle={auth.context?.error || 'Supabase belum dikonfigurasi.'} padding="lg">
+            <Button variant="primary" onClick={() => router.push('/login')}>Ke Halaman Login</Button>
+          </Card>
+        </main>
+      </>
+    )
+  }
+
+  const ctx = auth.context
+  const isAdmin = ctx.role === 'admin'
+
+  return (
+    <>
+      <Head><title>{activeModule.label} - Operasional Purchasing</title></Head>
+      <AppShell
+        brand={{ mark: 'NL', name: 'NOIR LIVING', product: 'Operasional' }}
+        sections={navSections}
+        activeId={activeModule.id}
+        onNavigate={(id) => setActiveId(id)}
+        account={{
+          name: ctx.profile?.fullName || ctx.user?.email || 'Operator',
+          email: ctx.user?.email || '',
+          roleLabel: isAdmin ? 'Admin' : 'Operator',
+          isAdmin
+        }}
+        onLogout={handleLogout}
+        pageTitle={activeModule.label}
+        pageSubtitle={activeModule.summary}
+        pageActions={isAdmin ? (
+          <Button variant="secondary" size="sm" onClick={() => router.push('/admin')}>Workspace Admin</Button>
+        ) : null}
+        sidebarFooter={isAdmin ? (
+          <Button variant="secondary" size="sm" fullWidth onClick={() => router.push('/admin')}>Buka Admin (/admin)</Button>
+        ) : null}
+      >
+        <ActivePanel
+          moduleMeta={activeModule}
+          projectTab={projectTab}
+          onProjectTabChange={setProjectTab}
+          role={ctx.role}
+          onNavigate={setActiveId}
+        />
+      </AppShell>
+    </>
+  )
+}

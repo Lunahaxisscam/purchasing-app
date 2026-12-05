@@ -14,7 +14,6 @@ export function filterRows({
   projectFilter,
   receivingFilter,
   prFilter,
-  approvalFilter,
   materialFilter,
   vendorFilter,
   handoverFilter,
@@ -49,11 +48,6 @@ export function filterRows({
     else if (prFilter === 'URGENT') displayRows = rows.filter(r => r.priority === 'URGENT')
     // 'all' (Aktif) — default: semua PR yang belum selesai/approved.
     else displayRows = rows.filter(isActiveRequest)
-  } else if (page === 'approvals') {
-    if (approvalFilter === 'PENDING') displayRows = rows.filter(r => r.status === 'PENDING')
-    else if (approvalFilter === 'APPROVED') displayRows = rows.filter(r => r.status === 'APPROVED')
-    else if (approvalFilter === 'REVISI') displayRows = rows.filter(r => r.status === 'REVISI')
-    else if (approvalFilter === 'REJECTED') displayRows = rows.filter(r => r.status === 'REJECTED')
   } else if (page === 'receivings') {
     if (receivingFilter === 'NORMAL') displayRows = rows.filter(r => !isReceivingKendala(r.status))
     else if (receivingFilter === 'RETUR') displayRows = rows.filter(r => String(r.status).toUpperCase().includes('RETUR'))

@@ -10,10 +10,8 @@ import Sidebar from '../components/Sidebar'
 import Dashboard from '../components/Dashboard'
 import Module from '../components/ModuleView'
 import Create from '../components/CreateModal'
-import Planning from '../components/Planning'
 import Finance from '../components/Finance'
 import ProjectFinance from '../components/ProjectFinance'
-import TukangUpah from '../components/TukangUpah'
 import BoqWorkspace from '../modules/rab-boq/workspace'
 import { labels } from '../lib/constants'
 
@@ -40,9 +38,6 @@ const mock = {
     { id: 'r1', pr_number: 'PR-001', project_name: '[99] Baroni', title: 'Material dinding', status: 'DRAFT', priority: 'URGENT', notes: 'catatan', materials_summary: '4 Lembar Triplek', created_at: '2026-10-02T00:00:00Z' },
     { id: 'r2', pr_number: 'PR-002', project_name: '[83] Mabes', title: 'Finishing', status: 'SUBMITTED', priority: 'NORMAL', notes: '', materials_summary: '', created_at: '2026-10-03T00:00:00Z' }
   ],
-  approvals: [
-    { id: 'a1', pr_number: 'PR-001', project_name: '[99] Baroni', title: 'Material dinding', purchase_request_id: 'r1', step_number: 1, status: 'PENDING', note: 'note', decided_at: null }
-  ],
   receivings: [
     { id: 'rc1', invoice_no: 'INV-1', project_name: '[99] Baroni', status: 'NORMAL', received_date: '2026-10-04', note: 'nominal: 450.000 | nota: https://drive.google.com/x | extra', purchase_request_id: 'r1' }
   ],
@@ -62,7 +57,6 @@ const MOCK_SESSION = { user: { email: 'mobile.harness@noirliving.test' } }
 export default function MobileHarness() {
   const [page, setPage] = useState('dashboard')
   const [createOpen, setCreateOpen] = useState(false)
-  const [noteModal, setNoteModal] = useState(null)
 
   const rows = page === 'projects'
     ? mock.projects.filter(x => x.status !== 'DONE')
@@ -95,14 +89,10 @@ export default function MobileHarness() {
             setPage={setPage}
             role="admin"
           />
-        ) : page === 'planning' ? (
-          <Planning rows={mock} say={noop} setPage={setPage} refresh={noop} />
         ) : page === 'finance' ? (
           <Finance rows={mock} session={MOCK_SESSION} refresh={noop} />
         ) : page === 'project_finance' ? (
           <ProjectFinance rows={mock} />
-        ) : page === 'tukang_upah' ? (
-          <TukangUpah />
         ) : page === 'rab_boq' || page === 'rab_boq_list' ? (
           <BoqWorkspace accountId="mobile-fixture" page={page} goTo={setPage} projects={mock.projects} refresh={noop} />
         ) : (
@@ -123,11 +113,7 @@ export default function MobileHarness() {
             onMoveToWarehouse={noop}
             onSendToTukang={noop}
             onMarkHandoverDelivered={noop}
-            onDecideApproval={(approval) => setNoteModal({ approval, decision: 'REJECTED' })}
-            onReviseApproval={(approval) => setNoteModal({ approval, decision: 'REVISI' })}
-            onApproveItem={noop}
             onFinishPr={noop}
-            onMarkPrItemOrdered={noop}
             onDelete={noop}
             setPage={setPage}
           />
@@ -151,21 +137,6 @@ export default function MobileHarness() {
         />
       )}
 
-      {noteModal && (
-        <div className="modal">
-          <form className="dialog" onSubmit={e => { e.preventDefault(); setNoteModal(null) }}>
-            <div className="dialoghead">
-              <h2>Minta Revisi — {noteModal.approval.pr_number}</h2>
-              <button type="button" className="icon" onClick={() => setNoteModal(null)}>×</button>
-            </div>
-            <label>Catatan<textarea rows={4} /></label>
-            <div className="actions">
-              <button type="button" className="outline" onClick={() => setNoteModal(null)}>Batal</button>
-              <button>Kirim</button>
-            </div>
-          </form>
-        </div>
-      )}
     </main>
   )
 }

@@ -34,18 +34,8 @@
 // (0 write, hasil `alreadySubmitted: true`). Klik ganda aman.
 // ============================================================
 import { withLeanMarker, isLeanMarked, stripLeanMarkers, withCloseMarker, composeNotesWithMarkers, withResubmitMarker, withPurchaseStage, isWaitingForPurchase } from './leanRequest'
-import { isApprovalEnabled } from '../../lib/constants'
 
-// t_50b783de (Approval OFF): saat modul Approval dimatikan, PR berstatus
-// REJECTED yang DIPERBAIKI boleh dikirim ulang oleh admin lewat jalur lean —
-// memakai ID & pr_number yang SAMA, tanpa membuat approval_steps baru.
-// Riwayat penolakan (baris approval_steps + teks catatan) TIDAK dihapus dan
-// TIDAK diubah; penanda `[KirimUlang: <ISO>]` dicatat sebagai jejak aksi.
-// Saat modul Approval hidup lagi, REJECTED kembali ke antrean approval.
-const BASE_ELIGIBLE_STATUSES = ['DRAFT', 'REVISI']
-const ELIGIBLE_STATUSES = isApprovalEnabled()
-  ? BASE_ELIGIBLE_STATUSES
-  : [...BASE_ELIGIBLE_STATUSES, 'REJECTED']
+const ELIGIBLE_STATUSES = ['DRAFT', 'REVISI', 'REJECTED']
 
 /**
  * Kirim request lewat jalur lean (tanpa approval).
@@ -69,7 +59,7 @@ export async function submitLean(pr, options = {}) {
   // t_50b783de: saat Approval OFF, PR REJECTED yang sudah diperbaiki boleh
   // dikirim ulang lewat jalur lean. Konfirmasi menyebut konsekuensinya secara
   // eksplisit supaya tidak ada "pembukaan otomatis" data historis.
-  const resubmitIntent = String(pr.status || '').toUpperCase() === 'REJECTED' && !isApprovalEnabled()
+  const resubmitIntent = String(pr.status || '').toUpperCase() === 'REJECTED'
   const confirmMsg = resubmitIntent
     ? `Submit ulang PR yang pernah ditolak "${pr.pr_number || pr.title || ''}"?\n\n` +
       'Nomor dan riwayat penolakan tetap tersimpan. PR tidak langsung masuk Pembelian.'
@@ -105,7 +95,7 @@ export async function submitLean(pr, options = {}) {
 
     if (!ELIGIBLE_STATUSES.includes(latestStatus)) {
       const msg = `Request ${latest.pr_number || ''} tidak dapat dikirim (status: ${latest.status || 'tidak diketahui'}). ` +
-        (isApprovalEnabled() ? 'Hanya DRAFT atau REVISI.' : 'Hanya DRAFT, REVISI, atau REJECTED yang sudah diperbaiki.')
+        'Hanya DRAFT, REVISI, atau REJECTED yang sudah diperbaiki.'
       if (setNotice) setNotice(msg)
       return { ok: false, error: msg }
     }

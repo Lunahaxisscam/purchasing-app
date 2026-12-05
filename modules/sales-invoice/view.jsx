@@ -18,9 +18,9 @@
 //     untuk file JSON yang hilang saat deploy.
 // ============================================================
 
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import CompactRoot from '../../components/CompactRoot'
-import { supabase } from '../../lib/supabaseClient'
+import CreateInvoiceModal from './CreateInvoiceModal'
 import { buildSalesInvoicePdf, downloadPdf, missingPaymentFields, missingIssuerFields } from './pdf'
 // Template RESMI (hasil gabungan generator invoice): layout A4 Noir dengan
 // termin, tabel item, dan tanda tangan. Dipakai sebagai PDF utama.
@@ -112,94 +112,11 @@ export default function SalesInvoiceModule({ invoices = null, allProjects = [], 
   const [loadError, setLoadError] = useState('')
   const [filterStatus, setFilterStatus] = useState('ALL')
   const [search, setSearch] = useState('')
-  // (legacy modal create dihapus — tombol "+ Buat" kini membuka view Generator)
   const [busyId, setBusyId] = useState(null)
   const [dialog, setDialog] = useState(null) // { type, invoice }
-  const [salesView, setSalesView] = useState('daftar') // 'daftar' | 'generator' — holder isolasi (t_32990a92), tanpa fetch Supabase
-  const [invoiceBrand, setInvoiceBrand] = useState('noir')
-  const [brandPickerOpen, setBrandPickerOpen] = useState(false)
-  const isKabineku = invoiceBrand === 'kabineku'
-  const generatorUrl = isKabineku ? '/kabineku-invoice/index.html' : '/noir-invoice/index.html'
+  const [createToken, setCreateToken] = useState(null)
   const [actionError, setActionError] = useState('')
   const [notice, setNotice] = useState('')
-
-  // ---------------------------------------------------------------------
-  // CRM → Generator (t_78f581e0)
-  // Parent mengambil daftar customer SEKALI saat mount, lalu menaruhnya di
-  // window.__NOIR_CRM__ (array biasa: {id, nama, alamat, proyek}) dan
-  // memanggil __noirCrmUpdate() milik iframe. Iframe TIDAK memegang
-  // kredensial/Supabase — hanya menerima nama & alamat (baca saja).
-  // Gagal RLS/network → status 'error', generator menampilkan catatan
-  // "Data CRM tidak termuat — isi manual" dan form tetap normal.
-  // ---------------------------------------------------------------------
-  const generatorRef = useRef(null)
-  const crmRef = useRef({ status: 'loading', items: [], message: '' })
-  const projectsRef = useRef(projects)
-  // Sumber proyek sama dengan effectiveProjects (allProjects diutamakan)
-  // supaya nama proyek untuk "Referensi proyek" konsisten dengan tabel.
-  projectsRef.current = (allProjects && allProjects.length > 0) ? allProjects : (projects || [])
-
-  const pushCrmToFrame = useCallback(() => {
-    // Kabineku is an opaque-origin manual document, never a Noir data recipient.
-    if (invoiceBrand === 'kabineku') return
-    const payload = crmRef.current || { status: 'error', items: [], message: '' }
-    try {
-      if (typeof window !== 'undefined') {
-        window.__NOIR_CRM__ = payload.items
-        window.__NOIR_CRM_STATE__ = { status: payload.status, message: payload.message || '' }
-      }
-    } catch (e) { /* window tidak tersedia (SSR) — abaikan */ }
-    try {
-      const frame = generatorRef.current
-      const fn = frame && frame.contentWindow && frame.contentWindow.__noirCrmUpdate
-      if (typeof fn === 'function') {
-        fn({ items: payload.items, status: payload.status, message: payload.message || '' })
-      }
-    } catch (e) { /* iframe belum siap / lintas origin — generator tetap manual */ }
-  }, [invoiceBrand])
-
-  useEffect(() => {
-    let alive = true
-    const fail = (message) => {
-      if (!alive) return
-      crmRef.current = { status: 'error', items: [], message: message || 'Data CRM tidak termuat — isi manual' }
-      pushCrmToFrame()
-    }
-    async function loadCustomers() {
-      if (!supabase) { fail('Data CRM tidak termuat — isi manual'); return }
-      try {
-        const { data, error } = await supabase
-          .from('customers')
-          .select('id,nama,alamat,status')
-          .order('nama', { ascending: true })
-        if (!alive) return
-        if (error) { fail('Data CRM tidak termuat — isi manual'); return }
-        // Nama proyek pertama milik customer (opsional, untuk Referensi proyek).
-        const byCustomer = new Map()
-        for (const p of projectsRef.current || []) {
-          const cid = p && p.customer_id != null ? String(p.customer_id) : ''
-          if (!cid || byCustomer.has(cid)) continue
-          const label = String((p && (p.name || p.project_name || p.nama)) || '').trim()
-          if (label) byCustomer.set(cid, label)
-        }
-        const list = (data || [])
-          .map((c) => ({
-            id: c && c.id != null ? String(c.id) : '',
-            nama: String((c && c.nama) || '').trim(),
-            alamat: String((c && c.alamat) || '').trim(),
-            proyek: byCustomer.get(String(c && c.id)) || ''
-          }))
-          .filter((c) => c.nama)
-        if (!alive) return
-        crmRef.current = { status: list.length ? 'ok' : 'empty', items: list, message: '' }
-        pushCrmToFrame()
-      } catch (e) {
-        fail('Data CRM tidak termuat — isi manual')
-      }
-    }
-    if (invoiceBrand !== 'kabineku') loadCustomers()
-    return () => { alive = false }
-  }, [pushCrmToFrame])
 
   const effectiveProjects = useMemo(() => {
     return (allProjects && allProjects.length > 0) ? allProjects : (projects || [])
@@ -245,6 +162,17 @@ export default function SalesInvoiceModule({ invoices = null, allProjects = [], 
       next[idx] = inv
       return next
     })
+  }
+
+  async function openCreate() {
+    setActionError('')
+    try {
+      const token = await getAccessToken()
+      if (!token) throw new Error('Sesi login tidak ditemukan. Login ulang sebagai admin.')
+      setCreateToken(token)
+    } catch (err) {
+      setActionError(err.message || 'Gagal membuka formulir invoice.')
+    }
   }
 
   async function runAction(invoice, fn, successMsg) {
@@ -394,53 +322,26 @@ export default function SalesInvoiceModule({ invoices = null, allProjects = [], 
           <strong>Invoice Penjualan</strong>
         </div>
         <div className="si-header-actions">
-          <button type="button" className="si-btn-create" onClick={() => setBrandPickerOpen(true)} title="Pilih invoice Noir atau Kabineku">
+          <button type="button" className="si-btn-create" onClick={openCreate}>
             + Buat Invoice Penjualan
           </button>
         </div>
       </div>
 
-      {salesView === 'daftar' && storageBanner && (
+      {storageBanner && (
         <div className={`si-store-banner si-store-${storageBanner.tone}`} data-testid="si-storage-banner">
           {storageBanner.text}
         </div>
       )}
 
-      {salesView === 'daftar' && numberingBanner && (
+      {numberingBanner && (
         <div className={`si-store-banner si-store-${numberingBanner.tone}`} data-testid="si-numbering-banner">
           {numberingBanner.text}
         </div>
       )}
 
-      {salesView === 'daftar' && loadError && <div className="si-alert si-alert-err">{loadError}</div>}
+      {loadError && <div className="si-alert si-alert-err">{loadError}</div>}
 
-      {brandPickerOpen && (
-        <div className="si-modal-overlay" onClick={() => setBrandPickerOpen(false)}>
-          <div className="si-dialog-card" role="dialog" aria-modal="true" aria-labelledby="si-brand-title" onClick={e => e.stopPropagation()}>
-            <h4 id="si-brand-title">Pilih Invoice</h4>
-            <p className="si-dialog-sub">Pilih alur sebelum mengisi invoice. Data kedua brand tidak digabung.</p>
-            <button type="button" className="si-btn-submit" style={{width:'100%',marginBottom:12}} onClick={() => { setInvoiceBrand('noir'); setSalesView('generator'); setBrandPickerOpen(false) }}>Invoice Noir</button>
-            <p className="si-dialog-sub">Alur Noir yang sudah ada, dengan pilihan customer CRM.</p>
-            <button type="button" className="si-btn-submit" style={{width:'100%',background:'var(--accent-gold)',color:'var(--slate-950)',borderColor:'var(--accent-gold)',marginBottom:12}} onClick={() => { setInvoiceBrand('kabineku'); setSalesView('generator'); setBrandPickerOpen(false) }}>Invoice Kabineku</button>
-            <p className="si-dialog-sub">Form manual dan PDF saja. Tidak terhubung ke customer, proyek, RAB, nomor, transaksi, atau database Noir.</p>
-            <button type="button" className="si-btn-cancel" onClick={() => setBrandPickerOpen(false)}>Batal</button>
-          </div>
-        </div>
-      )}
-
-      {salesView === 'generator' ? (
-        <div className="si-generator-holder" data-testid="sales-invoice-generator" style={{ background: 'var(--card-bg)', border: '1px solid var(--border-subtle)', borderRadius: 12, overflow: 'hidden', margin: '0 0 16px' }}>
-          <div className="si-generator-bar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--bg-app)', borderBottom: '1px solid var(--border-subtle)', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <button type="button" className="si-generator-back" onClick={() => setSalesView('daftar')} style={{ background: 'var(--surface-subtle)', color: 'var(--primary)', border: '1px solid var(--border-strong)', borderRadius: 6, padding: '6px 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>← Kembali ke Daftar</button>
-            </div>
-            <a className="si-generator-open" href={generatorUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--primary)', textDecoration: 'underline', whiteSpace: 'nowrap' }}>Buka di tab baru ↗</a>
-          </div>
-          <iframe key={invoiceBrand} ref={generatorRef} onLoad={isKabineku ? undefined : pushCrmToFrame} title={isKabineku ? 'Kabineku Invoice Generator (manual)' : 'Noir Invoice Generator (isolated)'} src={generatorUrl} className="si-generator-frame" loading="lazy" sandbox={isKabineku ? 'allow-scripts allow-downloads allow-forms allow-modals' : 'allow-scripts allow-same-origin allow-downloads allow-forms allow-popups'} referrerPolicy="no-referrer" style={{ width: '100%', height: '78vh', minHeight: 620, border: 0, display: 'block', background: 'var(--card-bg)' }} />
-          <p className="si-generator-footnote" style={{ margin: 0, padding: '8px 14px', fontSize: 11, color: 'var(--text-muted)', background: 'var(--bg-app)', borderTop: '1px solid var(--border-subtle)', lineHeight: 1.5 }}>{isKabineku ? 'Kabineku: hanya pembuatan dokumen manual dan PDF. Tidak membaca/menulis data Noir, tidak menerbitkan nomor proyek/invoice Noir, dan tidak masuk rekap. Nomor diisi manual; isian hilang saat ditutup kecuali diekspor sebagai file JSON.' : <>Catatan isolasi: iframe ini TIDAK fetch Supabase sendiri — daftar customer CRM dibaca parent sekali saat mount lalu diinjeksikan sebagai window.__NOIR_CRM__ (baca saja: nama &amp; alamat, tanpa kredensial di iframe). Nomor invoice otomatis memakai counter per tahun di localStorage generator (noir-invoice-generator/v1:seq:&lt;tahun&gt;). Payment Schedule 50/40/10 otomatis dari Grand Total bila schedule enabled &amp; Grand Total&gt;0 — lihat noir-invoice/src/lib/model.js:applyDefaultTermSchedule. Bank placeholder di form: “mis. Bank - IDR” (bukan BCA hard-coded); PDF “— (belum diisi)” bila bank kosong.</>}</p>
-        </div>
-      ) : (
-      <>
       {actionError && <div className="si-alert si-alert-err">{actionError}</div>}
       {notice && <div className="si-alert si-alert-ok">{notice}</div>}
 
@@ -659,7 +560,7 @@ export default function SalesInvoiceModule({ invoices = null, allProjects = [], 
               baru terbit saat Anda menekan Terbitkan.
             </p>
             <div className="si-empty-action">
-              <button type="button" className="si-btn-create" onClick={() => setSalesView('generator')}>
+              <button type="button" className="si-btn-create" onClick={openCreate}>
                 + Buat Invoice Penjualan Pertama
               </button>
             </div>
@@ -738,11 +639,17 @@ export default function SalesInvoiceModule({ invoices = null, allProjects = [], 
         </div>
       )}
 
-      {/* MODAL BUAT INVOICE — tidak lagi dipicu tombol "+ Buat Invoice Penjualan"
-          (tombol itu sekarang membuka view Generator). Kode modal dipertahankan
-          sebagai nonaktif; tidak dirender. */}
-
-      </> /*salesView daftar*/ )}
+      {createToken && (
+        <CreateInvoiceModal
+          isOpen
+          onClose={() => setCreateToken(null)}
+          onSaved={replaceItem}
+          projects={effectiveProjects}
+          existingInvoices={items}
+          say={say}
+          token={createToken}
+        />
+      )}
       <style>{`
         .si-root { padding: 0; }
         .si-intro { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin:0 0 12px; }

@@ -1,0 +1,121 @@
+/* Primitives CSS Module: Button, Card, Badge (Noir Sage v0.2) */
+
+/* ---- Button ---- */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control-h-md);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-sm);
+  border: 1px solid transparent;
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
+}
+
+.sizeSm { min-height: var(--control-h-sm); padding: var(--space-1) var(--space-3); font-size: var(--text-sm); }
+.sizeMd { min-height: var(--control-h-md); }
+.sizeLg { min-height: var(--touch-min); padding: var(--space-2) var(--space-5); }
+.iconOnly { padding: var(--space-2); min-width: var(--control-h-md); }
+.sizeSm.iconOnly { min-width: var(--control-h-sm); }
+.fullWidth { width: 100%; }
+
+.primary { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+.primary:active:not(:disabled) { background: var(--primary-active); border-color: var(--primary-active); }
+
+.secondary { background: var(--card-bg); color: var(--charcoal-ink); border-color: var(--border-control); }
+.secondary:hover:not(:disabled) { background: var(--sage-tint); color: var(--sage-ink); border-color: var(--sage-ink); }
+
+.ghost { background: transparent; color: var(--sage-ink); border-color: transparent; }
+.ghost:hover:not(:disabled) { background: var(--primary-soft-tint); color: var(--primary-hover); }
+
+.danger { background: var(--danger-tint); color: var(--danger-ink); border-color: var(--danger-ink); }
+.danger:hover:not(:disabled) { background: var(--danger-ink); color: var(--on-primary); border-color: var(--danger-ink); }
+.danger:active:not(:disabled) { background: var(--danger-hover); border-color: var(--danger-hover); }
+
+.button:disabled,
+.button[aria-disabled='true'] { opacity: 0.56; cursor: not-allowed; }
+
+.spinner { animation: uiSpin 0.8s linear infinite; }
+@keyframes uiSpin { to { transform: rotate(360deg); } }
+
+/* ---- Card ---- */
+.card {
+  background: var(--card-bg);
+  color: var(--charcoal-ink);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-lg);
+  min-width: 0;
+}
+
+.toneSand { background: var(--sand-soft); border-color: var(--sand-border); }
+.toneSage { background: var(--sage-tint); border-color: var(--sage); }
+.toneMuted { background: var(--bg-app); border-color: var(--border-subtle); }
+.elevated { box-shadow: var(--shadow-float); }
+
+.cardPadSm { padding: var(--space-3); }
+.cardPadMd { padding: var(--space-4); }
+.cardPadLg { padding: var(--space-6); }
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.cardHeaderText { min-width: 0; flex: 1 1 200px; }
+.cardTitle { font-family: var(--font-heading); font-size: var(--text-lg); font-weight: 700; color: var(--charcoal-ink); }
+.cardSubtitle { font-size: var(--text-sm); color: var(--text-body); margin-top: var(--space-1); }
+.cardActions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+
+.cardFooter {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-soft);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+/* ---- Badge ---- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: var(--r-pill);
+  font-weight: 600;
+  line-height: 1.3;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.badgeSm { font-size: var(--text-xs); padding: 3px 9px; }
+.badgeMd { font-size: var(--text-sm); padding: 4px 10px; }
+
+.badgeOk { color: var(--ok-ink); background: var(--ok-tint); border-color: var(--ok-border); }
+.badgeWarn { color: var(--warn-ink); background: var(--warn-tint); border-color: var(--warn-border); }
+.badgeDanger { color: var(--danger-ink); background: var(--danger-tint); border-color: var(--danger-border); }
+.badgeInfo { color: var(--info-ink); background: var(--info-tint); border-color: var(--info-border); }
+.badgeNeutral { color: var(--neutral-ink); background: var(--neutral-tint); border-color: var(--neutral-border); }
+.badgeSage { color: var(--sage-ink); background: var(--sage-tint); border-color: var(--sage); }
+
+@media (max-width: 1024px), (pointer: coarse) {
+  .button { min-height: var(--touch-min); }
+  .iconOnly { min-width: var(--touch-min); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: none; }
+}
