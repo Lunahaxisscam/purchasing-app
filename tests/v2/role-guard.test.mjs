@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import { withApi, writeAuditLog } from '../../lib/v2/index.js'
+import { createUsersRoute } from '../../lib/v2/routes/users.js'
 
 const bakpauToken = 'fixture-bakpau-token'
 const bakpauHash = createHash('sha256').update(bakpauToken).digest('hex')
@@ -100,6 +101,80 @@ for (const role of ['operator', 'admin', 'bakpau_full']) {
     }
   })
 }
+
+const adminId = 'a0000000-0000-4000-8000-000000000001'
+
+async function requestUsers(role, db, { method = 'GET', segments = [], body, headers = {} } = {}) {
+  const res = {
+    setHeader() {},
+    status(code) { this.statusCode = code; return this },
+    json(payload) { this.payload = payload; return this },
+  }
+  await createUsersRoute(() => db)({
+    method, url: ['/api/v2/users', ...segments].join('/'), headers: { ...headersFor(role), ...headers }, body,
+  }, res, segments)
+  return { status: res.statusCode, payload: res.payload }
+}
+
+for (const role of ['operator', 'bakpau_full']) {
+  test(`users: ${role} cannot list, create, edit or reset passwords`, async () => {
+    const db = authDb(role)
+    for (const [method, segments] of [
+      ['GET', []], ['POST', []], ['PATCH', [adminId]], ['POST', [adminId, 'reset-password']],
+    ]) {
+      assertRejected(await requestUsers(role, db, { method, segments }), 403, 'FORBIDDEN')
+    }
+  })
+}
+
+test('users: human admin can list users, with only public Auth and profile fields', async () => {
+  const db = authDb('admin')
+  const createdAt = '2026-01-01T00:00:00Z'
+  db.auth.admin = {
+    async listUsers() {
+      return { data: { users: [{ id: adminId, email: 'admin@example.test', created_at: createdAt,
+        encrypted_password: 'must-not-appear', user_metadata: { private: true } }] }, error: null }
+    },
+  }
+  const from = db.from
+  db.from = table => {
+    const query = from(table)
+    if (table === 'profiles') {
+      query.in = async () => ({ data: [{ id: adminId, full_name: 'Fixture Admin', role: 'admin', is_active: true }], error: null })
+    }
+    return query
+  }
+  const result = await requestUsers('admin', db)
+  assert.equal(result.status, 200)
+  assert.deepEqual(result.payload.data, { items: [{
+    id: adminId, email: 'admin@example.test', full_name: 'Fixture Admin', role: 'admin', is_active: true,
+    last_sign_in_at: null, created_at: createdAt,
+  }], next_cursor: null })
+})
+
+test('users: admin cannot deactivate or demote their own profile', async () => {
+  for (const body of [{ role: 'operator' }, { is_active: false }]) {
+    const db = authDb('admin')
+    db.auth.getUser = async () => ({ data: { user: { id: adminId } }, error: null })
+    const from = db.from
+    db.from = table => {
+      if (table === 'idempotency_keys') return {
+        insert() { return this }, select() { return this }, eq() { return this }, is() { return this },
+        update() { return this }, async single() { return { data: { updated_at: '2026-01-01T00:00:00Z' } } },
+        async maybeSingle() { return { data: { request_key: 'self-change' } } },
+      }
+      if (table === 'profiles') return {
+        select() { return this }, eq() { return this },
+        async maybeSingle() { return { data: { id: adminId, role: 'admin', is_active: true } } },
+      }
+      return from(table)
+    }
+    const result = await requestUsers('admin', db, {
+      method: 'PATCH', segments: [adminId.toUpperCase()], body, headers: { 'idempotency-key': 'self-change' },
+    })
+    assertRejected(result, 400, 'INVALID_REQUEST')
+  }
+})
 
 for (const [route, options] of [
   ['finance', { roles: ['admin'] }],

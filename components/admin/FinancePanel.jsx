@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, DataTable, FormField, Modal } from '../ui'
-import { apiFetch } from '../../lib/v2/clientAuth'
+import { apiFetch, todayWib } from '../../lib/v2/clientAuth'
 import { formatRpFull } from '../../lib/format/currency'
 
-const todayIso = () => new Date().toISOString().slice(0, 10)
 const makeIdemKey = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `fin-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`)
 const listFrom = (res) => (res.ok ? (Array.isArray(res.data?.items) ? res.data.items : (Array.isArray(res.data) ? res.data : [])) : [])
 const gridStyle = (minW = 180) => ({ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${minW}px), 1fr))`, gap: 'var(--space-3, 12px)' })
@@ -17,8 +16,8 @@ export default function FinancePanel() {
   const [statusFilter, setStatusFilter] = useState('all')
   const [entryModal, setEntryModal] = useState(null)
   const [entryForm, setEntryForm] = useState({
-    project_id: '', cutoff_date: todayIso(), material_cost: '0', labor_cost: '0', other_cost: '0',
-    cost_date: todayIso(), amount: '', description: '', receipt_path: '', notes: ''
+    project_id: '', cutoff_date: todayWib(), material_cost: '0', labor_cost: '0', other_cost: '0',
+    cost_date: todayWib(), amount: '', description: '', receipt_path: '', notes: ''
   })
   const [entryError, setEntryError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -47,8 +46,8 @@ export default function FinancePanel() {
     setEntryError('')
     setEntryForm({
       project_id: project?.project_id || activeProjects[0]?.project_id || '',
-      cutoff_date: todayIso(), material_cost: '0', labor_cost: '0', other_cost: '0',
-      cost_date: todayIso(), amount: '', description: '', receipt_path: '', notes: ''
+      cutoff_date: todayWib(), material_cost: '0', labor_cost: '0', other_cost: '0',
+      cost_date: todayWib(), amount: '', description: '', receipt_path: '', notes: ''
     })
     setEntryModal(mode)
   }

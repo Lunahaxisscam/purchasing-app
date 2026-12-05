@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, DataTable, FormField } from '../ui'
 import { apiFetch } from '../../lib/v2/clientAuth'
+import UsersSection from './UsersSection'
 
 const makeIdemKey = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `tok-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`)
 const listFrom = (res) => (res.ok ? (Array.isArray(res.data?.items) ? res.data.items : (Array.isArray(res.data) ? res.data : [])) : [])
@@ -142,6 +143,8 @@ export default function SettingsPanel() {
           ) : null)}
         />
       </Card>
+
+      <UsersSection />
     </div>
   )
 }

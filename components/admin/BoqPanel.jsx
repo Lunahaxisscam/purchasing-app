@@ -13,8 +13,10 @@ function initialForm() {
 }
 
 function boqTotal(row) {
-  if (row?.total_amount != null) return Number(row.total_amount) || 0
-  return Array.isArray(row?.items) ? row.items.reduce((s, it) => s + Number(it.qty || 0) * Number(it.unit_price || 0), 0) : 0
+  const direct = row?.total_amount ?? row?.grand_total ?? row?.total
+  if (direct !== undefined && direct !== null && direct !== '') return Number(direct) || 0
+  const items = Array.isArray(row?.boq_items) ? row.boq_items : (Array.isArray(row?.items) ? row.items : [])
+  return items.reduce((s, it) => s + Number(it.qty || 0) * Number(it.unit_price || 0), 0)
 }
 
 export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
@@ -27,7 +29,7 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
   const [form, setForm] = useState(initialForm)
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [downloadingId, setDownloadingId] = useState(null)
+  const [busyId, setBusyId] = useState(null)
   const idemRef = useRef(makeIdemKey())
 
   const switchTab = (next) => { setTab(next); onBoqTabChange?.(next === 'form' ? 'create' : 'list') }
@@ -61,12 +63,22 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
   }
 
   const startNew = () => { setForm(initialForm()); setProjectSearch(''); setFormError(''); idemRef.current = makeIdemKey(); switchTab('form') }
-  const startEdit = (r) => {
+
+  async function startEdit(r) {
+    setBusyId(r.id); setError(''); setFormError(''); idemRef.current = makeIdemKey()
+    const res = await apiFetch(`/api/v2/boqs/${r.id}`)
+    setBusyId(null)
+    if (!res.ok) { setError(res.error?.message || 'Gagal memuat detail BOQ.'); return }
+    const d = res.data || r
+    const rawItems = (Array.isArray(d.boq_items) ? d.boq_items : (Array.isArray(d.items) ? d.items : []))
+      .slice().sort((a, b) => Number(a.position || 0) - Number(b.position || 0))
     setForm({
-      id: r.id, boq_ref: r.boq_ref || '', project_id: r.project_id || '', title: r.title || '', notes: r.notes || '',
-      items: Array.isArray(r.items) && r.items.length ? r.items.map((it) => ({ description: it.description || '', unit: it.unit || 'm2', qty: String(it.qty ?? 1), unit_price: String(it.unit_price ?? 0) })) : [emptyItem()]
+      id: d.id, boq_ref: d.boq_ref || '', project_id: d.project_id || '', title: d.title || '', notes: d.notes || '',
+      items: rawItems.length
+        ? rawItems.map((it) => ({ description: it.description || '', unit: it.unit || 'm2', qty: String(it.qty ?? 1), unit_price: String(it.unit_price ?? 0) }))
+        : [emptyItem()]
     })
-    setProjectSearch(''); setFormError(''); idemRef.current = makeIdemKey(); switchTab('form')
+    setProjectSearch(''); switchTab('form')
   }
 
   async function handleSave(e) {
@@ -87,31 +99,29 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
     })
     setSaving(false)
     if (!res.ok) { setFormError(res.error?.message || 'Gagal menyimpan BOQ.'); return }
-    switchTab('list')
-    await loadData()
+    switchTab('list'); await loadData()
   }
 
   async function handleDownloadPdf(row) {
-    setDownloadingId(row.id); setError('')
+    setBusyId(row.id); setError('')
     try {
       const token = await getAccessToken()
       const res = await fetch(`/api/v2/boqs/${row.id}/pdf`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
       if (!res.ok) throw new Error('Unduh PDF BOQ belum tersedia.')
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url; a.download = `${row.boq_ref || 'BOQ'}.pdf`; a.click()
+      const a = document.createElement('a'); a.href = url; a.download = `${row.boq_ref || 'BOQ'}.pdf`; a.click()
       URL.revokeObjectURL(url)
     } catch (err) {
       setError(err?.message || 'Gagal mengunduh PDF BOQ.')
     } finally {
-      setDownloadingId(null)
+      setBusyId(null)
     }
   }
 
   const columns = useMemo(() => ([
     { key: 'boq_ref', label: 'No. BOQ', primary: true, render: (r) => <div><div style={{ fontWeight: 600 }}>{r.boq_ref}</div><div style={{ fontSize: 'var(--text-xs, 0.75rem)', color: 'var(--text-muted)' }}>{r.title}</div></div> },
-    { key: 'project_id', label: 'Proyek', render: (r) => { const p = projectMap.get(r.project_id); return p ? (p.code ? `[${p.code}] ${p.name}` : p.name) : '—' } },
+    { key: 'project_id', label: 'Proyek', render: (r) => { const p = r.project || projectMap.get(r.project_id); return p ? (p.code ? `[${p.code}] ${p.name}` : p.name) : '—' } },
     { key: 'total', label: 'Total Rp (000)', numeric: true, render: (r) => formatRpThousands(boqTotal(r)) },
     { key: 'status', label: 'Status', render: (r) => <Badge status={r.status || 'DRAFT'} /> }
   ]), [projectMap])
@@ -132,8 +142,10 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
             emptyMessage="Belum ada dokumen BOQ."
             renderActions={(r) => (
               <>
-                <Button variant="secondary" size="sm" onClick={() => startEdit(r)}>Edit</Button>
-                <Button variant="ghost" size="sm" loading={downloadingId === r.id} onClick={() => handleDownloadPdf(r)}>Unduh PDF</Button>
+                {String(r.status || '').toUpperCase() === 'DRAFT' && (
+                  <Button variant="secondary" size="sm" loading={busyId === r.id} onClick={() => startEdit(r)}>Edit</Button>
+                )}
+                <Button variant="ghost" size="sm" loading={busyId === r.id} onClick={() => handleDownloadPdf(r)}>Unduh PDF</Button>
               </>
             )}
           />
@@ -152,8 +164,7 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
                 options={[
                   { value: '', label: 'Pilih proyek aktif...' },
                   ...pickerProjects.map((p) => ({
-                    value: p.id,
-                    disabled: p.status === 'DONE' && p.id !== form.project_id,
+                    value: p.id, disabled: p.status === 'DONE' && p.id !== form.project_id,
                     label: `${p.code ? `[${p.code}] ` : ''}${p.name}${p.status === 'DONE' ? ' (Selesai)' : ''}`
                   }))
                 ]}

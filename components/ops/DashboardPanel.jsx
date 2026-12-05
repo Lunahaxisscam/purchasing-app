@@ -9,8 +9,8 @@ const gridStyle = (minW = 190) => ({ display: 'grid', gridTemplateColumns: `repe
 function computeTotal(row) {
   const direct = row?.total_amount ?? row?.grand_total ?? row?.total
   if (direct !== undefined && direct !== null && direct !== '') return Number(direct) || 0
-  const itemsSum = Array.isArray(row?.items)
-    ? row.items.reduce((acc, it) => acc + (Number(it.qty || 0) * Number(it.unit_price || 0)), 0) : 0
+  const lines = Array.isArray(row?.items) ? row.items : (Array.isArray(row?.purchase_items) ? row.purchase_items : [])
+  const itemsSum = lines.reduce((acc, it) => acc + (Number(it.qty || 0) * Number(it.unit_price || 0)), 0)
   return itemsSum + Number(row?.shipping_cost || 0) + Number(row?.extra_cost || 0)
 }
 

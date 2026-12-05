@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, DataTable, FormField, Modal } from '../ui'
-import { apiFetch } from '../../lib/v2/clientAuth'
+import { apiFetch, todayWib } from '../../lib/v2/clientAuth'
 import { formatRpFull } from '../../lib/format/currency'
 
-const todayIso = () => new Date().toISOString().slice(0, 10)
 const makeIdemKey = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `uk-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`)
 const listFrom = (res) => (res.ok ? (Array.isArray(res.data?.items) ? res.data.items : (Array.isArray(res.data) ? res.data : [])) : [])
 const gridStyle = (minW = 160) => ({ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${minW}px), 1fr))`, gap: 'var(--space-3, 12px)' })
@@ -65,8 +64,8 @@ export default function UpahKasbonPanel() {
     idemRef.current = makeIdemKey()
     setFormError('')
     if (kind === 'worker') setForm({ full_name: '', phone: '', notes: '' })
-    else if (kind === 'upah') setForm({ project_id: projects[0]?.id || '', worker_id: presetWorkerId || workers[0]?.id || '', work_date: todayIso(), wage_type: 'BORONGAN', amount: '', notes: '' })
-    else setForm({ worker_id: presetWorkerId || workers[0]?.id || '', project_id: '', entry_date: todayIso(), entry_type: 'KASBON', amount: '', notes: '' })
+    else if (kind === 'upah') setForm({ project_id: projects[0]?.id || '', worker_id: presetWorkerId || workers[0]?.id || '', work_date: todayWib(), wage_type: 'BORONGAN', amount: '', notes: '' })
+    else setForm({ worker_id: presetWorkerId || workers[0]?.id || '', project_id: '', entry_date: todayWib(), entry_type: 'KASBON', amount: '', notes: '' })
     setModal(kind)
   }
 
@@ -170,7 +169,7 @@ export default function UpahKasbonPanel() {
               <FormField label="Tukang" as="select" required value={form.worker_id || ''} onChange={setField('worker_id')} options={[{ value: '', label: 'Pilih tukang...' }, ...workers.filter((w) => w.is_active !== false).map((w) => ({ value: w.id, label: w.full_name }))]} />
               <div style={gridStyle(160)}>
                 <FormField label="Proyek" as="select" required={modal === 'upah'} value={form.project_id || ''} onChange={setField('project_id')} options={[{ value: '', label: modal === 'upah' ? 'Pilih proyek...' : 'Tanpa proyek' }, ...projects.map((p) => ({ value: p.id, label: p.code ? `[${p.code}] ${p.name}` : p.name }))]} />
-                <FormField label="Tanggal" type="date" required value={(modal === 'upah' ? form.work_date : form.entry_date) || todayIso()} onChange={setField(modal === 'upah' ? 'work_date' : 'entry_date')} />
+                <FormField label="Tanggal" type="date" required value={(modal === 'upah' ? form.work_date : form.entry_date) || todayWib()} onChange={setField(modal === 'upah' ? 'work_date' : 'entry_date')} />
               </div>
               <div style={gridStyle(160)}>
                 {modal === 'upah'

@@ -6,9 +6,10 @@
     "business": ["admin", "bakpau"],
     "operator": {"modules": ["projects", "vendors", "materials", "purchase-requests", "purchases", "handovers"], "projectMethods": ["GET", "POST", "PATCH"], "projectWritesRequireStatus": "ACTIVE"},
     "tokenManagement": ["admin"],
+    "userManagement": ["admin"],
     "human": {"header": "Authorization", "format": "Bearer <session-access-token>", "auditActorType": "human"},
     "bakpau": {"header": "x-bakpau-token", "format": "<token>", "bearerAlternative": "Bearer <token>", "scope": "full_access", "maxActiveTokens": 1, "auditActorType": "ai_agent"},
-    "multipleCredentials": "INVALID_REQUEST"
+    "multipleCredentials": "AMBIGUOUS_CREDENTIALS"
   },
   "headers": {
     "Content-Type": {"jsonBody": "application/json"},
@@ -21,15 +22,20 @@
     "binarySuccess": {"mediaType": "application/pdf", "contentDisposition": "attachment"},
     "httpStatus": {
       "200": ["success"], "201": ["created"],
-      "400": ["INVALID_REQUEST", "IDEMPOTENCY_KEY_REQUIRED"],
-      "401": ["UNAUTHENTICATED", "TOKEN_REVOKED"], "403": ["FORBIDDEN"],
+      "400": ["INVALID_REQUEST", "INVALID_HEADER", "INVALID_JSON", "INVALID_BODY", "AMBIGUOUS_CREDENTIALS", "INVALID_IDEMPOTENCY_KEY"],
+      "401": ["AUTH_REQUIRED", "INVALID_TOKEN", "INVALID_SESSION"], "403": ["FORBIDDEN", "PROFILE_FORBIDDEN"],
       "404": ["NOT_FOUND"], "405": ["METHOD_NOT_ALLOWED"],
-      "409": ["CONFLICT", "INVALID_STATE", "IDEMPOTENCY_CONFLICT", "REQUEST_IN_PROGRESS"],
+      "409": ["CONFLICT", "INVALID_STATE", "IDEMPOTENCY_CONFLICT", "IDEMPOTENCY_IN_PROGRESS", "REQUEST_IN_PROGRESS"],
       "415": ["UNSUPPORTED_MEDIA_TYPE"], "422": ["VALIDATION_FAILED"],
       "429": ["RATE_LIMITED"], "500": ["INTERNAL_ERROR"], "503": ["UNAVAILABLE"]
     }
   },
   "types": {"id": "UUID", "date": "YYYY-MM-DD", "timestamp": "ISO 8601 with timezone", "money": "decimal string in IDR", "quantity": "decimal string in the material or work unit"},
+  "core": [
+    {"method":"GET","path":"/health","operationId":"getHealth","authRequired":false,"success":200,"response":{"ok":true,"service":"purchasing-v2"}},
+    {"method":"GET","path":"/me","operationId":"getCurrentActor","authRequired":true,"success":200,"responseFields":["actorType","actorId","actorLabel","role"]},
+    {"method":"GET","path":"/catalog","operationId":"getApiCatalog","authRequired":true,"success":200,"response":"this catalog plus moduleStatus"}
+  ],
   "enums": {
     "projectStatus": ["ACTIVE", "DONE"],
     "requestStatus": ["OPEN", "PARTIAL", "FULFILLED", "CANCELLED"],
@@ -79,7 +85,7 @@
     ],
     "purchases": [
       {"method":"GET","path":"/purchases","operationId":"listPurchases","filters":["project_id","vendor_id","purchase_request_id","allocation_type","status","payment_status","purchase_ref"],"success":200},
-      {"method":"POST","path":"/purchases","operationId":"createPurchase","required":["purchase_ref","vendor_id","allocation_type","purchase_date","items"],"optional":["purchase_request_id","project_id","shipping_cost","extra_cost","payment_status","receipt_path","notes"],"itemsSchema":"purchaseItem","success":201},
+      {"method":"POST","path":"/purchases","operationId":"createPurchase","required":["purchase_ref","vendor_id","allocation_type","items"],"optional":["purchase_request_id","project_id","purchase_date","shipping_cost","extra_cost","payment_status","receipt_path","notes"],"defaults":{"purchase_date":"database current date"},"itemsSchema":"purchaseItem","success":201},
       {"method":"GET","path":"/purchases/{id}","operationId":"getPurchase","success":200},
       {"method":"POST","path":"/purchases/{id}/void","operationId":"voidPurchase","required":["reason"],"success":200}
     ],
@@ -135,6 +141,12 @@
       {"method":"POST","path":"/api-tokens","operationId":"issueApiToken","access":"tokenManagement","required":["name"],"success":201,"secretFields":["token"]},
       {"method":"POST","path":"/api-tokens/rotate","operationId":"rotateApiToken","aliasFor":"issueApiToken","access":"tokenManagement","required":["name"],"success":201,"secretFields":["token"]},
       {"method":"POST","path":"/api-tokens/{id}/revoke","operationId":"revokeApiToken","access":"tokenManagement","success":200}
+    ],
+    "users": [
+      {"method":"GET","path":"/users","operationId":"listUsers","access":"userManagement","pagination":{"cursor":"Auth page number, starting at 1","order":"Supabase Auth order"},"itemFields":["id","email","full_name","role","is_active","last_sign_in_at","created_at"],"success":200},
+      {"method":"POST","path":"/users","operationId":"createUser","access":"userManagement","required":["email","password","full_name","role"],"enum":{"role":["admin","operator"]},"writeOnly":["password"],"success":201},
+      {"method":"PATCH","path":"/users/{id}","operationId":"updateUser","access":"userManagement","optional":["full_name","role","is_active"],"enum":{"role":["admin","operator"]},"success":200},
+      {"method":"POST","path":"/users/{id}/reset-password","operationId":"resetUserPassword","access":"userManagement","required":["password"],"writeOnly":["password"],"success":200}
     ]
   },
   "itemSchemas": {
@@ -161,6 +173,7 @@
     "financialClosing": {"from": "ACTIVE", "to": "DONE", "recomputeOnServer": true},
     "invoiceTransitions": {"DRAFT": ["TERBIT", "BATAL"], "TERBIT": ["TERBAYAR", "BATAL"], "TERBAYAR": [], "BATAL": []},
     "invoiceInstallment": {"required": ["label", "amount"], "optional": ["due_date"]},
+    "userManagement": {"humanAdminOnly":true,"passwordMinLength":6,"selfDeactivationAllowed":false,"selfDemotionAllowed":false},
     "idempotencyReplay": {"sameRequest": "original HTTP status and body", "secretRedactedOnReplay": ["issueApiToken","rotateApiToken"]},
     "audit": {"writes": true, "includesActorAndRecord": true, "redactCredentials": true}
   }

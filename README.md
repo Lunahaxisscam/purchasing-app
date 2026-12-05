@@ -1,19 +1,19 @@
-# Internal Purchasing App — Noir Living Indonesia
+# Purchasing App V2 — Noir Living Indonesia
 
-Aplikasi internal web terpadu untuk pengadaan barang (*procurement*), kontrol biaya proyek (*cost control*), upah & kasbon mandor, serta rekonsiliasi keuangan workshop & lapangan.
+Aplikasi internal untuk pengadaan, stok, dan biaya proyek. Web dan AI Bakpau memakai satu pintu API: `/api/v2/*`.
 
-Dokumentasi cetak biru lengkap sistem & saran pengembangan masa depan dapat dibaca di:
-👉 **`../INTERNAL_PURCHASING_APP.md`**
+## Pengguna dan halaman
 
-## Ringkasan Fitur
-- **Procurement Flow**: Purchase Request (PR) ➔ Approval ➔ Purchase/Receiving ➔ Handover ke Tukang.
-- **Master Data**: Projects, Vendors, Materials Catalog (prefix otomatis `PLY`, `HPL`, `WPC`, `HWF`, `KEL`, `ALM`, `BHP`).
-- **Admin & Finance**: Budgeting, Project Finance, Finance & Closing Proyek (integrasi Google Sheets `REKAP COST 2026`), Upah Tukang (integrasi folder `BAKSO - ACCOUNTING`), User Settings (RBAC).
-- **Security**: PostgreSQL Row Level Security (RLS) & Token-Gated Sync RPCs.
+- **Operator** masuk lewat `/login` dan bekerja di `/ops` untuk permintaan beli, pembelian, stok, dan serah terima.
+- **Admin** masuk lewat `/login`, memakai `/admin` untuk administrasi, dan juga dapat membuka `/ops`.
+- **AI Bakpau** memakai `/api/v2/*` tanpa login web, dengan satu token akses penuh yang dapat dicabut (`x-bakpau-token`).
 
-## Menjalankan Aplikasi
+## Pengembangan lokal
+
 ```bash
-npm install
 npm run dev
+npm run build
+node --test tests/v2/role-guard.test.mjs
 ```
-Produksi dideploy via Vercel & Supabase.
+
+Kontrak: [Katalog API V2](docs/API-V2-CATALOG.md) · [Skema database V2](docs/DB-V2-SCHEMA.md).
