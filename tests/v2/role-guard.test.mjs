@@ -78,10 +78,10 @@ function assertReplay(replay, original) {
   assert.deepEqual(replayBody, originalBody)
 }
 
-async function dispatch(path, { method = 'GET', role, stream } = {}) {
+async function dispatch(path, { method = 'GET', role, stream, headers } = {}) {
   const req = Object.assign(stream ?? {}, {
     method, url: `/api/v2/${path}`, query: { route: path.split('/') },
-    headers: { ...headersFor(role), ...(stream && { 'content-type': 'application/json' }) },
+    headers: { ...headersFor(role), ...(stream && { 'content-type': 'application/json' }), ...headers },
   })
   const res = responseFixture()
   await api(req, res)
@@ -306,6 +306,43 @@ test('users: admin cannot deactivate or demote their own profile', async () => {
   }
 })
 
+test('POST /users logs failed Auth compensation without exposing credentials', async t => {
+  mockRouteDb(t, () => assert.fail('Unexpected network request'))
+  const log = t.mock.method(console, 'error', () => {})
+  const id = 'b0000000-0000-4000-8000-000000000002'
+  const password = 'fixture-password'
+  const db = authDb('admin')
+  db.auth.admin = {
+    async createUser() { return { data: { user: { id } }, error: null } },
+    async deleteUser(userId) {
+      assert.equal(userId, id)
+      return { error: { code: 'unexpected_failure', message: `Delete failed: ${password} test-service-key` } }
+    },
+  }
+  const from = db.from
+  db.from = table => {
+    if (table === 'idempotency_keys') return {
+      insert() { return this }, update() { return this }, select() { return this }, eq() { return this }, is() { return this },
+      async single() { return { data: { updated_at: '2026-01-01T00:00:00Z' } } },
+      async maybeSingle() { return { data: { request_key: 'create-user' } } },
+    }
+    const query = from(table)
+    query.upsert = profile => {
+      assert.equal(profile.id, id)
+      return query
+    }
+    query.single = async () => ({ error: { code: 'XX000', message: 'Profile upsert failed' } })
+    return query
+  }
+  const result = await requestUsers('admin', db, { method: 'POST', headers: { 'idempotency-key': 'create-user' },
+    body: { full_name: 'New User', email: 'new@example.test', role: 'operator', password } })
+  assertRejected(result, 503, 'USERS_UNAVAILABLE')
+  const cleanupLogs = log.mock.calls.filter(({ arguments: args }) => args[1]?.user_id === id)
+  assert.deepEqual(cleanupLogs.map(({ arguments: args }) => args[1]), [
+    { user_id: id, code: 'unexpected_failure', message: 'Delete failed: [redacted] [redacted]' },
+  ])
+})
+
 for (const [route, options] of [
   ['finance', { roles: ['admin'] }],
   ['api-tokens', { humanAdminOnly: true }],
@@ -509,6 +546,70 @@ function mockProcurementSql(t, query) {
   t.after(() => { if (previous === undefined) delete process.env.DATABASE_URL; else process.env.DATABASE_URL = previous })
   return t.mock.method(pg.Pool.prototype, 'connect', async () => ({ query, release() {} }))
 }
+
+test('POST /upah/workers commits the worker and audit together, or rolls back on audit failure', async t => {
+  t.mock.method(console, 'error', () => {})
+  mockRouteDb(t, (url, init) => {
+    assert.equal(url.pathname, '/rest/v1/idempotency_keys')
+    if (init.method === 'POST') return Response.json({ updated_at: '2026-01-01T00:00:00Z' })
+    assert.equal(init.method, 'PATCH')
+    return Response.json({ request_key: url.searchParams.get('request_key').slice(3) })
+  })
+  const committed = []
+  let tx, failAudit = false
+  const connect = mockProcurementSql(t, async (sql, args) => {
+    if (sql === 'BEGIN') { assert.equal(tx, undefined); tx = {}; return }
+    assert.ok(tx, 'worker and audit must both run inside the transaction')
+    if (sql === 'SET LOCAL ROLE service_role') return
+    if (sql.startsWith('INSERT INTO public.workers ')) {
+      tx.worker = { full_name: args[0], id: args[1] }
+      return { rows: [tx.worker] }
+    }
+    if (sql.startsWith('INSERT INTO public.audit_logs')) {
+      assert.deepEqual(args, ['human', adminId, 'Fixture', 'create', 'workers', tx.worker.id, null, tx.worker])
+      if (failAudit) throw Object.assign(new Error('Audit unavailable'), { code: 'XX000' })
+      tx.audit = args[7]
+      return
+    }
+    if (sql === 'COMMIT') {
+      assert.deepEqual(tx.audit, tx.worker, 'audit must already exist at commit')
+      committed.push(tx.worker)
+    } else {
+      assert.equal(sql, 'ROLLBACK')
+      assert.ok(tx.worker, 'the worker insert must have succeeded before the audit error')
+    }
+    tx = undefined
+  })
+  const post = (full_name, key) => dispatch('upah/workers', { method: 'POST', role: 'admin',
+    headers: { 'idempotency-key': key }, stream: Readable.from([JSON.stringify({ full_name })]) })
+  const success = await post('Tukang A', 'worker-commit')
+  assert.equal(success.status, 201)
+  assert.equal(success.payload.data.full_name, 'Tukang A')
+  assert.deepEqual(committed, [success.payload.data])
+
+  failAudit = true
+  assertRejected(await post('Tukang B', 'worker-rollback'), 503, 'UNAVAILABLE')
+  assert.equal(tx, undefined)
+  assert.deepEqual(committed, [success.payload.data])
+  assert.equal(connect.mock.callCount(), 2)
+})
+
+test('POST /invoices/:id/cancel returns 409 when the RPC rejects a partially paid invoice', async t => {
+  const id = 'b0000000-0000-4000-8000-000000000003'
+  const message = 'Cannot cancel an invoice with payments'
+  mockRouteDb(t, (url, init) => {
+    assert.equal(url.pathname, '/rest/v1/rpc/rpc_issue_or_pay_invoice')
+    assert.equal(init.method, 'POST')
+    const { p_payload: payload } = JSON.parse(init.body)
+    assert.equal(payload.invoice_id, id)
+    assert.equal(payload.action, 'cancel')
+    return Response.json({ code: '23514', message }, { status: 400 })
+  })
+  const result = await dispatch(`invoices/${id}/cancel`, { method: 'POST', role: 'admin',
+    headers: { 'idempotency-key': 'cancel-partially-paid' } })
+  assertRejected(result, 409, 'INVALID_STATE')
+  assert.equal(result.payload.error.message, message)
+})
 
 test('GET /admin/health permits Admin and Bakpau but not Operator', async t => {
   mockRouteDb(t, () => assert.fail('Admin health uses the read-only SQL transaction'))
