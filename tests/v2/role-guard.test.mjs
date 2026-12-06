@@ -566,86 +566,87 @@ test('pending-items queues return one page per query for operators, admins and B
   assert.equal(calls.length, 12)
 })
 
-test('auto_confirm records the verified actor, replays success and rolls back invalid quantities', async t => {
-  mockRouteDb(t, () => assert.fail('Direct handover must use one SQL transaction'))
+test('POST /handovers uses one RPC for draft and auto-confirm and returns the same 201 result on replay', async t => {
   const handoverId = 'd0000000-0000-4000-8000-000000000001'
   const line = { id: 'e0000000-0000-4000-8000-000000000001', handover_id: handoverId, qty: '1.25' }
-  const claims = new Map(), audits = [], outcomes = [], confirmations = []
-  let txn
-  const connect = mockProcurementSql(t, async (sql, args) => {
-    if (sql === 'BEGIN') { txn = {}; return }
-    if (sql === 'SET LOCAL ROLE service_role') return
-    if (sql === 'ROLLBACK' || sql === 'COMMIT') {
-      outcomes.push(sql)
-      if (sql === 'COMMIT' && txn.claim) {
-        claims.set(txn.key, txn.claim)
-        audits.push(txn.audit)
-      }
-      txn = null
-      return
+  const calls = [], claims = new Map()
+  mockRouteDb(t, (url, init) => {
+    assert.equal(url.pathname, '/rest/v1/rpc/rpc_create_handover')
+    assert.equal(init.method, 'POST')
+    const args = JSON.parse(init.body)
+    calls.push(args)
+    const { p_actor_type, p_actor_id, p_request_key, p_payload: payload } = args
+    const key = JSON.stringify([p_actor_type, p_actor_id, p_request_key])
+    const claim = claims.get(key)
+    if (claim && claim.hash !== payload.request_hash) {
+      return Response.json({ code: '23505', message: 'Idempotency key belongs to a different request' }, { status: 409 })
     }
-    assert.ok(txn, 'Write and confirmation must share a transaction')
-    if (sql.includes('pg_advisory_xact_lock')) { txn.key = args[0]; return }
-    if (sql.includes('FROM public.idempotency_keys')) return { rows: claims.has(txn.key) ? [claims.get(txn.key)] : [] }
-    if (sql.includes('INSERT INTO public.handovers')) {
-      txn.header = { id: handoverId, project_id: args[1], handover_ref: args[0], confirmed_at: null }
-      return { rows: [txn.header] }
+    if (claim) return Response.json(claim.row)
+    const row = {
+      id: handoverId, handover_ref: payload.handover_ref, handover_items: [line],
+      confirmed_at: payload.auto_confirm ? '2026-02-01T00:00:00Z' : null,
+      proof_path: payload.auto_confirm ? payload.proof_path ?? 'HANDOVER_DIRECT' : null,
     }
-    if (sql.includes('INSERT INTO public.handover_items')) {
-      txn.lines = JSON.parse(args[1])
-      return { rows: [line] }
-    }
-    if (sql.includes('INSERT INTO public.audit_logs')) { txn.audit = args.slice(0, 5); return }
-    if (sql.includes('public.rpc_confirm_handover')) {
-      const [type, id, label, key, json] = args
-      const payload = JSON.parse(json)
-      confirmations.push({ type, id, label, key, payload })
-      assert.equal(txn.header.id, payload.handover_id)
-      if (txn.lines.some(item => Number(item.qty) > 2)) throw Object.assign(new Error('Insufficient stock'), { code: '23514' })
-      const header = { ...txn.header, proof_path: payload.proof_path, confirmed_at: '2026-02-01T00:00:00Z' }
-      txn.claim = { request_hash: payload.request_hash, response_status: 200, response_body: header }
-      return { rows: [{ header }] }
-    }
-    if (sql.includes('FROM public.handover_items')) return { rows: [line] }
-    assert.fail(`Unexpected SQL: ${sql}`)
+    claims.set(key, { hash: payload.request_hash, row })
+    return Response.json(row)
   })
+  const connect = mockProcurementSql(t, () => assert.fail('No separate DB transaction for POST /handovers'))
   const create = (role, body, key) => invokeProcurement(role, 'POST', 'handovers', [], { body, key })
-  const body = { auto_confirm: true, handover_ref: 'ST-1', project_id: adminId, recipient_name: 'Tukang',
-    items: [{ material_id: adminId, qty: '1.25', warehouse_unit_cost: '100.50' }], p_actor_type: 'spoofed' }
-  assertRejected(await create(null, body, 'direct-anon'), 401, 'AUTH_REQUIRED')
+  const body = { handover_ref: 'ST-1', project_id: adminId, recipient_name: ' Tukang ',
+    items: [{ material_id: adminId, qty: '1.25', warehouse_unit_cost: '100.50' }],
+    p_actor_type: 'spoofed', request_hash: 'spoofed' }
+  assertRejected(await create(null, body, 'anon'), 401, 'AUTH_REQUIRED')
   assertRejected(await create('operator', body), 400, 'INVALID_IDEMPOTENCY_KEY')
-  assert.equal(connect.mock.callCount(), 0)
-  for (const [role, type, id, proof] of [
-    ['operator', 'human', 'operator-fixture', 'HANDOVER_DIRECT'],
-    ['admin', 'human', adminId, 'serah-terima/foto.png'],
-    ['bakpau_full', 'ai_agent', 'b0000000-0000-4000-8000-000000000001', 'HANDOVER_DIRECT'],
+  assertRejected(await create('operator', { ...body, auto_confirm: 'true' }, 'invalid'), 400, 'INVALID_REQUEST')
+  assert.equal(calls.length, 0)
+
+  for (const [role, type, id, label, options, autoConfirm, normalizedProof] of [
+    ['operator', 'human', 'operator-fixture', 'Fixture', { proof_path: 'unused' }, false, undefined],
+    ['admin', 'human', adminId, 'Fixture', { auto_confirm: true, proof_path: ' foto.png ' }, true, 'foto.png'],
+    ['bakpau_full', 'ai_agent', 'b0000000-0000-4000-8000-000000000001', 'Bakpau',
+      { auto_confirm: true, proof_path: ' ' }, true, null],
   ]) {
-    const options = { ...body, handover_ref: `ST-${role}`, proof_path: role === 'operator' ? '  ' : role === 'admin' ? ` ${proof} ` : undefined }
-    const key = `direct-${role}`
-    // Match JSON transport: omitted properties do not contribute to the request hash.
-    if (options.proof_path === undefined) delete options.proof_path
-    const first = await create(role, options, key)
+    const input = { ...body, ...options }
+    const first = await create(role, input, 'shared-key')
     assert.equal(first.status, 201)
-    assert.equal(first.payload.data.proof_path, proof)
-    assert.ok(first.payload.data.confirmed_at)
-    assert.deepEqual(first.payload.data.handover_items, [line])
-    const label = type === 'human' ? 'Fixture' : 'Bakpau'
-    const { payload: { request_hash, ...payload }, ...actor } = confirmations.at(-1)
-    assert.deepEqual(actor, { type, id, label, key })
-    assert.equal(request_hash.length, 64)
-    assert.deepEqual(payload, { handover_id: handoverId, proof_path: proof })
-    assert.deepEqual(audits.at(-1), [type, id, label, 'create', 'handovers'])
-    const retried = await create(role, options, key)
-    assert.equal(retried.status, 201)
-    assertReplay(retried, first)
-    assertRejected(await create(role, { ...options, proof_path: 'different.png' }, key), 409, 'IDEMPOTENCY_CONFLICT')
+    assert.deepEqual(first.payload.data, { id: handoverId, handover_ref: 'ST-1', handover_items: [line],
+      confirmed_at: autoConfirm ? '2026-02-01T00:00:00Z' : null,
+      proof_path: autoConfirm ? normalizedProof ?? 'HANDOVER_DIRECT' : null,
+    })
+    const { p_payload: { request_hash, ...payload }, ...actor } = calls.at(-1)
+    assert.deepEqual(actor, { p_actor_type: type, p_actor_id: id, p_actor_label: label, p_request_key: 'shared-key' })
+    assert.match(request_hash, /^[a-f0-9]{64}$/)
+    assert.deepEqual(payload, { handover_ref: 'ST-1', project_id: adminId, recipient_name: 'Tukang', notes: null,
+      items: [{ ...body.items[0], project_purchase_item_id: null }], auto_confirm: autoConfirm,
+      ...(autoConfirm && { proof_path: normalizedProof }),
+    })
+    const replay = await create(role, input, 'shared-key')
+    assert.equal(replay.status, 201)
+    assertReplay(replay, first)
+    assertRejected(await create(role, { ...input, notes: 'changed' }, 'shared-key'), 409, 'IDEMPOTENCY_CONFLICT')
   }
-  assert.equal(confirmations.length, 3)
-  const oversized = { ...body, items: [{ ...body.items[0], qty: '3' }] }
-  assertRejected(await create('operator', oversized, 'direct-insufficient'), 409, 'INVALID_STATE')
-  assert.equal(outcomes.at(-1), 'ROLLBACK')
-  assert.equal(audits.length, 3)
-  assert.equal(claims.size, 3)
+  assert.equal(connect.mock.callCount(), 0)
+  assert.equal(calls.length, 9)
+})
+
+test('POST /handovers preserves 400, 409 and 422 errors from the RPC', async t => {
+  let rejection
+  const calls = []
+  mockRouteDb(t, (url, init) => {
+    assert.equal(url.pathname, '/rest/v1/rpc/rpc_create_handover')
+    calls.push(JSON.parse(init.body))
+    return Response.json({ code: rejection }, { status: 400 })
+  })
+  const body = { handover_ref: 'ST-1', project_id: adminId, recipient_name: 'Tukang', auto_confirm: false,
+    items: [{ material_id: adminId, qty: '1.25', warehouse_unit_cost: '100.50' }] }
+  for (const [pgCode, status, code] of [
+    ['22023', 400, 'INVALID_REQUEST'], ['23505', 409, 'CONFLICT'], ['23514', 409, 'INVALID_STATE'],
+    ['55P03', 409, 'IDEMPOTENCY_IN_PROGRESS'], ['23503', 422, 'VALIDATION_FAILED'],
+  ]) {
+    rejection = pgCode
+    assertRejected(await invokeProcurement('admin', 'POST', 'handovers', [], { body, key: pgCode }), status, code)
+  }
+  assert.equal(calls.length, 5)
 })
 
 test('purchase payment accepts Operator, Admin and Bakpau and rejects invalid patches before mutation', async t => {
