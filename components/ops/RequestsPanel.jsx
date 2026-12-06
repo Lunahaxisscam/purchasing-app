@@ -1,33 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useRouter } from 'next/router'
 import { Badge, Button, Card, DataTable, FormField, MaterialSelect, Modal, fetchAllMaterials } from '../ui'
 import { apiFetch } from '../../lib/v2/clientAuth'
 import { gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import { formatRpFull } from '../../lib/format/currency'
+import { ItemPreviewCell, fmtQty } from './opsShared'
 
 const emptyLine = () => ({ material_id: '', qty: '1', notes: '' })
-const fmtQty = (v) => (Number.isFinite(Number(v)) ? Number(v).toLocaleString('id-ID', { maximumFractionDigits: 2 }) : '0')
-const fmtItem = (it) => `${it?.material_name || 'Material'} (${fmtQty(it?.qty_requested ?? it?.qty)}${it?.unit ? ` ${it.unit}` : ''})`
 const getSupplierText = (r) => (Array.isArray(r?.supplier_names) ? r.supplier_names.filter(Boolean).join(', ') : (r?.supplier_names || ''))
 const getProjectLabel = (r, map) => (!r?.project_id ? 'Stok Gudang' : (map.get(r.project_id) || (r.project_code ? `[${r.project_code}] ${r.project_name || 'Proyek'}` : (r.project_name || 'Proyek'))))
-const ellipsis = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }
 const mutedXs = { fontSize: 'var(--text-xs, 0.75rem)', color: 'var(--text-muted)' }
-
-function PrItemCell({ row }) {
-  const previews = Array.isArray(row.items_preview) ? row.items_preview : []
-  const count = Number(row.item_count ?? previews.length)
-  const first = previews[0] ? fmtItem(previews[0]) : (row.items_text || '—')
-  const extra = previews[0] && count > 1 ? count - 1 : 0
-  const tip = [row.items_text || previews.map(fmtItem).join(', '), row.notes ? `Catatan: ${row.notes}` : ''].filter(Boolean).join('\n')
-  return (
-    <div title={tip || undefined} style={{ maxWidth: '250px', minWidth: 0 }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', minWidth: 0 }}>
-        <span style={ellipsis}>{first}</span>
-        {extra > 0 && <span style={{ ...mutedXs, flexShrink: 0, fontWeight: 500 }}>+{extra} lainnya</span>}
-      </div>
-      {row.notes && <div style={{ ...mutedXs, ...ellipsis }}>{row.notes}</div>}
-    </div>
-  )
-}
 
 function nextPrRef(rows) {
   let max = 0
@@ -43,6 +25,7 @@ function initialForm(rows = [], projects = []) {
 }
 
 export default function RequestsPanel() {
+  const router = useRouter()
   const [rows, setRows] = useState([])
   const [refs, setRefs] = useState({ projects: [], materials: [] })
   const [loading, setLoading] = useState(true)
@@ -166,7 +149,7 @@ export default function RequestsPanel() {
       )
     },
     { key: 'project_id', label: 'Proyek', truncate: true, maxWidth: '180px', render: (r) => getProjectLabel(r, projectMap) },
-    { key: 'items_preview', label: 'Item', mobileFull: true, render: (r) => <PrItemCell row={r} /> },
+    { key: 'items_preview', label: 'Item', mobileFull: true, render: (r) => <ItemPreviewCell row={r} showNotes /> },
     { key: 'supplier_names', label: 'Supplier', truncate: true, maxWidth: '160px', render: getSupplierText },
     { key: 'estimated_total', label: 'Estimasi', numeric: true, noWrap: true, render: (r) => (Number(r.estimated_total) > 0 ? formatRpFull(r.estimated_total) : '—') },
     { key: 'status', label: 'Status', noWrap: true, render: (r) => <Badge status={r.status || 'OPEN'} /> }
@@ -200,6 +183,7 @@ export default function RequestsPanel() {
         renderActions={(r) => (
           <>
             <Button variant="secondary" size="xs" onClick={() => openDetail(r)}>Rincian</Button>
+            {['OPEN', 'PARTIAL'].includes(r.status) && <Button variant="primary" size="xs" onClick={() => router.push(`/ops?tab=receivings&prId=${r.id}`)}>Proses Beli</Button>}
             {r.status === 'OPEN' && <Button variant="secondary" size="xs" loading={busyId === r.id} onClick={() => openEdit(r)}>Edit</Button>}
             {r.status === 'OPEN' && <Button variant="danger" size="xs" onClick={() => { idemRef.current = makeIdemKey(); setCancelTarget(r); setCancelReason(''); setCancelError('') }}>Batalkan</Button>}
           </>
@@ -226,7 +210,7 @@ export default function RequestsPanel() {
         </form>
       </Modal>
 
-      <Modal open={Boolean(detailTarget)} onClose={() => setDetailTarget(null)} size="lg" title={`Detail ${detailTarget?.request_ref || 'PR'}`} footer={<Button variant="secondary" onClick={() => setDetailTarget(null)}>Tutup</Button>}>
+      <Modal open={Boolean(detailTarget)} onClose={() => setDetailTarget(null)} size="lg" title={`Detail ${detailTarget?.request_ref || 'PR'}`} footer={<>{['OPEN', 'PARTIAL'].includes(detailTarget?.status) && <Button variant="primary" onClick={() => { const id = detailTarget.id; setDetailTarget(null); router.push(`/ops?tab=receivings&prId=${id}`) }}>Proses Beli</Button>}<Button variant="secondary" onClick={() => setDetailTarget(null)}>Tutup</Button></>}>
         <div style={{ display: 'grid', gap: 'var(--space-3, 12px)', fontSize: '0.875rem' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-3, 12px)', alignItems: 'center' }}>
             <Badge status={detailTarget?.status || 'OPEN'} />

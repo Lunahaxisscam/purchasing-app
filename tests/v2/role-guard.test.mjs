@@ -532,8 +532,8 @@ test('purchase payment accepts Operator, Admin and Bakpau and rejects invalid pa
     const args = JSON.parse(init.body)
     const { payment_status, receipt_path, notes } = args.p_payload
     calls.push(args)
-    payment = { ...payment, payment_status, ...(receipt_path !== undefined && { receipt_path }),
-      ...(notes !== undefined && { notes }) }
+    payment = { ...payment, payment_status, receipt_path: receipt_path ?? payment.receipt_path,
+      notes: notes?.trim() ? notes : payment.notes }
     return Response.json(payment)
   })
   const patch = (role, body, key = `payment-${role}`, purchaseId = id) =>
@@ -551,7 +551,7 @@ test('purchase payment accepts Operator, Admin and Bakpau and rejects invalid pa
   for (const [role, actorId, changes, expected] of [
     ['operator', 'operator-fixture', { payment_status: 'PARTIAL' }, ['nota/lama.png', 'Catatan lama']],
     ['admin', adminId, { payment_status: 'PAID', receipt_path: ' nota/baru.png ', notes: ' Lunas ' }, ['nota/baru.png', 'Lunas']],
-    ['bakpau_full', 'b0000000-0000-4000-8000-000000000001', { payment_status: 'UNPAID', notes: null }, ['nota/baru.png', null]],
+    ['bakpau_full', 'b0000000-0000-4000-8000-000000000001', { payment_status: 'UNPAID', notes: null }, ['nota/baru.png', 'Lunas']],
   ]) {
     const result = await patch(role, { ...changes, purchase_id: adminId, p_actor_id: adminId })
     assert.equal(result.status, 200)
@@ -564,4 +564,57 @@ test('purchase payment accepts Operator, Admin and Bakpau and rejects invalid pa
     assert.match(args.p_payload.request_hash, /^[a-f0-9]{64}$/)
   }
   assert.equal(calls.length, 3)
+})
+
+test('purchase creation accepts a paid receipt and defaults an omitted payment status to UNPAID', async t => {
+  const receipt = 'https://example.test/nota.pdf'
+  mockRouteDb(t, (url, init) => {
+    assert.equal(url.pathname, '/rest/v1/rpc/rpc_create_purchase')
+    const { payment_status, receipt_path } = JSON.parse(init.body).p_payload
+    return Response.json({ id: adminId, payment_status, receipt_path })
+  })
+  const purchase = { vendor_id: adminId, allocation_type: 'warehouse_stock',
+    items: [{ material_id: adminId, qty: '2', unit_price: '15000' }] }
+  for (const [ref, fields, expected] of [
+    ['PB-PAID', { payment_status: 'PAID', receipt_path: receipt }, { payment_status: 'PAID', receipt_path: receipt }],
+    ['PB-DEFAULT', {}, { payment_status: 'UNPAID', receipt_path: null }],
+  ]) {
+    const result = await invokeProcurement('bakpau_full', 'POST', 'purchases', [], {
+      body: { ...purchase, purchase_ref: ref, ...fields }, key: ref,
+    })
+    assert.equal(result.status, 201)
+    assert.deepEqual(result.payload.data, { id: adminId, ...expected })
+  }
+})
+
+test('purchase list distinguishes pending, partial, complete and inapplicable handovers', async t => {
+  const ids = Array.from({ length: 6 }, (_, i) => `e0000000-0000-4000-8000-00000000000${i}`)
+  const [none, partial, done, warehouse, voided, empty] = ids
+  const rows = ids.map(id => ({ id, purchase_ref: id, shipping_cost: '0.25', extra_cost: '0',
+    allocation_type: id === warehouse ? 'warehouse_stock' : 'project',
+    voided_at: id === voided ? '2026-02-01T00:00:00Z' : null }))
+  mockRouteDb(t, url => {
+    if (url.pathname === '/rest/v1/purchases') return Response.json(rows)
+    assert.equal(url.pathname, '/rest/v1/purchase_items')
+    return Response.json(ids.filter(id => id !== empty).map(purchase_id => ({
+      purchase_id, qty: '2.5', unit_price: '10', materials: { name: 'Kayu', unit: 'lembar' },
+    })))
+  })
+  const batches = []
+  mockProcurementSql(t, async (_sql, args) => {
+    if (!args) return { rows: [] }
+    batches.push(args[0])
+    return { rows: [
+      { purchase_id: done, remaining_items: 0, has_delivery: true },
+      { purchase_id: none, remaining_items: 1, has_delivery: false },
+      { purchase_id: partial, remaining_items: 1, has_delivery: true },
+    ] }
+  })
+  const result = await invokeProcurement('operator', 'GET', 'purchases', [])
+  assert.equal(result.status, 200)
+  assert.deepEqual(result.payload.data.items.map(row => [row.id, row.handover_status, row.handover_remaining_items, row.total_amount]), [
+    [none, 'NONE', 1, '25.25'], [partial, 'PARTIAL', 1, '25.25'], [done, 'DONE', 0, '25.25'],
+    [warehouse, null, 0, '25.25'], [voided, null, 0, '25.25'], [empty, null, 0, '0.25'],
+  ])
+  assert.deepEqual(batches, [[none, partial, done, empty]])
 })

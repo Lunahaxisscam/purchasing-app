@@ -1,21 +1,26 @@
-import React, { useMemo } from 'react'
-import { Button, Card, FormField, MaterialSelect } from '../ui'
+import React, { useEffect, useMemo, useState } from 'react'
+import { Button, FormField, MaterialSelect, Modal } from '../ui'
 import { gridStyle } from '../../lib/v2/uiHelpers'
+import { fmtQty } from './opsShared'
 
-const fmtQty = (v) => (Number.isFinite(Number(v)) ? Number(v).toLocaleString('id-ID', { maximumFractionDigits: 2 }) : '0')
 const emptyWhLine = () => ({ material_id: '', qty: '1', warehouse_unit_cost: '0' })
 
 export default function HandoverWarehouseForm({
-  form, setForm, projects, materials, matMap, saving, error, onUpdateField, onUpdateItem, onSubmit,
+  open, onClose, form, setForm, projects, materials, matMap, saving, error, onUpdateField, onUpdateItem, onSubmit,
 }) {
+  const [showUnitCost, setShowUnitCost] = useState(false)
   const stockedMaterials = useMemo(() => materials.filter((m) => Number(m.current_stock || 0) > 0), [materials])
 
+  useEffect(() => { if (open) setShowUnitCost(false) }, [open])
+
   return (
-    <Card
+    <Modal
+      open={open} onClose={() => !saving && onClose()} size="lg"
       title="Ambil Material dari Gudang"
-      subtitle="Hanya menampilkan material berstok > 0; penyerahan langsung tercatat & mengurangi stok dalam 1 langkah."
+      description="Hanya menampilkan material berstok > 0; langsung tercatat & mengurangi stok dalam 1 langkah."
+      footer={<><Button variant="ghost" onClick={onClose} disabled={saving}>Batal</Button><Button type="submit" form="warehouse-handover-form" variant="primary" loading={saving} disabled={stockedMaterials.length === 0}>Serahkan dari Gudang</Button></>}
     >
-      <form onSubmit={onSubmit} style={{ display: 'grid', gap: 'var(--space-3, 12px)' }}>
+      <form id="warehouse-handover-form" onSubmit={onSubmit} style={{ display: 'grid', gap: 'var(--space-3, 12px)' }}>
         <div style={gridStyle(180)}>
           <FormField label="No. Serah Terima" required value={form.handover_ref} onChange={(e) => onUpdateField('handover_ref', e.target.value)} />
           <FormField
@@ -36,7 +41,9 @@ export default function HandoverWarehouseForm({
                 hint={mat ? `Stok: ${fmtQty(mat.current_stock)} ${mat.unit || ''}` : undefined}
                 value={it.qty} onChange={(e) => onUpdateItem(idx, 'qty', e.target.value)}
               />
-              <FormField label="Unit Cost Gudang (Rp)" type="number" min="0" step="any" required value={it.warehouse_unit_cost} onChange={(e) => onUpdateItem(idx, 'warehouse_unit_cost', e.target.value)} />
+              {showUnitCost && (
+                <FormField label="Unit Cost Gudang (Rp)" type="number" min="0" step="any" required value={it.warehouse_unit_cost} onChange={(e) => onUpdateItem(idx, 'warehouse_unit_cost', e.target.value)} />
+              )}
               {form.items.length > 1 && <Button variant="ghost" size="sm" onClick={() => setForm((p) => ({ ...p, items: p.items.filter((_, i) => i !== idx) }))}>Hapus</Button>}
             </div>
           )
@@ -44,6 +51,7 @@ export default function HandoverWarehouseForm({
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2, 8px)', alignItems: 'center' }}>
           <Button variant="secondary" size="sm" leftIcon="plus" onClick={() => setForm((p) => ({ ...p, items: [...p.items, emptyWhLine()] }))}>Tambah Barang</Button>
+          <Button variant="ghost" size="xs" onClick={() => setShowUnitCost((v) => !v)}>{showUnitCost ? 'Sembunyikan harga satuan' : 'Ubah harga satuan'}</Button>
           {stockedMaterials.length === 0 && <span style={{ fontSize: 'var(--text-xs)', color: 'var(--warn-ink)' }}>Tidak ada material dengan stok gudang positif.</span>}
         </div>
 
@@ -53,10 +61,7 @@ export default function HandoverWarehouseForm({
         </div>
 
         {error && <div role="alert" style={{ color: 'var(--danger-ink)', fontSize: 'var(--text-sm, 0.8125rem)', fontWeight: 500 }}>{error}</div>}
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Button type="submit" variant="primary" loading={saving} disabled={stockedMaterials.length === 0}>Serahkan dari Gudang</Button>
-        </div>
       </form>
-    </Card>
+    </Modal>
   )
 }

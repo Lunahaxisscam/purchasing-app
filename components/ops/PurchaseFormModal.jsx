@@ -14,6 +14,11 @@ const boxStyle = {
 }
 const rowStyle = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', fontVariantNumeric: 'tabular-nums' }
 const emptyLine = () => ({ purchase_request_item_id: null, material_id: '', qty: '1', unit_price: '' })
+const PAY_OPTIONS = [
+  { value: 'UNPAID', label: 'Belum Bayar' },
+  { value: 'PARTIAL', label: 'Bayar Sebagian' },
+  { value: 'PAID', label: 'Lunas' }
+]
 
 export default function PurchaseFormModal({
   open, onClose, onSubmit, saving, prLoading, form, setForm, formError,
@@ -69,7 +74,10 @@ export default function PurchaseFormModal({
         <div style={gridStyle(160)}>
           <FormField label="Ongkos Kirim" type="number" min="0" value={form.shipping_cost} onChange={(e) => onUpdateForm('shipping_cost', e.target.value)} />
           <FormField label="Biaya Tambahan" type="number" min="0" value={form.extra_cost} onChange={(e) => onUpdateForm('extra_cost', e.target.value)} />
+          <FormField label="Status Bayar" as="select" value={form.payment_status || 'UNPAID'} onChange={(e) => onUpdateForm('payment_status', e.target.value)} options={PAY_OPTIONS} />
         </div>
+
+        <FormField label="Link / Ref Struk (Opsional)" value={form.receipt_path || ''} onChange={(e) => onUpdateForm('receipt_path', e.target.value)} placeholder="URL atau nomor referensi struk / nota" />
 
         <div style={boxStyle} aria-live="polite">
           <div style={rowStyle}><span>Subtotal Item</span><span>{formatRpFull(itemsSubtotal)}</span></div>

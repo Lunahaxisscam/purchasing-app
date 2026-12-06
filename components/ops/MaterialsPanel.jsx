@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Badge, Button, Card, DataTable, FormField, Modal } from '../ui'
+import { Badge, Button, Card, DataTable, FormField, Modal, fetchAllMaterials } from '../ui'
 import { apiFetch } from '../../lib/v2/clientAuth'
 import { gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import { formatRpFull } from '../../lib/format/currency'
@@ -39,10 +39,9 @@ export default function MaterialsPanel() {
   const loadMaterials = useCallback(async () => {
     setLoading(true)
     setError('')
-    const res = await apiFetch('/api/v2/materials?limit=200')
+    const items = await fetchAllMaterials()
     setLoading(false)
-    if (!res.ok) { setError(res.error?.message || 'Gagal memuat katalog material.'); return }
-    setRows(listFrom(res))
+    setRows(Array.isArray(items) ? items : [])
   }, [])
 
   useEffect(() => { loadMaterials() }, [loadMaterials])
