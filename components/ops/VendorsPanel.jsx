@@ -1,16 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, DataTable, FormField, Modal } from '../ui'
 import { apiFetch } from '../../lib/v2/clientAuth'
+import { gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 
 const EMPTY_FORM = {
   name: '', contact_name: '', phone: '', email: '', address: '',
   bank_name: '', bank_account_number: '', bank_account_holder: '',
   is_active: 'true', notes: ''
-}
-
-function makeIdemKey() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID()
-  return `v2-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 }
 
 function vendorToForm(v) {
@@ -45,8 +41,7 @@ export default function VendorsPanel() {
       setError(res.error?.message || 'Gagal memuat daftar vendor.')
       return
     }
-    const items = Array.isArray(res.data?.items) ? res.data.items : (Array.isArray(res.data) ? res.data : [])
-    setRows(items)
+    setRows(listFrom(res))
   }, [])
 
   useEffect(() => { loadVendors() }, [loadVendors])
@@ -208,18 +203,18 @@ export default function VendorsPanel() {
       >
         <form id="vendor-form" onSubmit={handleSubmit} style={{ display: 'grid', gap: 'var(--space-3, 12px)' }}>
           <FormField label="Nama Vendor" required value={form.name} onChange={setField('name')} placeholder="Contoh: TB Sumber Makmur" error={formError && !form.name.trim() ? formError : ''} />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 'var(--space-3, 12px)' }}>
+          <div style={gridStyle(180)}>
             <FormField label="Nama PIC" value={form.contact_name} onChange={setField('contact_name')} placeholder="Nama kontak" />
             <FormField label="Nomor Telepon / WA" value={form.phone} onChange={setField('phone')} placeholder="08..." />
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 'var(--space-3, 12px)' }}>
+          <div style={gridStyle(180)}>
             <FormField label="Email" type="email" value={form.email} onChange={setField('email')} placeholder="vendor@contoh.id" />
             <FormField
               label="Status" as="select" value={form.is_active} onChange={setField('is_active')}
               options={[{ value: 'true', label: 'Aktif' }, { value: 'false', label: 'Nonaktif' }]}
             />
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 'var(--space-3, 12px)' }}>
+          <div style={gridStyle(150)}>
             <FormField label="Bank" value={form.bank_name} onChange={setField('bank_name')} placeholder="BCA / Mandiri" />
             <FormField label="No. Rekening" value={form.bank_account_number} onChange={setField('bank_account_number')} />
             <FormField label="Atas Nama" value={form.bank_account_holder} onChange={setField('bank_account_holder')} />

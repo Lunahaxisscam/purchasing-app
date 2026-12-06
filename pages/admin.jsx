@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { AppShell, Button, Card, Icon } from '../components/ui'
 import { getSessionContext, signOut, subscribeAuthChange } from '../lib/v2/clientAuth'
+import CompanyFinancePanel from '../components/admin/CompanyFinancePanel'
 import FinancePanel from '../components/admin/FinancePanel'
 import UpahKasbonPanel from '../components/admin/UpahKasbonPanel'
 import BoqPanel from '../components/admin/BoqPanel'
@@ -11,7 +12,8 @@ import CrmPanel from '../components/admin/CrmPanel'
 import SettingsPanel from '../components/admin/SettingsPanel'
 
 const ADMIN_MODULES = [
-  { id: 'finance', label: 'Finance & Project Finance', icon: 'finance', summary: 'Ringkasan keuangan perusahaan dan proyek, opening balance, biaya tambahan, dan closing proyek.' },
+  { id: 'finance', label: 'Finance Keseluruhan', icon: 'finance', summary: 'Total Sales, Gross Margin proyek, Beban Operasional (Gaji, Beban WS, Operasional, Lainnya), dan Net Margin perusahaan.' },
+  { id: 'project_finance', label: 'Project Finance', icon: 'project_finance', summary: 'Keuangan per proyek: Sales (Kontrak), Biaya Material, Upah Tukang, Biaya Lain, Gross Margin, saldo awal, dan closing proyek.' },
   { id: 'upah_kasbon', label: 'Upah & Kasbon', icon: 'upah_kasbon', summary: 'Daftar tukang, pencatatan upah kotor, kasbon, potongan, dan saldo per tukang.' },
   { id: 'boq', label: 'BOQ', icon: 'list', summary: 'Daftar dan penyusunan Bill of Quantities dalam format ringkas Rp (000) serta ekspor PDF.' },
   { id: 'sales_invoice', label: 'Invoice Penjualan', icon: 'sales_invoice', summary: 'Invoice Noir & Kabineku: buat draf, terbitkan nomor, catat pembayaran, batal, dan unduh PDF.' },
@@ -22,7 +24,8 @@ const ADMIN_MODULES = [
 const ADMIN_MODULE_IDS = new Set(ADMIN_MODULES.map((m) => m.id))
 
 const ADMIN_VIEW_SLOTS = {
-  finance: FinancePanel,
+  finance: CompanyFinancePanel,
+  project_finance: FinancePanel,
   upah_kasbon: UpahKasbonPanel,
   boq: BoqPanel,
   sales_invoice: InvoicesPanel,
@@ -32,6 +35,8 @@ const ADMIN_VIEW_SLOTS = {
 
 export default function AdminPage() {
   const router = useRouter()
+  const routerRef = useRef(router)
+  routerRef.current = router
   const [auth, setAuth] = useState({ status: 'loading', context: null })
   const [activeId, setActiveId] = useState('finance')
   const [boqTab, setBoqTab] = useState('list')
@@ -43,26 +48,44 @@ export default function AdminPage() {
 
   useEffect(() => {
     let active = true
+    let inFlight = null
+    let lastUserId = null
     async function syncSession() {
-      const ctx = await getSessionContext()
-      if (!active) return
-      if (!ctx.configured) { setAuth({ status: 'unconfigured', context: ctx }); return }
-      if (!ctx.authenticated) {
-        setAuth({ status: 'unauthenticated', context: ctx })
-        router.replace('/login?next=/admin')
-        return
-      }
-      if (ctx.role !== 'admin') {
-        setAuth({ status: 'forbidden', context: ctx })
-        router.replace('/ops')
-        return
-      }
-      setAuth({ status: 'ready', context: ctx })
+      if (inFlight) return inFlight
+      inFlight = (async () => {
+        const ctx = await getSessionContext()
+        if (!active) return
+        lastUserId = ctx.user?.id || null
+        if (!ctx.configured) { setAuth({ status: 'unconfigured', context: ctx }); return }
+        if (!ctx.authenticated) {
+          setAuth({ status: 'unauthenticated', context: ctx })
+          routerRef.current.replace('/login?next=/admin')
+          return
+        }
+        if (ctx.role !== 'admin') {
+          setAuth({ status: 'forbidden', context: ctx })
+          routerRef.current.replace('/ops')
+          return
+        }
+        setAuth({ status: 'ready', context: ctx })
+      })().finally(() => { inFlight = null })
+      return inFlight
     }
     syncSession()
-    const unsubscribe = subscribeAuthChange(() => { syncSession() })
+    const unsubscribe = subscribeAuthChange((event, session) => {
+      if (event === 'INITIAL_SESSION') return
+      if (event === 'SIGNED_OUT') {
+        lastUserId = null
+        setAuth({ status: 'unauthenticated', context: null })
+        routerRef.current.replace('/login?next=/admin')
+        return
+      }
+      const uid = session?.user?.id || null
+      if ((event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN') && (inFlight || (uid && uid === lastUserId))) return
+      syncSession()
+    })
     return () => { active = false; unsubscribe() }
-  }, [router])
+  }, [])
 
   const activeModule = useMemo(() => ADMIN_MODULES.find((m) => m.id === activeId) || ADMIN_MODULES[0], [activeId])
   const navSections = useMemo(() => ([{ id: 'admin', label: 'Admin Suite', items: ADMIN_MODULES }]), [])

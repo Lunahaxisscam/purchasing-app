@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { AppShell, Button, Card, Icon } from '../components/ui'
@@ -35,6 +35,8 @@ const OPS_VIEW_SLOTS = {
 
 export default function OpsPage() {
   const router = useRouter()
+  const routerRef = useRef(router)
+  routerRef.current = router
   const [auth, setAuth] = useState({ status: 'loading', context: null })
   const [activeId, setActiveId] = useState('dashboard')
   const [projectTab, setProjectTab] = useState('active')
@@ -46,21 +48,39 @@ export default function OpsPage() {
 
   useEffect(() => {
     let active = true
+    let inFlight = null
+    let lastUserId = null
     async function syncSession() {
-      const ctx = await getSessionContext()
-      if (!active) return
-      if (!ctx.configured) { setAuth({ status: 'unconfigured', context: ctx }); return }
-      if (!ctx.authenticated) {
-        setAuth({ status: 'unauthenticated', context: ctx })
-        router.replace('/login?next=/ops')
-        return
-      }
-      setAuth({ status: 'ready', context: ctx })
+      if (inFlight) return inFlight
+      inFlight = (async () => {
+        const ctx = await getSessionContext()
+        if (!active) return
+        lastUserId = ctx.user?.id || null
+        if (!ctx.configured) { setAuth({ status: 'unconfigured', context: ctx }); return }
+        if (!ctx.authenticated) {
+          setAuth({ status: 'unauthenticated', context: ctx })
+          routerRef.current.replace('/login?next=/ops')
+          return
+        }
+        setAuth({ status: 'ready', context: ctx })
+      })().finally(() => { inFlight = null })
+      return inFlight
     }
     syncSession()
-    const unsubscribe = subscribeAuthChange(() => { syncSession() })
+    const unsubscribe = subscribeAuthChange((event, session) => {
+      if (event === 'INITIAL_SESSION') return
+      if (event === 'SIGNED_OUT') {
+        lastUserId = null
+        setAuth({ status: 'unauthenticated', context: null })
+        routerRef.current.replace('/login?next=/ops')
+        return
+      }
+      const uid = session?.user?.id || null
+      if ((event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN') && (inFlight || (uid && uid === lastUserId))) return
+      syncSession()
+    })
     return () => { active = false; unsubscribe() }
-  }, [router])
+  }, [])
 
   const activeModule = useMemo(() => OPS_MODULES.find((m) => m.id === activeId) || OPS_MODULES[0], [activeId])
   const navSections = useMemo(() => ([{ id: 'ops', label: 'Operasional', items: OPS_MODULES }]), [])

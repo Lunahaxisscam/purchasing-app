@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react'
-import { Button } from '../../ui'
+import { Badge, Button } from '../../ui'
 import { calcTotals, normalizeItem, num } from './boqCalc'
-import { blankItem, itemOptionsFor, STATUS_OPTIONS, TEMPLATE_NAMES, templates } from './boqSeeds'
+import { blankItem, itemOptionsFor, TEMPLATE_NAMES, templates } from './boqSeeds'
 import BoqProjectHeader from './BoqProjectHeader'
 import BoqItemRow from './BoqItemRow'
 import BoqNotesSection from './BoqNotesSection'
@@ -9,12 +9,13 @@ import BoqSidebar from './BoqSidebar'
 import styles from './boq.module.css'
 
 export default function BoqEditor({
-  boqId, meta, setMeta, projectId, items, setItems, status, setStatus,
+  boqId, meta, setMeta, projectId, items, setItems, status,
   selectedTemplate, setSelectedTemplate, templateChoices, noteOptions, setNoteOptions,
   activeNotes, setActiveNotes, projects, saving, busyPdf, errorMsg, toastMsg,
-  onSave, onExportPdf, onBackToList, onPickProject, onClearProject, onReset, onSample,
+  onSave, onTransitionStatus, onExportPdf, onBackToList, onPickProject, onClearProject, onReset, onSample,
 }) {
   const isEdit = Boolean(boqId)
+  const isReadOnly = status !== 'DRAFT'
   const setMetaField = (k, v) => setMeta((m) => ({ ...m, [k]: v }))
 
   const totals = useMemo(() => calcTotals({
@@ -55,6 +56,7 @@ export default function BoqEditor({
   }
 
   function togglePlainChoice(choiceId, checked) {
+    if (isReadOnly) return
     const choice = plainChoices.find((c) => c.id === choiceId)
     if (!choice) return
     if (checked) {
@@ -91,14 +93,22 @@ export default function BoqEditor({
       <div className={styles.utility}>
         <div className={styles.utilityGroup}>
           <Button variant="secondary" size="sm" leftIcon="chevronLeft" onClick={onBackToList}>List BOQ</Button>
-          <select aria-label="Status BOQ" className={styles.statusSelect} value={status} onChange={(e) => setStatus(e.target.value)}>
-            {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
+          <Badge status={status || 'DRAFT'} />
+          {isReadOnly && <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>Hanya baca (non-DRAFT)</span>}
         </div>
         <div className={styles.utilityGroup}>
-          <Button variant="ghost" size="sm" onClick={onSample}>Sample</Button>
+          {!isReadOnly && <Button variant="ghost" size="sm" onClick={onSample}>Sample</Button>}
           <Button variant="secondary" size="sm" loading={busyPdf} onClick={onExportPdf}>Export PDF</Button>
-          <Button variant="primary" size="sm" loading={saving} onClick={onSave}>Simpan BOQ</Button>
+          {!isReadOnly && <Button variant="primary" size="sm" loading={saving} onClick={onSave}>Simpan Draft</Button>}
+          {isEdit && status === 'DRAFT' && (
+            <Button variant="secondary" size="sm" disabled={saving} onClick={() => onTransitionStatus?.('SENT')}>Kirim (SENT)</Button>
+          )}
+          {isEdit && status === 'SENT' && (
+            <>
+              <Button variant="primary" size="sm" disabled={saving} onClick={() => onTransitionStatus?.('APPROVED')}>Setujui (APPROVED)</Button>
+              <Button variant="danger" size="sm" disabled={saving} onClick={() => onTransitionStatus?.('CANCELLED')}>Batalkan</Button>
+            </>
+          )}
         </div>
       </div>
 
@@ -109,25 +119,27 @@ export default function BoqEditor({
         <div className={styles.editorCard}>
           <BoqProjectHeader
             meta={meta} setMetaField={setMetaField} projectId={projectId} projects={projects}
-            isEdit={isEdit} readOnly={false} onPickProject={onPickProject} onClearProject={onClearProject}
+            isEdit={isEdit} readOnly={isReadOnly} onPickProject={onPickProject} onClearProject={onClearProject}
           />
 
-          <div className={styles.templateStrip}>
-            <strong style={{ fontSize: 'var(--text-xs)' }}>Start from a template</strong>
-            <div className={styles.templates}>
-              {TEMPLATE_NAMES.map((name) => (
-                <button
-                  key={name} type="button"
-                  className={`${styles.tplPill} ${selectedTemplate === name ? styles.tplPillActive : ''}`}
-                  onClick={() => setSelectedTemplate(name)}
-                >
-                  {name}
-                </button>
-              ))}
+          {!isReadOnly && (
+            <div className={styles.templateStrip}>
+              <strong style={{ fontSize: 'var(--text-xs)' }}>Start from a template</strong>
+              <div className={styles.templates}>
+                {TEMPLATE_NAMES.map((name) => (
+                  <button
+                    key={name} type="button"
+                    className={`${styles.tplPill} ${selectedTemplate === name ? styles.tplPillActive : ''}`}
+                    onClick={() => setSelectedTemplate(name)}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
-          {plainPanelVisible && (
+          {!isReadOnly && plainPanelVisible && (
             <div className={styles.choiceGrid}>
               {plainChoices.map((ch) => (
                 <label key={ch.id} className={styles.choiceCard}>
@@ -165,7 +177,7 @@ export default function BoqEditor({
                 ) : items.map((item, idx) => (
                   <BoqItemRow
                     key={item.choiceId || `row-${idx}`} item={item} index={idx}
-                    availableItems={availableItems} readOnly={false}
+                    availableItems={availableItems} readOnly={isReadOnly}
                     onField={updateItemField} onSelect={onItemSelect} onCostField={updateCostField}
                     onToggleBreakdown={(i) => setItems((p) => p.map((it, j) => (j === i ? { ...it, breakdownOpen: !it.breakdownOpen } : it)))}
                     onAddCost={(i) => setItems((p) => p.map((it, j) => (j === i ? { ...it, breakdown: [...it.breakdown, { name: 'New component', length: 1, width: 1, qty: 1, unitPrice: 0 }] } : it)))}
@@ -175,13 +187,15 @@ export default function BoqEditor({
                 ))}
               </tbody>
             </table>
-            <div style={{ marginTop: 'var(--space-2)' }}>
-              <Button variant="ghost" size="xs" leftIcon="plus" onClick={() => setItems((p) => [...p, normalizeItem(blankItem())])}>Add item</Button>
-            </div>
+            {!isReadOnly && (
+              <div style={{ marginTop: 'var(--space-2)' }}>
+                <Button variant="ghost" size="xs" leftIcon="plus" onClick={() => setItems((p) => [...p, normalizeItem(blankItem())])}>Add item</Button>
+              </div>
+            )}
           </div>
 
           <BoqNotesSection
-            noteOptions={noteOptions} activeNotes={activeNotes} readOnly={false}
+            noteOptions={noteOptions} activeNotes={activeNotes} readOnly={isReadOnly}
             onAddNote={(n) => { if (!activeNotes.includes(n)) setActiveNotes((p) => [...p, n]) }}
             onAddCustomNote={(n) => {
               if (!noteOptions.includes(n)) setNoteOptions((p) => [...p, n])
@@ -192,7 +206,7 @@ export default function BoqEditor({
         </div>
 
         <BoqSidebar
-          meta={meta} totals={totals} readOnly={false} setMetaField={setMetaField}
+          meta={meta} totals={totals} readOnly={isReadOnly} setMetaField={setMetaField}
           onMarginModeChange={onMarginModeChange} onDiscountTypeChange={onDiscountTypeChange}
           onReset={onReset} onDuplicateLast={duplicateLast}
         />

@@ -1,13 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, DataTable, FormField, Modal } from '../ui'
 import { apiFetch } from '../../lib/v2/clientAuth'
+import { gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import { formatRpFull } from '../../lib/format/currency'
 
 const EMPTY_FORM = { sku: '', name: '', unit: 'Lembar', category: '', reference_price: '' }
 const CATEGORIES = ['Plywood & Board', 'HPL & Edging', 'WPC & Panel', 'Hardware & Fitting', 'Kelistrikan & Lampu', 'Aluminium & Profil', 'Bahan Habis Pakai']
-const makeIdemKey = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `mat-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`)
-const listFrom = (res) => (res.ok ? (Array.isArray(res.data?.items) ? res.data.items : (Array.isArray(res.data) ? res.data : [])) : [])
-const gridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 'var(--space-3, 12px)' }
 
 function formatQty(v) {
   const n = Number(v)
@@ -174,11 +172,11 @@ export default function MaterialsPanel() {
       >
         <form id="material-form" onSubmit={handleSubmit} style={{ display: 'grid', gap: 'var(--space-3, 12px)' }}>
           <FormField label="Nama Material" required value={form.name} onChange={setField('name')} placeholder="Contoh: Triplek Meranti 9mm" />
-          <div style={gridStyle}>
+          <div style={gridStyle()}>
             <FormField label="SKU / Kode" value={form.sku} onChange={setField('sku')} placeholder="PLY-0001" />
             <FormField label="Satuan" required disabled={Boolean(editing)} value={form.unit} onChange={setField('unit')} placeholder="Lembar / Batang / Kaleng" />
           </div>
-          <div style={gridStyle}>
+          <div style={gridStyle()}>
             <FormField
               label="Kategori" as="select" value={form.category} onChange={setField('category')}
               options={[{ value: '', label: 'Pilih kategori...' }, ...CATEGORIES.map((c) => ({ value: c, label: c }))]}

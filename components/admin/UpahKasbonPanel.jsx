@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Icon } from '../ui'
-import { apiFetch } from '../../lib/v2/clientAuth'
+import { apiFetch, fetchAllPages } from '../../lib/v2/clientAuth'
+import { listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import {
-  alokasiKasbon, computeKpiSummary, fetchAllPages, fmtRp, hitungTotalans, listFrom,
-  makeIdemKey, normItem, normKasbon, normProject, normTotalan, toNum,
+  alokasiKasbon, computeKpiSummary, fmtRp, hitungTotalans,
+  normItem, normKasbon, normProject, normTotalan, toNum,
 } from './upah/upahHelpers'
 import UpahTukangBar from './upah/UpahTukangBar'
 import UpahProjectsTab from './upah/UpahProjectsTab'
@@ -23,7 +24,6 @@ export default function UpahKasbonPanel() {
   const [totalans, setTotalans] = useState([])
   const [adjustments, setAdjustments] = useState([])
   const [serverSummary, setServerSummary] = useState(null)
-  const [serverBalance, setServerBalance] = useState(null)
   const [detailProjectId, setDetailProjectId] = useState('')
   const [kasbonFormOpen, setKasbonFormOpen] = useState(false)
   const [totalanComposerOpen, setTotalanComposerOpen] = useState(false)
@@ -31,6 +31,11 @@ export default function UpahKasbonPanel() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState(null)
   const noticeTimer = useRef(null)
+  const activeWorkerRef = useRef('')
+  const workerReqRef = useRef(0)
+  const workerAbortRef = useRef(null)
+
+  activeWorkerRef.current = activeWorkerId
 
   const flash = useCallback((msg, err = false) => {
     setNotice({ msg, err })
@@ -38,7 +43,10 @@ export default function UpahKasbonPanel() {
     noticeTimer.current = setTimeout(() => setNotice(null), 4800)
   }, [])
 
-  useEffect(() => () => clearTimeout(noticeTimer.current), [])
+  useEffect(() => () => {
+    clearTimeout(noticeTimer.current)
+    workerAbortRef.current?.abort()
+  }, [])
 
   const loadMeta = useCallback(async (preferredId) => {
     const [wRes, mpRes] = await Promise.all([
@@ -49,32 +57,35 @@ export default function UpahKasbonPanel() {
     setWorkers(wList)
     setMasterProjects(listFrom(mpRes))
     if (!wRes.ok) flash(wRes.error?.message || 'Gagal memuat daftar tukang.', true)
-    const keep = wList.find((w) => w.id === (preferredId || activeWorkerId))
+    const keep = wList.find((w) => w.id === (preferredId || activeWorkerRef.current))
     const fallback = wList.find((w) => w.is_active !== false) || wList[0]
     const nextId = keep?.id || fallback?.id || ''
-    if (nextId !== activeWorkerId) setActiveWorkerId(nextId)
+    if (!nextId) setLoading(false)
+    if (nextId !== activeWorkerRef.current) setActiveWorkerId(nextId)
     return nextId
-  }, [activeWorkerId, flash])
+  }, [flash])
 
   const loadWorkerData = useCallback(async (workerId) => {
     if (!workerId) { setLoading(false); return }
+    workerAbortRef.current?.abort()
+    const controller = new AbortController()
+    workerAbortRef.current = controller
+    const reqId = ++workerReqRef.current
     setLoading(true)
     const wid = encodeURIComponent(workerId)
-    const [sumRes, prRes, itRes, kbRes, balRes, totRes, adjRes] = await Promise.all([
-      apiFetch(`/api/v2/upah/summary?worker_id=${wid}`),
+    const [sumRes, prRes, itRes, kbRes, totRes, adjRes] = await Promise.all([
+      apiFetch(`/api/v2/upah/summary?worker_id=${wid}`, { signal: controller.signal }),
       fetchAllPages(`/api/v2/upah/projects?worker_id=${wid}`),
       fetchAllPages(`/api/v2/upah/items?worker_id=${wid}`),
       fetchAllPages(`/api/v2/kasbon/records?worker_id=${wid}`),
-      apiFetch(`/api/v2/kasbon/balances?worker_id=${wid}`),
       fetchAllPages(`/api/v2/upah/totalan?worker_id=${wid}`),
-      apiFetch(`/api/v2/upah/penyesuaian?worker_id=${wid}&limit=200`),
+      apiFetch(`/api/v2/upah/penyesuaian?worker_id=${wid}&limit=200`, { signal: controller.signal }),
     ])
+    if (controller.signal.aborted || reqId !== workerReqRef.current) return
     setLoading(false)
     const hardErr = [prRes, itRes, kbRes, totRes].find((r) => !r.ok && r.status !== 404 && r.status !== 501)
     if (hardErr) flash(hardErr.error?.message || 'Sebagian data upah gagal dimuat.', true)
     setServerSummary(sumRes.ok ? sumRes.data : null)
-    const balList = listFrom(balRes)
-    setServerBalance(balRes.ok ? (balList.find((b) => b.worker_id === workerId)?.balance ?? balRes.data?.balance ?? null) : null)
     setProjects(listFrom(prRes).map(normProject))
     setItems(listFrom(itRes).map(normItem))
     setKasbons(listFrom(kbRes).map(normKasbon))
@@ -82,8 +93,12 @@ export default function UpahKasbonPanel() {
     setAdjustments(listFrom(adjRes))
   }, [flash])
 
-  useEffect(() => { loadMeta() }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (activeWorkerId) loadWorkerData(activeWorkerId) }, [activeWorkerId, loadWorkerData])
+  useEffect(() => { loadMeta() }, [loadMeta])
+  useEffect(() => {
+    if (!activeWorkerId) return undefined
+    loadWorkerData(activeWorkerId)
+    return () => { workerAbortRef.current?.abort() }
+  }, [activeWorkerId, loadWorkerData])
 
   const computedTotalans = useMemo(() => hitungTotalans({ projects, items, kasbons, totalans }), [projects, items, kasbons, totalans])
   const allocationMap = useMemo(() => alokasiKasbon(kasbons, computedTotalans).perKasbon, [kasbons, computedTotalans])
@@ -93,13 +108,16 @@ export default function UpahKasbonPanel() {
 
   const kpi = useMemo(() => {
     const local = computeKpiSummary({ projects, items, kasbons, totalans: computedTotalans, adjustments })
-    if (!serverSummary && serverBalance === null) return local
-    const s = serverSummary || {}
-    const totalAktif = s.open_total !== undefined ? toNum(s.open_total) : (s.total_aktif !== undefined ? toNum(s.total_aktif) : (s.totalAktif !== undefined ? toNum(s.totalAktif) : local.totalAktif))
-    const kasbonBelum = serverBalance !== null ? toNum(serverBalance) : (s.unallocated_kasbon !== undefined ? toNum(s.unallocated_kasbon) : local.kasbonBelum)
-    const sisa = s.net_balance !== undefined ? toNum(s.net_balance) : (s.sisa !== undefined ? toNum(s.sisa) : local.sisa)
-    return { ...local, totalAktif, kasbonBelum, sisa }
-  }, [projects, items, kasbons, computedTotalans, adjustments, serverSummary, serverBalance])
+    if (!serverSummary) return local
+    return {
+      totalAktif: toNum(serverSummary.upah_berjalan),
+      kasbonBelum: toNum(serverSummary.kasbon_belum_terpotong),
+      sisa: toNum(serverSummary.saldo_bersih),
+      jumlahAktif: serverSummary.project_count !== undefined ? toNum(serverSummary.project_count) : local.jumlahAktif,
+      jumlahKasbon: serverSummary.kasbon_count !== undefined ? toNum(serverSummary.kasbon_count) : local.jumlahKasbon,
+      penyesuaian: serverSummary.penyesuaian !== undefined ? toNum(serverSummary.penyesuaian) : local.penyesuaian,
+    }
+  }, [projects, items, kasbons, computedTotalans, adjustments, serverSummary])
 
   const activeWorker = workers.find((w) => w.id === activeWorkerId) || null
 
@@ -118,13 +136,14 @@ export default function UpahKasbonPanel() {
       <UpahTukangBar
         workers={workers} activeWorkerId={activeWorkerId} busy={busy || loading}
         onSelectWorker={(id) => {
+          if (id === activeWorkerId) return
           setActiveWorkerId(id); setDetailProjectId(''); setKasbonFormOpen(false); setTotalanComposerOpen(false)
           const nm = workers.find((w) => w.id === id)?.full_name
           if (nm) flash(`Tukang aktif: ${nm}.`)
         }}
         onCreateWorker={async (body) => {
           const r = await mutate('/api/v2/upah/workers', 'POST', body, `Tukang baru ditambah: ${body.full_name}.`, false)
-          if (r.ok) { const nid = await loadMeta(r.data?.id); if (nid) await loadWorkerData(nid) }
+          if (r.ok) await loadMeta(r.data?.id)
           return r.ok
         }}
         onUpdateWorker={async (id, body) => { const r = await mutate(`/api/v2/upah/workers/${id}`, 'PATCH', body, 'Data tukang diperbarui.', false); if (r.ok) await loadMeta(id); return r.error }}
@@ -215,8 +234,6 @@ export default function UpahKasbonPanel() {
             onUpdatePayment={async (id, amount) => (await mutate(`/api/v2/upah/totalan/${id}`, 'PATCH', { bayar_aktual: amount }, 'Pembayaran aktual diperbarui.')).error}
             onDeleteTotalan={async (id) => (await mutate(`/api/v2/upah/totalan/${id}`, 'DELETE', undefined, 'Totalan dihapus.')).ok}
             onFinalizeTotalan={async (t, carryReason) => (await mutate(`/api/v2/upah/totalan/${t.id}/finalize`, 'POST', { project_ids: t.projectIds, kasbon_ids: t.potonganDetail.map((k) => k.kasbonId), carry_reason: carryReason }, `Totalan ${t.no} difinalisasi & dikunci.`)).error}
-            onCarryResidual={async (id, alasan) => (await mutate('/api/v2/upah/penyesuaian', 'POST', { action: 'carry', source_totalan_id: id, worker_id: activeWorkerId, alasan }, 'Sisa totalan dialihkan ke hak berjalan.')).error}
-            onConsumeAdjustments={async (destId, ids) => { await mutate('/api/v2/upah/penyesuaian', 'POST', { action: 'consume', destination_totalan_id: destId, worker_id: activeWorkerId, adjustment_ids: ids }, 'Penyesuaian aktif diterapkan.') }}
           />
         )}
       </section>

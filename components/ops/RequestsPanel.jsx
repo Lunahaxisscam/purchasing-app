@@ -1,10 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, DataTable, FormField, MaterialSelect, Modal, fetchAllMaterials } from '../ui'
 import { apiFetch } from '../../lib/v2/clientAuth'
+import { gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 
-const makeIdemKey = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `pr-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`)
-const listFrom = (res) => (res.ok ? (Array.isArray(res.data?.items) ? res.data.items : (Array.isArray(res.data) ? res.data : [])) : [])
-const gridStyle = (minW = 140) => ({ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${minW}px), 1fr))`, gap: 'var(--space-2, 8px)' })
 const emptyLine = () => ({ material_id: '', qty: '1', notes: '' })
 
 function initialForm() {
@@ -128,12 +126,12 @@ export default function RequestsPanel() {
 
       <Modal open={createOpen} onClose={() => !saving && setCreateOpen(false)} size="lg" title="Buat Purchase Request" description="PR berstatus OPEN dapat langsung ditindaklanjuti di menu Pembelian." footer={<><Button variant="ghost" onClick={() => setCreateOpen(false)} disabled={saving}>Batal</Button><Button type="submit" form="pr-form" variant="primary" loading={saving}>Simpan PR</Button></>}>
         <form id="pr-form" onSubmit={handleSubmit} style={{ display: 'grid', gap: 'var(--space-3, 12px)' }}>
-          <div style={gridStyle(180)}>
+          <div style={gridStyle(180, 'var(--space-2, 8px)')}>
             <FormField label="Nomor PR" required value={form.request_ref} onChange={(e) => updateForm('request_ref', e.target.value)} />
             <FormField label="Proyek / Gudang" as="select" value={form.project_id} onChange={(e) => updateForm('project_id', e.target.value)} options={[{ value: '', label: 'Stok Gudang (Tanpa Proyek)' }, ...refs.projects.map((p) => ({ value: p.id, label: p.code ? `[${p.code}] ${p.name}` : p.name }))]} />
           </div>
           {form.items.map((it, idx) => (
-            <div key={idx} style={{ ...gridStyle(130), alignItems: 'end' }}>
+            <div key={idx} style={{ ...gridStyle(130, 'var(--space-2, 8px)'), alignItems: 'end' }}>
               <MaterialSelect label="Material" required materials={refs.materials} value={it.material_id} onChange={(val) => updateItem(idx, 'material_id', val)} />
               <FormField label="Qty" type="number" min="0.01" step="any" required value={it.qty} onChange={(e) => updateItem(idx, 'qty', e.target.value)} />
               <FormField label="Catatan Item" value={it.notes} onChange={(e) => updateItem(idx, 'notes', e.target.value)} placeholder="Opsional" />

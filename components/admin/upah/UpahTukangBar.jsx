@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { Button, FormField, Modal } from '../../ui'
+import { gridStyle } from '../../../lib/v2/uiHelpers'
 import styles from './upah.module.css'
 
 export default function UpahTukangBar({
@@ -116,7 +117,7 @@ export default function UpahTukangBar({
       >
         <form id="edit-worker-form" onSubmit={submitEdit} style={{ display: 'grid', gap: 'var(--space-3)' }}>
           <FormField label="Nama Tukang" required value={form.full_name} onChange={(e) => setForm((p) => ({ ...p, full_name: e.target.value }))} />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 'var(--space-3)' }}>
+          <div style={gridStyle(160, 'var(--space-3)')}>
             <FormField label="Unit Bisnis" value={form.unit} onChange={(e) => setForm((p) => ({ ...p, unit: e.target.value }))} />
             <FormField label="Kode" value={form.code} onChange={(e) => setForm((p) => ({ ...p, code: e.target.value }))} />
           </div>

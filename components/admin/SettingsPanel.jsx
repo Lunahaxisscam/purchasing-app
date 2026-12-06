@@ -1,10 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, DataTable, FormField } from '../ui'
 import { apiFetch } from '../../lib/v2/clientAuth'
+import { gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import UsersSection from './UsersSection'
-
-const makeIdemKey = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `tok-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`)
-const listFrom = (res) => (res.ok ? (Array.isArray(res.data?.items) ? res.data.items : (Array.isArray(res.data) ? res.data : [])) : [])
 
 export default function SettingsPanel() {
   const [rows, setRows] = useState([])
@@ -93,7 +91,7 @@ export default function SettingsPanel() {
         subtitle="Hanya 1 token aktif untuk seluruh modul bisnis Purchasing App. Rotasi otomatis mencabut token aktif sebelumnya."
       >
         <form onSubmit={handleRotate} style={{ display: 'grid', gap: 'var(--space-3, 12px)' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 'var(--space-3, 12px)', alignItems: 'end' }}>
+          <div style={gridStyle(220, 'var(--space-3, 12px)', { alignItems: 'end' })}>
             <FormField
               label="Label Token Bakpau"
               required

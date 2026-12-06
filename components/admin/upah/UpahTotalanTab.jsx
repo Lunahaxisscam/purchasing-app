@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import { Button, FormField, Modal } from '../../ui'
-import { filterByPeriod, fmtRp, formatMoneyInput, parseMoney, toNum } from './upahHelpers'
+import { apiFetch } from '../../../lib/v2/clientAuth'
+import { filterByPeriod, fmtRp, formatMoneyInput, hitungTotalans, normTotalan, parseMoney, toNum } from './upahHelpers'
 import UpahTotalanComposer from './UpahTotalanComposer'
 import UpahHistoryCard from './UpahHistoryCard'
 import UpahSlipModal from './UpahSlipModal'
@@ -8,27 +9,50 @@ import styles from './upah.module.css'
 
 export default function UpahTotalanTab({
   workerName, projects, items, kasbons, computedTotalans, adjustments, allocationMap, lunasSet,
-  composerOpen, onToggleComposer, onCreateTotalan, onUpdatePayment, onDeleteTotalan,
-  onFinalizeTotalan, onCarryResidual, onConsumeAdjustments,
+  composerOpen, onToggleComposer, onCreateTotalan, onUpdatePayment, onDeleteTotalan, onFinalizeTotalan,
 }) {
   const [period, setPeriod] = useState('quarter')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [slipId, setSlipId] = useState(null)
+  const [detailsById, setDetailsById] = useState({})
+  const [loadingSlipId, setLoadingSlipId] = useState(null)
   const [payTarget, setPayTarget] = useState(null)
   const [payInput, setPayInput] = useState('')
   const [payErr, setPayErr] = useState('')
   const [finalizeTarget, setFinalizeTarget] = useState(null)
-  const [carryTarget, setCarryTarget] = useState(null)
   const [reason, setReason] = useState('')
   const [modalErr, setModalErr] = useState('')
   const [delTarget, setDelTarget] = useState(null)
   const [busy, setBusy] = useState(false)
+  const slipReqRef = useRef(0)
 
   const projectMap = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects])
-  const periodRes = useMemo(() => filterByPeriod(computedTotalans, period, startDate, endDate), [computedTotalans, period, startDate, endDate])
+  const displayTotalans = useMemo(
+    () => computedTotalans.map((t) => (detailsById[t.id] ? { ...t, ...detailsById[t.id] } : t)),
+    [computedTotalans, detailsById]
+  )
+  const periodRes = useMemo(() => filterByPeriod(displayTotalans, period, startDate, endDate), [displayTotalans, period, startDate, endDate])
   const activeAdjs = useMemo(() => adjustments.filter((a) => a.status === 'ACTIVE'), [adjustments])
-  const activeSlip = useMemo(() => computedTotalans.find((t) => t.id === slipId) || null, [computedTotalans, slipId])
+  const activeSlip = useMemo(() => displayTotalans.find((t) => t.id === slipId) || null, [displayTotalans, slipId])
+
+  async function openSlip(rowOrId) {
+    const id = typeof rowOrId === 'string' ? rowOrId : rowOrId?.id
+    if (!id) return
+    const base = computedTotalans.find((t) => t.id === id) || (typeof rowOrId === 'object' ? rowOrId : null)
+    if (!base || base.final) {
+      const reqId = ++slipReqRef.current
+      setLoadingSlipId(id)
+      const res = await apiFetch(`/api/v2/upah/totalan/${encodeURIComponent(id)}`)
+      if (reqId !== slipReqRef.current) return
+      setLoadingSlipId(null)
+      if (res.ok && res.data) {
+        const [hydrated] = hitungTotalans({ projects, items, kasbons, totalans: [normTotalan(res.data)] })
+        if (hydrated) setDetailsById((prev) => ({ ...prev, [id]: hydrated }))
+      }
+    }
+    setSlipId(id)
+  }
 
   const openPay = (t) => {
     setPayTarget(t)
@@ -55,22 +79,12 @@ export default function UpahTotalanTab({
     const needReason = finalizeTarget.saldoAkhir !== 0
     if (needReason && reason.trim().length < 5) { setModalErr('Sisa totalan tidak nol — alasan pengalihan minimal 5 karakter.'); return }
     setBusy(true); setModalErr('')
+    const id = finalizeTarget.id
     const err = await onFinalizeTotalan(finalizeTarget, needReason ? reason.trim() : null)
     setBusy(false)
     if (err) { setModalErr(err); return }
-    setSlipId(finalizeTarget.id)
     setFinalizeTarget(null); setReason('')
-  }
-
-  async function submitCarry(e) {
-    e.preventDefault()
-    if (!carryTarget || busy) return
-    if (reason.trim().length < 5) { setModalErr('Alasan pengalihan wajib diisi minimal 5 karakter.'); return }
-    setBusy(true); setModalErr('')
-    const err = await onCarryResidual(carryTarget.id, reason.trim())
-    setBusy(false)
-    if (err) { setModalErr(err); return }
-    setCarryTarget(null); setReason('')
+    await openSlip(id)
   }
 
   return (
@@ -127,7 +141,8 @@ export default function UpahTotalanTab({
         ) : periodRes.items.map((t) => (
           <UpahHistoryCard
             key={t.id} totalan={t} workerName={workerName} projects={projects} items={items}
-            onOpenSlip={setSlipId} onOpenPay={openPay}
+            loadingSlip={loadingSlipId === t.id}
+            onOpenSlip={openSlip} onOpenPay={openPay}
             onOpenFinalize={(row) => { setFinalizeTarget(row); setReason(''); setModalErr('') }}
             onDelete={setDelTarget}
           />
@@ -135,7 +150,7 @@ export default function UpahTotalanTab({
 
         <section id="penyesuaianHak" style={{ marginTop: 'var(--space-3)', paddingTop: 'var(--space-2)', borderTop: '1px solid var(--border-soft)' }}>
           <h4 style={{ margin: '0 0 4px', fontSize: 'var(--text-sm)' }}>Penyesuaian hak</h4>
-          <p className={styles.note}>Bukan kasbon atau pembayaran baru. Nilai bertanda dipakai sekali pada totalan berikutnya. Totalan final lama tetap terkunci.</p>
+          <p className={styles.note}>Penyesuaian aktif &amp; pengalihan sisa saldo diterapkan otomatis saat finalisasi totalan. Totalan final lama tetap terkunci.</p>
           <p style={{ margin: '4px 0', fontSize: 'var(--text-sm)' }}>
             Hak berjalan dari penyesuaian: <b>{fmtRp(activeAdjs.reduce((s, a) => s + toNum(a.nominal), 0))}</b>
           </p>
@@ -148,25 +163,6 @@ export default function UpahTotalanTab({
               </div>
             )
           })}
-          <div className={styles.wsGroup} style={{ marginTop: 'var(--space-2)' }}>
-            {computedTotalans.filter((t) => !t.final && !t.carriedResidual).map((t) => {
-              const eligible = activeAdjs.filter((a) => computedTotalans.some((s) => s.id === a.source_totalan_id && s.seq < t.seq))
-              return (
-                <React.Fragment key={t.id}>
-                  {t.saldoAkhir !== 0 && (
-                    <Button variant="secondary" size="xs" disabled={busy} onClick={() => { setCarryTarget(t); setReason(''); setModalErr('') }}>
-                      Alihkan sisa {t.no} ke hak berjalan
-                    </Button>
-                  )}
-                  {eligible.length > 0 && !t.openingAdjustment && (
-                    <Button variant="secondary" size="xs" disabled={busy} onClick={() => onConsumeAdjustments(t.id, eligible.map((a) => a.id))}>
-                      Pakai penyesuaian aktif pada {t.no}
-                    </Button>
-                  )}
-                </React.Fragment>
-              )
-            })}
-          </div>
         </section>
       </div>
 
@@ -195,18 +191,6 @@ export default function UpahTotalanTab({
           {finalizeTarget?.saldoAkhir !== 0 && (
             <FormField label="Alasan pengalihan sisa saldo (wajib)" required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="cth: sisa dibulatkan ke periode berikutnya" />
           )}
-          {modalErr && <div role="alert" style={{ color: 'var(--danger-ink)', fontSize: 'var(--text-sm)' }}>{modalErr}</div>}
-        </form>
-      </Modal>
-
-      <Modal
-        open={Boolean(carryTarget)} onClose={() => !busy && setCarryTarget(null)} size="sm"
-        title={`Alihkan sisa ${carryTarget?.no || ''} ke hak berjalan`}
-        description="Mengunci totalan sumber dan membawa sisa saldo ke periode berikutnya."
-        footer={<><Button variant="ghost" onClick={() => setCarryTarget(null)} disabled={busy}>Batal</Button><Button type="submit" form="upah-carry-form" variant="primary" loading={busy}>Konfirmasi Alihkan</Button></>}
-      >
-        <form id="upah-carry-form" onSubmit={submitCarry} style={{ display: 'grid', gap: 'var(--space-2)' }}>
-          <FormField label="Alasan pengalihan (wajib)" required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="minimal 5 karakter" />
           {modalErr && <div role="alert" style={{ color: 'var(--danger-ink)', fontSize: 'var(--text-sm)' }}>{modalErr}</div>}
         </form>
       </Modal>

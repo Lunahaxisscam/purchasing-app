@@ -1,10 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, DataTable, FormField, MaterialSelect, Modal, fetchAllMaterials } from '../ui'
 import { apiFetch } from '../../lib/v2/clientAuth'
+import { gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 
-const makeIdemKey = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `hnd-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`)
-const listFrom = (res) => (res.ok ? (Array.isArray(res.data?.items) ? res.data.items : (Array.isArray(res.data) ? res.data : [])) : [])
-const gridStyle = (minW = 130) => ({ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${minW}px), 1fr))`, gap: 'var(--space-2, 8px)' })
 const emptyLine = () => ({ source: 'warehouse', material_id: '', qty: '1', warehouse_unit_cost: '0', project_purchase_item_id: '' })
 
 function initialForm() {
@@ -174,7 +172,7 @@ export default function HandoversPanel() {
         footer={<><Button variant="ghost" onClick={() => setCreateOpen(false)} disabled={saving}>Batal</Button><Button type="submit" form="handover-form" variant="primary" loading={saving}>Simpan Draf</Button></>}
       >
         <form id="handover-form" onSubmit={handleCreate} style={{ display: 'grid', gap: 'var(--space-3, 12px)' }}>
-          <div style={gridStyle(160)}>
+          <div style={gridStyle(160, 'var(--space-2, 8px)')}>
             <FormField label="No. Serah Terima" required value={form.handover_ref} onChange={(e) => updateForm('handover_ref', e.target.value)} />
             <FormField
               label="Proyek Tujuan" as="select" required value={form.project_id} onChange={(e) => updateForm('project_id', e.target.value)}
@@ -183,7 +181,7 @@ export default function HandoversPanel() {
             <FormField label="Diterima Oleh" required value={form.recipient_name} onChange={(e) => updateForm('recipient_name', e.target.value)} placeholder="Nama mandor / tukang" />
           </div>
           {form.items.map((it, idx) => (
-            <div key={idx} style={{ ...gridStyle(120), alignItems: 'end' }}>
+            <div key={idx} style={{ ...gridStyle(120, 'var(--space-2, 8px)'), alignItems: 'end' }}>
               <FormField label="Sumber" as="select" value={it.source} onChange={(e) => updateItem(idx, 'source', e.target.value)} options={[{ value: 'warehouse', label: 'Stok Gudang' }, { value: 'purchase', label: 'Pembelian Proyek' }]} />
               <MaterialSelect label="Material" required materials={refs.materials} value={it.material_id} onChange={(val) => updateItem(idx, 'material_id', val)} />
               <FormField label="Qty" type="number" min="0.01" step="any" required value={it.qty} onChange={(e) => updateItem(idx, 'qty', e.target.value)} />

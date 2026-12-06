@@ -1,15 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, DataTable, FormField, Modal } from '../ui'
 import { apiFetch, todayWib } from '../../lib/v2/clientAuth'
+import { gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import { formatRpFull } from '../../lib/format/currency'
-
-const makeIdemKey = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `fin-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`)
-const listFrom = (res) => (res.ok ? (Array.isArray(res.data?.items) ? res.data.items : (Array.isArray(res.data) ? res.data : [])) : [])
-const gridStyle = (minW = 180) => ({ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${minW}px), 1fr))`, gap: 'var(--space-3, 12px)' })
 
 export default function FinancePanel() {
   const [rows, setRows] = useState([])
-  const [company, setCompany] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
@@ -32,9 +28,8 @@ export default function FinancePanel() {
     setError('')
     const res = await apiFetch('/api/v2/finance/summary?limit=200')
     setLoading(false)
-    if (!res.ok) { setError(res.error?.message || 'Gagal memuat ringkasan finance.'); return }
+    if (!res.ok) { setError(res.error?.message || 'Gagal memuat ringkasan finance proyek.'); return }
     setRows(listFrom(res))
-    setCompany(res.data?.company || null)
   }, [])
 
   useEffect(() => { loadFinance() }, [loadFinance])
@@ -110,50 +105,37 @@ export default function FinancePanel() {
 
   const columns = useMemo(() => ([
     {
-      key: 'name', label: 'Proyek', primary: true,
-      render: (r) => <div style={{ fontWeight: 600 }}>{r.code ? `[${r.code}] ${r.name}` : r.name}</div>
+      key: 'name', label: 'Proyek', primary: true, truncate: true, maxWidth: '210px',
+      render: (r) => <span style={{ fontWeight: 600 }}>{r.code ? `[${r.code}] ${r.name}` : r.name}</span>
     },
-    { key: 'contract_value', label: 'Nilai Kontrak', numeric: true, render: (r) => formatRpFull(r.contract_value) },
-    { key: 'total_cost', label: 'Total Biaya', numeric: true, render: (r) => formatRpFull(r.total_cost) },
+    { key: 'contract_value', label: 'Sales (Kontrak)', numeric: true, render: (r) => formatRpFull(r.contract_value) },
+    { key: 'material_cost', label: 'Biaya Material', numeric: true, render: (r) => formatRpFull(r.material_cost) },
+    { key: 'labor_cost', label: 'Upah Tukang', numeric: true, render: (r) => formatRpFull(r.labor_cost) },
+    { key: 'other_cost', label: 'Biaya Lain', numeric: true, render: (r) => formatRpFull(r.other_cost) },
     {
-      key: 'margin', label: 'Sisa / Margin', numeric: true,
-      render: (r) => formatRpFull(Number(r.contract_value || 0) - Number(r.total_cost || 0))
+      key: 'gross_profit', label: 'Gross Margin', numeric: true,
+      render: (r) => {
+        const margin = Number(r.gross_profit ?? (Number(r.contract_value || 0) - Number(r.total_cost || 0)))
+        return <span style={{ fontWeight: 700, color: margin < 0 ? 'var(--danger-ink)' : 'var(--text-main)' }}>{formatRpFull(margin)}</span>
+      }
     },
     { key: 'status', label: 'Status', render: (r) => <Badge status={r.status || 'ACTIVE'} /> }
   ]), [])
 
-  const totalContract = Number(company?.contract_value ?? rows.reduce((s, r) => s + Number(r.contract_value || 0), 0))
-  const totalCost = Number(company?.total_cost ?? rows.reduce((s, r) => s + Number(r.total_cost || 0), 0))
-  const kpis = [
-    { label: 'Total Nilai Kontrak', value: formatRpFull(totalContract), note: `${company?.project_count ?? rows.length} proyek` },
-    { label: 'Total Biaya Proyek', value: formatRpFull(totalCost), note: 'Opening + transaksi berjalan' },
-    { label: 'Estimasi Margin Kotor', value: formatRpFull(totalContract - totalCost), note: 'Kontrak dikurangi total biaya' }
-  ]
-
   return (
     <div style={{ display: 'grid', gap: 'var(--space-4, 16px)' }}>
-      <div style={gridStyle(200)}>
-        {kpis.map((k) => (
-          <Card key={k.label} title={k.label} subtitle={k.note} titleAs="h3">
-            <div style={{ fontFamily: 'var(--font-heading)', fontSize: '1.375rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-              {loading ? '...' : k.value}
-            </div>
-          </Card>
-        ))}
-      </div>
-
       <Card
-        title="Ringkasan Finance Per Proyek"
-        subtitle="Sales (Nilai Kontrak) — Upah Tukang (dari Upah & Kasbon) — Biaya Material & Lainnya (input Bakpau / manual Finance)."
+        title="Project Finance (Per Proyek)"
+        subtitle="Sales (Kontrak) — Upah Tukang (dari Upah & Kasbon) — Biaya Material & Lainnya (input Bakpau / manual Finance)."
         actions={(
           <>
-            <Button variant="secondary" size="sm" leftIcon="plus" onClick={() => openEntry('opening')}>Opening Balance</Button>
+            <Button variant="secondary" size="sm" leftIcon="plus" onClick={() => openEntry('opening')}>Saldo Awal</Button>
             <Button variant="primary" size="sm" leftIcon="plus" onClick={() => openEntry('extra')}>Biaya Tambahan</Button>
           </>
         )}
       >
         <DataTable
-          ariaLabel="Tabel finance proyek" columns={columns} rows={visibleRows} rowKey="project_id"
+          ariaLabel="Tabel finance per proyek" columns={columns} rows={visibleRows} rowKey="project_id"
           loading={loading} error={error} onRetry={loadFinance}
           searchable searchValue={search} onSearchChange={setSearch} searchPlaceholder="Cari kode atau nama proyek..."
           filters={[
@@ -165,10 +147,9 @@ export default function FinancePanel() {
           emptyMessage="Belum ada data finance proyek."
           renderActions={(r) => (r.status !== 'DONE' ? (
             <>
-              <Button variant="ghost" size="sm" onClick={() => openEntry('extra', r)}>+ Biaya</Button>
-              <Button variant="danger" size="sm" onClick={() => { idemRef.current = makeIdemKey(); setCloseNotes(''); setCloseError(''); setCloseTarget(r) }}>
-                Closing
-              </Button>
+              <Button variant="ghost" size="xs" onClick={() => openEntry('extra', r)}>+ Biaya</Button>
+              <Button variant="secondary" size="xs" onClick={() => openEntry('opening', r)}>Saldo Awal</Button>
+              <Button variant="danger" size="xs" onClick={() => { idemRef.current = makeIdemKey(); setCloseNotes(''); setCloseError(''); setCloseTarget(r) }}>Closing</Button>
             </>
           ) : null)}
         />

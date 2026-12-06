@@ -24,7 +24,7 @@ export default function UpahKasbonTab({
     const alloc = allocationMap.get(k.id)
     return {
       ...k,
-      terpotong: Boolean(alloc || k.totalanId),
+      terpotong: Boolean(k.terpotong || alloc || k.totalanId),
       totalanNo: alloc?.no || k.totalanNo || '',
       modeAlokasi: alloc?.mode || 'pilihan',
     }

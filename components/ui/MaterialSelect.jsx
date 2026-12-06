@@ -1,20 +1,11 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { fetchAllPages } from '../../lib/v2/clientAuth'
 import styles from './MaterialSelect.module.css'
 import { Icon } from './icons'
 
-export async function fetchAllMaterials(apiFetch) {
-  const all = []
-  let cursor = '0'
-  for (let i = 0; i < 20; i += 1) {
-    const res = await apiFetch(`/api/v2/materials?limit=200&cursor=${encodeURIComponent(cursor)}`)
-    if (!res?.ok) return all
-    const batch = Array.isArray(res.data?.items) ? res.data.items : (Array.isArray(res.data) ? res.data : [])
-    all.push(...batch)
-    const next = res.data?.next_cursor
-    if (!next) break
-    cursor = String(next)
-  }
-  return all
+export async function fetchAllMaterials() {
+  const res = await fetchAllPages('/api/v2/materials')
+  return res?.ok && Array.isArray(res.data?.items) ? res.data.items : []
 }
 
 function formatStock(val) {

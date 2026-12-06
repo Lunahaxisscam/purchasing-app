@@ -48,6 +48,7 @@
     "upahAdjustmentStatus": ["ACTIVE", "CONSUMED", "REVERSED"],
     "kasbonRecordType": ["KASBON", "PELUNASAN"],
     "kasbonDeductionFilter": ["pending", "done", "reserved", "final", "repayment"],
+    "operatingExpenseCategory": ["GAJI", "BEBAN_WS", "OPERASIONAL", "LAINNYA"],
     "boqStatus": ["DRAFT", "SENT", "APPROVED", "CANCELLED"],
     "invoiceBrand": ["NOIR", "KABINEKU"],
     "invoiceStatus": ["DRAFT", "TERBIT", "TERBAYAR", "BATAL"]
@@ -102,12 +103,16 @@
     "finance": [
       {"method":"GET","path":"/finance","operationId":"listProjectFinance","filters":["status","project_id"],"order":["project_id ASC"],"success":200},
       {"method":"GET","path":"/finance/summary","operationId":"listProjectFinanceAlias","aliasFor":"listProjectFinance","filters":["status","project_id"],"order":["project_id ASC"],"success":200},
+      {"method":"GET","path":"/finance/company","operationId":"getCompanyFinance","responseFields":["project_count","total_sales","total_material_cost","total_labor_cost","total_other_cost","total_project_cost","total_gross_margin","total_operating_expenses","net_margin","operating_expenses_by_category"],"description":"All-project gross margin minus non-voided operating expenses. operating_expenses_by_category maps every operatingExpenseCategory to an IDR decimal string, including zero totals.","success":200},
+      {"method":"GET","path":"/finance/operating-expenses","operationId":"listOperatingExpenses","filters":["category","from","to","include_voided"],"filterFormats":{"category":"operatingExpenseCategory","from":"inclusive YYYY-MM-DD","to":"inclusive YYYY-MM-DD","include_voided":["true","false"]},"filterDefaults":{"include_voided":"false"},"order":["expense_date DESC","id DESC"],"success":200},
+      {"method":"POST","path":"/finance/operating-expenses","operationId":"createOperatingExpense","required":["expense_date","category","description","amount"],"optional":["receipt_path","notes"],"description":"Amount must be positive and fit numeric(18,2); use a decimal string for exact amounts.","success":201},
+      {"method":"POST","path":"/finance/operating-expenses/{id}/void","operationId":"voidOperatingExpense","required":["reason"],"description":"Preserves the row and excludes its amount from company totals. An already voided row returns 409 for a new request.","success":200},
       {"method":"POST","path":"/finance/opening-balances","operationId":"createFinanceOpeningBalanceByBody","required":["project_id","cutoff_date","material_cost","labor_cost","other_cost"],"optional":["notes"],"success":201},
-      {"method":"POST","path":"/finance/extra-costs","operationId":"createProjectExtraCostByBody","required":["project_id","cost_date","amount","description"],"optional":["receipt_path"],"success":201},
+      {"method":"POST","path":"/finance/extra-costs","operationId":"createProjectExtraCostByBody","required":["project_id","cost_date","amount","description"],"optional":["receipt_path","cost_category"],"enum":{"cost_category":["MATERIAL","OTHER"]},"success":201},
       {"method":"GET","path":"/finance/projects/{id}","operationId":"getProjectFinance","success":200},
       {"method":"GET","path":"/finance/projects/{id}/opening-balance","operationId":"getFinanceOpeningBalance","success":200},
       {"method":"POST","path":"/finance/projects/{id}/opening-balance","operationId":"createFinanceOpeningBalance","required":["cutoff_date","material_cost","labor_cost","other_cost"],"optional":["notes"],"success":201},
-      {"method":"POST","path":"/finance/projects/{id}/extra-costs","operationId":"createProjectExtraCost","required":["cost_date","amount","description"],"optional":["receipt_path"],"success":201},
+      {"method":"POST","path":"/finance/projects/{id}/extra-costs","operationId":"createProjectExtraCost","required":["cost_date","amount","description"],"optional":["receipt_path","cost_category"],"enum":{"cost_category":["MATERIAL","OTHER"]},"success":201},
       {"method":"GET","path":"/finance/projects/{id}/closing","operationId":"getProjectClosing","success":200},
       {"method":"POST","path":"/finance/projects/{id}/closing","operationId":"closeProject","optional":["notes"],"success":201},
       {"method":"POST","path":"/finance/projects/{id}/close","operationId":"closeProjectAlias","aliasFor":"closeProject","optional":["notes"],"success":201}
@@ -187,6 +192,7 @@
   "fieldEnums": {
     "projects.status": "projectStatus", "purchase-requests.status": "requestStatus",
     "purchases.allocation_type": "purchaseAllocation", "purchases.payment_status": "purchasePaymentStatus",
+    "finance/operating-expenses.category": "operatingExpenseCategory",
     "materials.stock-movements.movement_type": "stockMovementType", "upah.wage_type": "wageType",
     "kasbon.entry_type": "kasbonEntryType", "boqs.status": "boqStatus",
     "invoices.brand": "invoiceBrand", "invoices.status": "invoiceStatus"

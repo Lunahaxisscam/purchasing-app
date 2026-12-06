@@ -1,10 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, DataTable, FormField, Modal } from '../ui'
 import { apiFetch } from '../../lib/v2/clientAuth'
-
-const makeIdemKey = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `usr-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`)
-const listFrom = (res) => (res.ok ? (Array.isArray(res.data?.items) ? res.data.items : (Array.isArray(res.data) ? res.data : [])) : [])
-const gridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 'var(--space-3, 12px)' }
+import { gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 
 export default function UsersSection() {
   const [rows, setRows] = useState([])
@@ -128,7 +125,7 @@ export default function UsersSection() {
       <Modal open={createOpen} onClose={() => !saving && setCreateOpen(false)} size="md" title="Buat User Baru" footer={<><Button variant="ghost" onClick={() => setCreateOpen(false)} disabled={saving}>Batal</Button><Button type="submit" form="user-create-form" variant="primary" loading={saving}>Buat User</Button></>}>
         <form id="user-create-form" onSubmit={handleCreate} style={{ display: 'grid', gap: 'var(--space-3, 12px)' }}>
           <FormField label="Email" type="email" required value={createForm.email} onChange={(e) => { idemRef.current = makeIdemKey(); setCreateForm((p) => ({ ...p, email: e.target.value })) }} placeholder="nama@noirliving.id" />
-          <div style={gridStyle}>
+          <div style={gridStyle()}>
             <FormField label="Nama Lengkap" required value={createForm.full_name} onChange={(e) => { idemRef.current = makeIdemKey(); setCreateForm((p) => ({ ...p, full_name: e.target.value })) }} />
             <FormField label="Role" as="select" value={createForm.role} onChange={(e) => { idemRef.current = makeIdemKey(); setCreateForm((p) => ({ ...p, role: e.target.value })) }} options={[{ value: 'operator', label: 'Operator' }, { value: 'admin', label: 'Admin' }]} />
           </div>

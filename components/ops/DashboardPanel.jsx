@@ -1,10 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Badge, Button, Card, DataTable } from '../ui'
 import { apiFetch } from '../../lib/v2/clientAuth'
+import { gridStyle, listFrom } from '../../lib/v2/uiHelpers'
 import { formatRpFull } from '../../lib/format/currency'
-
-const listFrom = (res) => (res.ok ? (Array.isArray(res.data?.items) ? res.data.items : (Array.isArray(res.data) ? res.data : [])) : [])
-const gridStyle = (minW = 190) => ({ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${minW}px), 1fr))`, gap: 'var(--space-3, 12px)' })
 
 function computeTotal(row) {
   const direct = row?.total_amount ?? row?.grand_total ?? row?.total

@@ -1,14 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, DataTable } from '../ui'
 import { apiFetch, getAccessToken, todayWib } from '../../lib/v2/clientAuth'
+import { listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import { formatRpThousands } from '../../lib/format/currency'
 import { effectivePrice, normalizeItem, num } from './boq/boqCalc'
 import { blankItem, buildTemplateChoiceSeed, masterProjectReff, sampleBoqItems, standardNoteSeed } from './boq/boqSeeds'
 import BoqEditor from './boq/BoqEditor'
 import styles from './boq/boq.module.css'
-
-const makeIdemKey = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `boq-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`)
-const listFrom = (res) => (res.ok ? (Array.isArray(res.data?.items) ? res.data.items : (Array.isArray(res.data) ? res.data : [])) : [])
 
 function nextBoqRef(rows) {
   let max = 0
@@ -117,6 +115,7 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
   }
 
   async function saveBoq(keepOpen = false) {
+    if (boqId && status !== 'DRAFT') { setFormError('Hanya BOQ DRAFT yang dapat diubah.'); return null }
     if (!meta.boqReff.trim()) { setFormError('BOQ Ref. wajib diisi.'); return null }
     if (!boqId && !projectId) { setFormError('Pilih Master Project aktif pada kolom Project Ref.'); return null }
     const valid = items.filter((it) => it.item.trim() && num(it.qty) > 0)
@@ -124,9 +123,9 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
     setSaving(true); setFormError(''); setToastMsg('')
     const fullMeta = { ...meta, selectedTemplate, templateChoices, noteOptions, activeNotes, items }
     const body = {
-      ...(boqId ? {} : { boq_ref: meta.boqReff.trim(), project_id: projectId }),
+      ...(boqId ? {} : { boq_ref: meta.boqReff.trim() }),
+      project_id: projectId || null,
       title: meta.projectName.trim() || meta.boqReff.trim(),
-      status,
       notes: activeNotes.join('\n') || null,
       metadata: fullMeta,
       items: valid.map((it) => ({
@@ -144,6 +143,7 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
     if (!res.ok) { setFormError(res.error?.message || 'Gagal menyimpan BOQ.'); return null }
     const saved = res.data || {}
     if (!boqId && saved.id) setBoqId(saved.id)
+    if (saved.status) setStatus(saved.status)
     await loadData()
     if (!keepOpen) {
       setListNotice(`${meta.boqReff.trim()} tersimpan. Dokumen sudah masuk daftar.`)
@@ -152,6 +152,20 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
       setToastMsg(`${meta.boqReff.trim()} tersimpan.`)
     }
     return saved.id || boqId
+  }
+
+  async function transitionStatus(nextStatus) {
+    if (!boqId || saving) return
+    setSaving(true); setFormError(''); setToastMsg('')
+    const res = await apiFetch(`/api/v2/boqs/${boqId}`, {
+      method: 'PATCH', idempotencyKey: idemRef.current, body: { status: nextStatus },
+    })
+    setSaving(false)
+    if (!res.ok) { setFormError(res.error?.message || `Gagal mengubah status BOQ ke ${nextStatus}.`); return }
+    const next = res.data?.status || nextStatus
+    setStatus(next)
+    setToastMsg(`Status ${meta.boqReff.trim()} diubah menjadi ${next}.`)
+    await loadData()
   }
 
   async function downloadPdfById(id, refName) {
@@ -209,12 +223,12 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
       ) : (
         <BoqEditor
           boqId={boqId} meta={meta} setMeta={setMeta} projectId={projectId}
-          items={items} setItems={setItems} status={status} setStatus={setStatus}
+          items={items} setItems={setItems} status={status}
           selectedTemplate={selectedTemplate} setSelectedTemplate={setSelectedTemplate}
           templateChoices={templateChoices} noteOptions={noteOptions} setNoteOptions={setNoteOptions}
           activeNotes={activeNotes} setActiveNotes={setActiveNotes} projects={projects}
           saving={saving} busyPdf={busyId === boqId && Boolean(boqId)} errorMsg={formError} toastMsg={toastMsg}
-          onSave={() => saveBoq(false)} onExportPdf={handleEditorExportPdf} onBackToList={() => switchTab('list')}
+          onSave={() => saveBoq(false)} onTransitionStatus={transitionStatus} onExportPdf={handleEditorExportPdf} onBackToList={() => switchTab('list')}
           onPickProject={(p) => { setProjectId(p.id); setMeta((m) => ({ ...m, projectReffNo: masterProjectReff(p), projectName: p.name || m.projectName })); setToastMsg(`Terhubung ke Master ${p.code || ''} - ${p.name}`) }}
           onClearProject={() => { setProjectId(null); setMeta((m) => ({ ...m, projectReffNo: '' })) }}
           onSample={() => { setSelectedTemplate('Plain'); setActiveNotes(standardNoteSeed.slice(2, 5)); setItems(sampleBoqItems().map(normalizeItem)); setToastMsg('Contoh data BOQ dimuat.') }}

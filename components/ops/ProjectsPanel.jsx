@@ -1,12 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, DataTable, FormField, Modal } from '../ui'
 import { apiFetch } from '../../lib/v2/clientAuth'
+import { gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import { formatRpFull } from '../../lib/format/currency'
 
 const EMPTY_FORM = { code: '', name: '', customer_id: '', contract_value: '0', notes: '' }
-const makeIdemKey = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `prj-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`)
-const listFrom = (res) => (res.ok ? (Array.isArray(res.data?.items) ? res.data.items : (Array.isArray(res.data) ? res.data : [])) : [])
-const gridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 'var(--space-3, 12px)' }
 
 export default function ProjectsPanel({ projectTab = 'active', onProjectTabChange, role = 'operator' }) {
   const isAdmin = role === 'admin'
@@ -174,7 +172,7 @@ export default function ProjectsPanel({ projectTab = 'active', onProjectTabChang
         footer={<><Button variant="ghost" onClick={() => setModalOpen(false)} disabled={saving}>Batal</Button><Button type="submit" form="project-form" variant="primary" loading={saving}>{editing ? 'Simpan Perubahan' : 'Simpan Project'}</Button></>}
       >
         <form id="project-form" onSubmit={handleSubmit} style={{ display: 'grid', gap: 'var(--space-3, 12px)' }}>
-          <div style={gridStyle}>
+          <div style={gridStyle()}>
             <FormField label="Kode Proyek" required={!editing} disabled={Boolean(editing)} value={form.code} onChange={setField('code')} placeholder="Contoh: 109" />
             <FormField label="Nilai Kontrak (Rp)" type="number" min="0" value={form.contract_value} onChange={setField('contract_value')} />
           </div>

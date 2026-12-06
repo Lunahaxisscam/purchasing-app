@@ -4,7 +4,7 @@ import { fmtRp, fmtTgl, ringkasanProyek, toNum } from './upahHelpers'
 import styles from './upah.module.css'
 
 export default function UpahHistoryCard({
-  totalan: t, workerName, projects, items, onOpenSlip, onOpenPay, onOpenFinalize, onDelete,
+  totalan: t, workerName, projects, items, loadingSlip = false, onOpenSlip, onOpenPay, onOpenFinalize, onDelete,
 }) {
   const ringMap = new Map(ringkasanProyek(projects, items).map((r) => [r.projectId, r.total]))
   const carried = t.final && t.carriedResidual !== 0
@@ -45,7 +45,7 @@ export default function UpahHistoryCard({
         <div className={styles.wsGroup}>
           <Badge status={badgeStatus} label={statusLabel} />
           {t.final && <Badge status="VOID" label="Final — Dikunci" />}
-          {!t.final && !t.carriedResidual && t.status !== 'Nomor duplikat' && (
+          {!t.final && !t.is_legacy_history && !t.carriedResidual && t.status !== 'Nomor duplikat' && (
             <>
               <Button variant="secondary" size="xs" onClick={() => onOpenPay(t)}>
                 {t.pembayaranAktual > 0 ? 'Ubah pembayaran' : 'Catat pembayaran'}
@@ -54,7 +54,7 @@ export default function UpahHistoryCard({
               <Button variant="danger" size="xs" onClick={() => onDelete(t)}>Hapus</Button>
             </>
           )}
-          <Button variant="secondary" size="xs" onClick={() => onOpenSlip(t.id)}>Lihat / cetak slip</Button>
+          <Button variant="secondary" size="xs" loading={loadingSlip} onClick={() => onOpenSlip(t)}>Lihat / cetak slip</Button>
         </div>
       </div>
 

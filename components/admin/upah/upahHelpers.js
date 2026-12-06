@@ -1,22 +1,4 @@
-import { apiFetch, todayWib } from '../../../lib/v2/clientAuth'
-
-export const makeIdemKey = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `uk-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`)
-export const listFrom = (res) => (res?.ok ? (Array.isArray(res.data?.items) ? res.data.items : (Array.isArray(res.data) ? res.data : [])) : [])
-
-export async function fetchAllPages(path) {
-  const out = []
-  let cursor = '0'
-  for (let i = 0; i < 15; i += 1) {
-    const sep = path.includes('?') ? '&' : '?'
-    const res = await apiFetch(`${path}${sep}limit=200&cursor=${encodeURIComponent(cursor)}`)
-    if (!res.ok) return res.status === 404 || res.status === 501 ? { ok: true, data: { items: out } } : res
-    out.push(...listFrom(res))
-    const next = res.data?.next_cursor
-    if (!next) break
-    cursor = String(next)
-  }
-  return { ok: true, data: { items: out } }
-}
+import { todayWib } from '../../../lib/v2/clientAuth'
 
 export function toNum(v) {
   if (v === null || v === undefined || v === '') return 0
@@ -82,18 +64,24 @@ export const normItem = (it) => ({
   catatan: it.catatan || '',
 })
 
-export const normKasbon = (k) => ({
-  ...k,
-  id: k.id,
-  tanggal: k.tanggal ? String(k.tanggal).slice(0, 10) : '',
-  jenis: String(k.jenis || 'KASBON').toUpperCase() === 'PELUNASAN' ? 'PELUNASAN' : 'KASBON',
-  uraian: k.uraian ?? k.deskripsi ?? '',
-  metode: k.metode || '',
-  nominal: toNum(k.nominal ?? k.amount),
-  bukti: k.bukti || '',
-  totalanId: k.totalan_id ?? k.allocated_totalan_id ?? null,
-  totalanNo: k.totalan_nomor ?? k.totalan_no ?? null,
-})
+export const normKasbon = (k) => {
+  const nominal = toNum(k.nominal ?? k.amount)
+  const remaining = k.remaining !== undefined && k.remaining !== null ? toNum(k.remaining) : (k.terpotong ? 0 : nominal)
+  return {
+    ...k,
+    id: k.id,
+    tanggal: k.tanggal ? String(k.tanggal).slice(0, 10) : '',
+    jenis: String(k.jenis || 'KASBON').toUpperCase() === 'PELUNASAN' ? 'PELUNASAN' : 'KASBON',
+    uraian: k.uraian ?? k.deskripsi ?? '',
+    metode: k.metode || '',
+    nominal,
+    remaining,
+    terpotong: Boolean(k.terpotong),
+    bukti: k.bukti || '',
+    totalanId: k.totalan_id ?? k.allocated_totalan_id ?? null,
+    totalanNo: k.totalan_nomor ?? k.totalan_no ?? null,
+  }
+}
 
 export const normTotalan = (t) => {
   const projRows = Array.isArray(t.projects) ? t.projects : (Array.isArray(t.upah_totalan_projects) ? t.upah_totalan_projects : null)
@@ -150,7 +138,7 @@ export function alokasiKasbon(kasbons, totalans) {
         add(k, 'pilihan', toNum(s.nominal_snapshot ?? s.nominal ?? k.nominal))
       }
     } else if (Array.isArray(t.kasbonIds)) {
-      for (const id of t.kasbonIds) add(byId.get(id), 'pilihan')
+      for (const id of t.kasbonIds) { const k = byId.get(id); add(k, 'pilihan', k ? k.remaining : 0) }
     } else {
       for (const k of urutK) if (k.tanggal <= t.tanggal) add(k, 'otomatis')
     }
@@ -192,8 +180,8 @@ export function computeKpiSummary({ projects, items, kasbons, totalans, adjustme
   const totalAktif = pekerjaan + penyesuaian
   const closedIds = new Set(totalans.filter((t) => t.final).map((t) => t.id))
   const { perKasbon } = alokasiKasbon(kasbons, totalans)
-  const pendingK = kasbons.filter((k) => k.jenis === 'KASBON' && k.nominal !== 0 && !closedIds.has(perKasbon.get(k.id)?.totalanId))
-  const kasbonBelum = pendingK.reduce((s, k) => s + k.nominal, 0)
+  const pendingK = kasbons.filter((k) => k.jenis === 'KASBON' && toNum(k.nominal) > 0 && !k.terpotong && !closedIds.has(perKasbon.get(k.id)?.totalanId))
+  const kasbonBelum = pendingK.reduce((s, k) => s + (k.remaining !== undefined ? k.remaining : k.nominal), 0)
   const settlement = totalans.filter((t) => !t.final).reduce((s, t) => s + t.openingAdjustment - t.pembayaranAktual - t.carriedResidual, 0)
   return { totalAktif, kasbonBelum, sisa: totalAktif - kasbonBelum + settlement, jumlahAktif: open.length, jumlahKasbon: pendingK.length, penyesuaian }
 }

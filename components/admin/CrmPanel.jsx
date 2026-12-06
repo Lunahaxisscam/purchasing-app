@@ -1,11 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button, DataTable, FormField, Modal } from '../ui'
 import { apiFetch } from '../../lib/v2/clientAuth'
+import { gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 
 const EMPTY_FORM = { name: '', contact_name: '', phone: '', email: '', address: '', notes: '' }
-const makeIdemKey = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `crm-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`)
-const listFrom = (res) => (res.ok ? (Array.isArray(res.data?.items) ? res.data.items : (Array.isArray(res.data) ? res.data : [])) : [])
-const gridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 'var(--space-3, 12px)' }
 const stackStyle = { display: 'grid', gap: '2px', minWidth: 0 }
 const primaryTextStyle = { fontWeight: 600, lineHeight: 1.3 }
 const subTextStyle = { fontSize: 'var(--text-xs, 0.75rem)', color: 'var(--text-muted)', lineHeight: 1.25 }
@@ -148,7 +146,7 @@ export default function CrmPanel() {
       >
         <form id="crm-form" onSubmit={handleSubmit} style={{ display: 'grid', gap: 'var(--space-3, 12px)' }}>
           <FormField label="Nama Customer / Perusahaan" required value={form.name} onChange={setField('name')} />
-          <div style={gridStyle}>
+          <div style={gridStyle()}>
             <FormField label="Nama PIC" value={form.contact_name} onChange={setField('contact_name')} />
             <FormField label="Telepon / WA" value={form.phone} onChange={setField('phone')} />
           </div>

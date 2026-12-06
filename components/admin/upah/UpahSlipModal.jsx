@@ -14,7 +14,9 @@ body[data-upah-print='slip'] #ui-app-sidebar + main { grid-column: 1 / -1; paddi
 export default function UpahSlipModal({ slip, workerName, projectMap, onClose }) {
   if (!slip) return null
 
-  const names = (slip.projectIds || []).map((pid) => projectMap.get(pid)?.name || 'Proyek').join(', ')
+  const names = Array.isArray(slip.projSnapshots) && slip.projSnapshots.length
+    ? slip.projSnapshots.map((s) => s.nama_snapshot || projectMap.get(s.upah_project_id)?.name || 'Proyek').join(', ')
+    : (slip.projectIds || []).map((pid) => projectMap.get(pid)?.name || 'Proyek').join(', ')
   const carried = slip.final && slip.carriedResidual !== 0
   const ending = carried ? (slip.residualBeforeCarry ?? slip.carriedResidual) : slip.saldoAkhir
   const statusLabel = carried && ending !== 0 ? 'Selesai / Ditutup' : (slip.status || 'Perlu cek')

@@ -67,15 +67,15 @@ export default function BoqProjectHeader({
           <input
             id="boq-prjreff" readOnly
             placeholder="Pilih proyek aktif"
-            className={`${styles.fieldInput} ${!isEdit && !readOnly ? styles.reffTrigger : ''}`}
+            className={`${styles.fieldInput} ${!readOnly ? styles.reffTrigger : ''}`}
             value={meta.projectReffNo || (selectedProject ? masterProjectReff(selectedProject) : '')}
-            onClick={() => { if (!isEdit && !readOnly) setPickerOpen((v) => !v) }}
-            onKeyDown={(e) => { if (!isEdit && !readOnly && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setPickerOpen((v) => !v) } }}
+            onClick={() => { if (!readOnly) setPickerOpen((v) => !v) }}
+            onKeyDown={(e) => { if (!readOnly && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setPickerOpen((v) => !v) } }}
           />
           {selectedProject && (
             <div className={styles.reffLinkRow}>
               <span>Master {selectedProject.code} - {selectedProject.name}</span>
-              {!isEdit && !readOnly && (
+              {!readOnly && (
                 <>
                   <button type="button" className={styles.linkBtn} onClick={() => setPickerOpen((v) => !v)}>Ganti</button>
                   <button type="button" className={styles.linkBtn} onClick={onClearProject}>Lepas</button>
@@ -94,7 +94,7 @@ export default function BoqProjectHeader({
         </div>
       </div>
 
-      {pickerOpen && !isEdit && !readOnly && (
+      {pickerOpen && !readOnly && (
         <div className={styles.pickerPanel}>
           <div className={styles.pickerHead}>
             <input

@@ -1,11 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, DataTable, FormField, Modal } from '../ui'
 import { apiFetch, getAccessToken, todayWib } from '../../lib/v2/clientAuth'
+import { gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import { formatRpFull, formatRpThousands } from '../../lib/format/currency'
 
-const makeIdemKey = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `inv-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`)
-const listFrom = (res) => (res.ok ? (Array.isArray(res.data?.items) ? res.data.items : (Array.isArray(res.data) ? res.data : [])) : [])
-const gridStyle = (minW = 130) => ({ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${minW}px), 1fr))`, gap: 'var(--space-2, 8px)' })
 const emptyItem = () => ({ description: '', qty: '1', unit_price: '0' })
 
 function computeRemaining(row) {
@@ -170,13 +168,13 @@ export default function InvoicesPanel() {
 
       <Modal open={draftOpen} onClose={() => !saving && setDraftOpen(false)} size="lg" title={form.id ? `Edit Draf ${form.brand}` : `Buat Draf Invoice ${form.brand}`} footer={<><Button variant="ghost" onClick={() => setDraftOpen(false)} disabled={saving}>Tutup</Button><Button type="submit" form="inv-draft-form" variant="primary" loading={saving}>Simpan Draf</Button></>}>
         <form id="inv-draft-form" onSubmit={handleSaveDraft} style={{ display: 'grid', gap: 'var(--space-3, 12px)' }}>
-          <div style={gridStyle(160)}>
+          <div style={gridStyle(160, 'var(--space-2, 8px)')}>
             <FormField label="Customer" as="select" required value={form.customer_id} onChange={(e) => updateForm('customer_id', e.target.value)} options={[{ value: '', label: 'Pilih customer...' }, ...refs.customers.map((c) => ({ value: c.id, label: c.name }))]} />
             <FormField label="Proyek (Opsional)" as="select" value={form.project_id} onChange={(e) => updateForm('project_id', e.target.value)} options={[{ value: '', label: 'Tanpa proyek' }, ...refs.projects.map((p) => ({ value: p.id, label: p.code ? `[${p.code}] ${p.name}` : p.name }))]} />
             <FormField label="Jatuh Tempo" type="date" value={form.due_date} onChange={(e) => updateForm('due_date', e.target.value)} />
           </div>
           {form.items.map((it, idx) => (
-            <div key={idx} style={{ ...gridStyle(120), alignItems: 'end' }}>
+            <div key={idx} style={{ ...gridStyle(120, 'var(--space-2, 8px)'), alignItems: 'end' }}>
               <FormField label="Deskripsi" required value={it.description} onChange={(e) => updateItem(idx, 'description', e.target.value)} />
               <FormField label="Qty" type="number" min="0.01" step="any" required value={it.qty} onChange={(e) => updateItem(idx, 'qty', e.target.value)} />
               <FormField label="Harga Satuan" type="number" min="0" step="any" required value={it.unit_price} onChange={(e) => updateItem(idx, 'unit_price', e.target.value)} />
