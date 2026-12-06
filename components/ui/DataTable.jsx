@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react'
 import styles from './DataTable.module.css'
 import { Button } from './Button'
 import { Icon } from './icons'
+import { sortRows } from '../../lib/v2/uiHelpers'
 
 function resolveRowKey(row, idx, rowKey) {
   return typeof rowKey === 'function' ? rowKey(row, idx) : (row?.[rowKey] ?? idx)
@@ -44,6 +45,7 @@ export function DataTable({
 }) {
   const [internalSearch, setInternalSearch] = useState('')
   const [internalFilter, setInternalFilter] = useState('all')
+  const [sort, setSort] = useState({ key: null, dir: 'asc' })
   const isSearchControlled = searchValue !== undefined
   const isFilterControlled = activeFilter !== undefined
   const query = isSearchControlled ? searchValue : internalSearch
@@ -51,6 +53,10 @@ export function DataTable({
 
   const handleSearch = (next) => { if (!isSearchControlled) setInternalSearch(next); onSearchChange?.(next) }
   const handleFilter = (next) => { if (!isFilterControlled) setInternalFilter(next); onFilterChange?.(next) }
+  const toggleSort = (col) => {
+    if (!col.sortable) return
+    setSort((prev) => (prev.key !== col.key ? { key: col.key, dir: 'asc' } : (prev.dir === 'asc' ? { key: col.key, dir: 'desc' } : { key: null, dir: 'asc' })))
+  }
 
   const filterSearchLocally = localFilter || (searchable && !onSearchChange)
   const filterChipLocally = localFilter || (filters.length > 0 && !onFilterChange)
@@ -68,6 +74,11 @@ export function DataTable({
       return keys.some((k) => row?.[k] !== null && row?.[k] !== undefined && String(row[k]).toLowerCase().includes(q))
     })
   }, [rows, filterSearchLocally, filterChipLocally, query, currentFilter, filterKey, searchKeys, columns])
+
+  const sortedRows = useMemo(() => {
+    const col = columns.find((c) => c.sortable && c.key === sort.key)
+    return col ? sortRows(visibleRows, (row) => (col.sortValue ? col.sortValue(row) : row?.[col.key]), sort.dir) : visibleRows
+  }, [visibleRows, columns, sort])
 
   const hasActiveFilter = Boolean(String(query || '').trim()) || (Boolean(currentFilter) && String(currentFilter).toLowerCase() !== 'all')
   const showToolbar = searchable || isSearchControlled || filters.length > 0 || Boolean(toolbarActions)
@@ -145,16 +156,24 @@ export function DataTable({
             <table className={styles.table} aria-label={ariaLabel}>
               <thead>
                 <tr>
-                  {columns.map((col) => (
-                    <th key={col.key} scope="col" style={col.width ? { width: col.width } : undefined} className={[styles.th, colClass(col)].filter(Boolean).join(' ')}>
-                      {col.label}
-                    </th>
-                  ))}
+                  {columns.map((col) => {
+                    const isSorted = col.sortable && sort.key === col.key
+                    return (
+                      <th key={col.key} scope="col" aria-sort={col.sortable ? (isSorted ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined} style={col.width ? { width: col.width } : undefined} className={[styles.th, colClass(col)].filter(Boolean).join(' ')}>
+                        {col.sortable ? (
+                          <button type="button" className={styles.sortBtn} onClick={() => toggleSort(col)}>
+                            <span>{col.label}</span>
+                            <Icon name={isSorted && sort.dir === 'asc' ? 'chevronUp' : 'chevronDown'} size={13} strokeWidth={2.2} className={isSorted ? styles.sortIconActive : styles.sortIconIdle} />
+                          </button>
+                        ) : col.label}
+                      </th>
+                    )
+                  })}
                   {renderActions && <th scope="col" className={[styles.th, styles.alignRight, styles.actionsCol].join(' ')}>Aksi</th>}
                 </tr>
               </thead>
               <tbody>
-                {visibleRows.map((row, idx) => {
+                {sortedRows.map((row, idx) => {
                   const key = resolveRowKey(row, idx, rowKey)
                   const rowCls = [styles.tr, onRowClick ? styles.rowClickable : '', isRowSelected(key) ? styles.rowSelected : ''].filter(Boolean).join(' ')
                   return (
@@ -173,7 +192,7 @@ export function DataTable({
           </div>
 
           <ul className={styles.mobileList} aria-label={ariaLabel}>
-            {visibleRows.map((row, idx) => {
+            {sortedRows.map((row, idx) => {
               const key = resolveRowKey(row, idx, rowKey)
               const cardCls = [styles.mobileCard, isRowSelected(key) ? styles.mobileCardSelected : ''].filter(Boolean).join(' ')
               if (renderMobileCard) return <li key={key} onClick={(e) => handleRowActivate(e, row)} className={cardCls}>{renderMobileCard(row, idx)}</li>

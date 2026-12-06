@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, DataTable, FormField, Modal } from '../ui'
 import { apiFetch, todayWib } from '../../lib/v2/clientAuth'
-import { gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
+import { cleanProjectName, codeSortValue, gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import { formatRpFull } from '../../lib/format/currency'
 
 export default function FinancePanel() {
@@ -104,22 +104,25 @@ export default function FinancePanel() {
   }, [rows, statusFilter, search])
 
   const columns = useMemo(() => ([
+    { key: 'code', label: 'No.', noWrap: true, sortable: true, sortValue: (r) => codeSortValue(r.code), render: (r) => r.code || '—' },
     {
-      key: 'name', label: 'Proyek', primary: true, truncate: true, maxWidth: '210px',
-      render: (r) => <span style={{ fontWeight: 600 }}>{r.code ? `[${r.code}] ${r.name}` : r.name}</span>
+      key: 'name', label: 'Proyek', primary: true, truncate: true, maxWidth: '210px', sortable: true,
+      sortValue: (r) => cleanProjectName(r.code, r.name),
+      render: (r) => <span style={{ fontWeight: 600 }}>{cleanProjectName(r.code, r.name)}</span>
     },
-    { key: 'contract_value', label: 'Sales (Kontrak)', numeric: true, render: (r) => formatRpFull(r.contract_value) },
-    { key: 'material_cost', label: 'Biaya Material', numeric: true, render: (r) => formatRpFull(r.material_cost) },
-    { key: 'labor_cost', label: 'Upah Tukang', numeric: true, render: (r) => formatRpFull(r.labor_cost) },
-    { key: 'other_cost', label: 'Biaya Lain', numeric: true, render: (r) => formatRpFull(r.other_cost) },
+    { key: 'contract_value', label: 'Sales (Kontrak)', numeric: true, sortable: true, sortValue: (r) => Number(r.contract_value || 0), render: (r) => formatRpFull(r.contract_value) },
+    { key: 'material_cost', label: 'Biaya Material', numeric: true, sortable: true, sortValue: (r) => Number(r.material_cost || 0), render: (r) => formatRpFull(r.material_cost) },
+    { key: 'labor_cost', label: 'Upah Tukang', numeric: true, sortable: true, sortValue: (r) => Number(r.labor_cost || 0), render: (r) => formatRpFull(r.labor_cost) },
+    { key: 'other_cost', label: 'Biaya Lain', numeric: true, sortable: true, sortValue: (r) => Number(r.other_cost || 0), render: (r) => formatRpFull(r.other_cost) },
     {
-      key: 'gross_profit', label: 'Gross Margin', numeric: true,
+      key: 'gross_profit', label: 'Gross Margin', numeric: true, sortable: true,
+      sortValue: (r) => Number(r.gross_profit ?? (Number(r.contract_value || 0) - Number(r.total_cost || 0))),
       render: (r) => {
         const margin = Number(r.gross_profit ?? (Number(r.contract_value || 0) - Number(r.total_cost || 0)))
         return <span style={{ fontWeight: 700, color: margin < 0 ? 'var(--danger-ink)' : 'var(--text-main)' }}>{formatRpFull(margin)}</span>
       }
     },
-    { key: 'status', label: 'Status', render: (r) => <Badge status={r.status || 'ACTIVE'} /> }
+    { key: 'status', label: 'Status', sortable: true, sortValue: (r) => r.status || 'ACTIVE', render: (r) => <Badge status={r.status || 'ACTIVE'} /> }
   ]), [])
 
   return (

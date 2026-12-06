@@ -618,3 +618,107 @@ test('purchase list distinguishes pending, partial, complete and inapplicable ha
   ])
   assert.deepEqual(batches, [[none, partial, done, empty]])
 })
+
+test('first final upah project link delegates posting and replay to the atomic RPC', async t => {
+  const id = 'e0000000-0000-4000-8000-000000000001'
+  const projectId = 'e0000000-0000-4000-8000-000000000002'
+  const otherProjectId = 'e0000000-0000-4000-8000-000000000005'
+  const missingId = 'e0000000-0000-4000-8000-000000000003'
+  const upahEntryId = 'e0000000-0000-4000-8000-000000000004'
+  let row = { id, worker_id: adminId, project_id: null, project_name: 'Workshop', total_manual: '125000' }
+  let reservation = 'final'
+  const claims = new Map(), rpcKeys = []
+  mockRouteDb(t, (url, init) => {
+    const args = JSON.parse(init.body)
+    if (url.pathname === '/rest/v1/rpc/rpc_link_upah_project') {
+      const { p_actor_type, p_actor_id, p_actor_label, p_request_key: key, p_payload: payload } = args
+      assert.deepEqual([p_actor_type, p_actor_id, p_actor_label], ['human', adminId, 'Fixture'])
+      assert.equal(payload.upah_project_id, id)
+      assert.match(payload.request_hash, /^[a-f0-9]{64}$/)
+      rpcKeys.push(key)
+      const claim = claims.get(key)
+      if (claim && claim.request_hash !== payload.request_hash) {
+        return Response.json({ code: '23505', message: 'Idempotency key belongs to a different request' }, { status: 409 })
+      }
+      if (claim) return Response.json(claim.response_body)
+      if (row.project_id !== null) return Response.json({ code: '23514' }, { status: 400 })
+      if (payload.project_id === missingId) return Response.json({ code: '23503' }, { status: 409 })
+      assert.equal(payload.project_id, projectId)
+      row = { ...row, project_id: projectId }
+      const result = { ...row, upah_entry_id: upahEntryId }
+      claims.set(key, { request_hash: payload.request_hash, response_body: result })
+      return Response.json(result)
+    }
+    assert.equal(url.pathname, '/rest/v1/idempotency_keys')
+    if (init.method === 'POST') {
+      assert.notEqual(args.request_key, 'link', 'the RPC must own this claim')
+      claims.set(args.request_key, args)
+      return Response.json({ updated_at: '2026-02-01T00:00:00Z' })
+    }
+    assert.equal(init.method, 'PATCH')
+    const key = url.searchParams.get('request_key').slice(3)
+    Object.assign(claims.get(key), args)
+    return Response.json({ request_key: key })
+  })
+  mockProcurementSql(t, async (sql, args) => {
+    if (!args) return { rows: [] }
+    if (sql.startsWith('SELECT h.is_final')) return { rows: reservation ? [{ is_final: reservation === 'final' }] : [] }
+    if (sql.startsWith('SELECT * FROM public.upah_projects')) return { rows: [row] }
+    if (sql.startsWith('SELECT * FROM public.workers')) return { rows: [{ id: adminId }] }
+    if (sql.startsWith('SELECT * FROM public.projects')) return { rows: args[0] === projectId ? [{ id: projectId }] : [] }
+    if (sql.startsWith('SELECT 1 FROM public.upah_totalan_projects')) return { rows: reservation ? [{}] : [] }
+    if (sql.startsWith('UPDATE public.upah_projects SET project_id = $1, updated_at = $2')) {
+      assert.equal(reservation, null, 'reserved projects cannot be updated directly')
+      row = { ...row, project_id: args[0] }
+      return { rows: [row] }
+    }
+    if (sql.startsWith('INSERT INTO public.audit_logs')) return { rows: [] }
+    assert.fail(`Unexpected SQL: ${sql}`)
+  })
+  const invoke = async (role, method, segments, body, key) => {
+    const res = { setHeader() {}, status(code) { this.status = code; return this }, json(payload) { this.payload = payload } }
+    await upah({ method, url: ['/api/v2/upah', ...segments].join('/'), body,
+      headers: { ...headersFor(role), ...(key && { 'idempotency-key': key }) } }, res, segments)
+    return res
+  }
+  const detail = ['projects', id]
+  assertRejected(await invoke('operator', 'PATCH', detail, { project_id: projectId }, 'operator'), 403, 'FORBIDDEN')
+  assertRejected(await invoke('admin', 'PATCH', detail, { project_id: projectId }), 400, 'INVALID_IDEMPOTENCY_KEY')
+  assertRejected(await invoke('admin', 'PATCH', detail, { project_id: missingId }, 'missing-patch'), 422, 'VALIDATION_FAILED')
+  assertRejected(await invoke('admin', 'POST', ['projects'], {
+    worker_id: adminId, project_name: 'Baru', project_id: missingId,
+  }, 'missing-create'), 404, 'NOT_FOUND')
+
+  const linked = await invoke('admin', 'PATCH', detail, { project_id: projectId }, 'link')
+  assert.equal(linked.status, 200)
+  assert.equal(linked.payload.data.project_id, projectId)
+  assert.equal(linked.payload.data.total_manual, '125000')
+  assert.equal(linked.payload.data.project_name, 'Workshop')
+  assert.equal(linked.payload.data.upah_entry_id, upahEntryId)
+  const replay = await invoke('admin', 'PATCH', detail, { project_id: projectId }, 'link')
+  assert.equal(replay.status, 200)
+  assert.deepEqual(replay.payload, linked.payload)
+  assertRejected(await invoke('admin', 'PATCH', detail, { project_id: otherProjectId }, 'link'), 409, 'IDEMPOTENCY_CONFLICT')
+  for (const [body, key] of [[{ total_manual: '1' }, 'amount'], [{ project_name: 'Lain' }, 'name'],
+    [{ project_id: null, total_manual: '1' }, 'mixed'], [{ project_id: otherProjectId }, 'relink'],
+    [{ project_id: null }, 'unlink'], [{ project_id: projectId }, 'link-again']]) {
+    assertRejected(await invoke('admin', 'PATCH', detail, body, key), 409, 'INVALID_STATE')
+  }
+  assertRejected(await invoke('admin', 'DELETE', detail, undefined, 'delete'), 409, 'INVALID_STATE')
+  assert.deepEqual(rpcKeys, ['missing-patch', 'link', 'link', 'link', 'relink', 'link-again'])
+
+  reservation = 'draft'
+  row = { ...row, project_id: null }
+  assertRejected(await invoke('admin', 'PATCH', detail, { project_id: projectId }, 'draft-link'), 409, 'INVALID_STATE')
+  assert.equal(row.project_id, null)
+
+  reservation = null
+  const ordinary = await invoke('admin', 'PATCH', detail, { project_id: projectId }, 'ordinary-link')
+  assert.equal(ordinary.status, 200)
+  assert.equal(ordinary.payload.data.project_id, projectId)
+  assert.equal(ordinary.payload.data.upah_entry_id, undefined)
+  reservation = 'final'
+  const priorLedgerReplay = await invoke('admin', 'PATCH', detail, { project_id: projectId }, 'ordinary-link')
+  assert.equal(priorLedgerReplay.status, 200)
+  assert.deepEqual(priorLedgerReplay.payload, ordinary.payload)
+})

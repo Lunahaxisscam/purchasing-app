@@ -172,7 +172,6 @@ export default function UpahKasbonPanel() {
           <div className={styles.cardBody}>
             <div className={styles.cardLbl}>Sisa Saldo Berjalan</div>
             <div className={styles.cardVal}>{fmtRp(kpi.sisa)}</div>
-            <div className={styles.cardNote}>Upah aktif - kasbon</div>
           </div>
           <Button variant="secondary" size="xs" leftIcon="plus" className={styles.ctaGold} onClick={() => { setTab('totalan'); setTotalanComposerOpen(true) }}>Totalan</Button>
         </div>

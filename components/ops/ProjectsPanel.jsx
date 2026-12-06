@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, DataTable, FormField, Modal } from '../ui'
 import { apiFetch } from '../../lib/v2/clientAuth'
-import { gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
+import { cleanProjectName, codeSortValue, gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import { formatRpFull } from '../../lib/format/currency'
 
 const EMPTY_FORM = { code: '', name: '', customer_id: '', contract_value: '0', notes: '' }
@@ -115,19 +115,21 @@ export default function ProjectsPanel({ projectTab = 'active', onProjectTabChang
   }, [rows, projectTab, search, customerMap])
 
   const columns = useMemo(() => ([
+    { key: 'code', label: 'No.', noWrap: true, sortable: true, sortValue: (r) => codeSortValue(r.code), render: (r) => r.code || '—' },
     {
-      key: 'name', label: 'Kode / Proyek', primary: true,
+      key: 'name', label: 'Proyek', primary: true, sortable: true,
+      sortValue: (r) => cleanProjectName(r.code, r.name),
       render: (r) => (
         <div>
-          <div style={{ fontWeight: 600 }}>{r.code ? `[${r.code}] ${r.name}` : r.name}</div>
+          <div style={{ fontWeight: 600 }}>{cleanProjectName(r.code, r.name)}</div>
           <div style={{ fontSize: 'var(--text-xs, 0.75rem)', color: 'var(--text-muted)' }}>
             {r.customer_name || customerMap.get(r.customer_id) || (r.notes || 'Tanpa keterangan')}
           </div>
         </div>
       )
     },
-    { key: 'contract_value', label: 'Nilai Kontrak', numeric: true, render: (r) => formatRpFull(r.contract_value || 0) },
-    { key: 'status', label: 'Status', render: (r) => <Badge status={r.status || 'ACTIVE'} /> }
+    { key: 'contract_value', label: 'Nilai Kontrak', numeric: true, sortable: true, sortValue: (r) => Number(r.contract_value || 0), render: (r) => formatRpFull(r.contract_value || 0) },
+    { key: 'status', label: 'Status', sortable: true, sortValue: (r) => r.status || 'ACTIVE', render: (r) => <Badge status={r.status || 'ACTIVE'} /> }
   ]), [customerMap])
 
   const isPastTab = projectTab === 'past' || projectTab === 'done'

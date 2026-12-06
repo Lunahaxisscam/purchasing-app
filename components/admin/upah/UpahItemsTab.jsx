@@ -178,7 +178,7 @@ export default function UpahItemsTab({
             <span className={styles.statPair}><span className={styles.statLbl}>Dipakai</span><span className={styles.statVal} style={{ color: 'var(--ok-ink)' }}>{fmtRp(summary?.total || 0)}</span></span>
             <div style={{ marginLeft: 'auto' }}>
               {locked ? <Badge status="VOID" label="Dikunci — totalan final" /> : (arsip
-                ? <Button variant="secondary" size="xs" onClick={() => onUpdateProject(project.id, { arsip_manual: false })}>Aktifkan Lagi</Button>
+                ? <Button variant="secondary" size="xs" onClick={() => onUpdateProject(project.id, { arsip_manual: false, ...(project.status === 'SELESAI' ? { status: 'ON_GOING' } : {}) })}>Aktifkan Lagi</Button>
                 : <Button variant="secondary" size="xs" onClick={() => onUpdateProject(project.id, { arsip_manual: true })}>Arsipkan</Button>)}
             </div>
           </div>

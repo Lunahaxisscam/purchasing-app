@@ -85,6 +85,15 @@
 .alignRight { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .alignCenter { text-align: center; }
 
+.sortBtn {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0; margin: 0;
+  border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+.sortBtn:hover { color: var(--primary); }
+.sortBtn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
+.sortIconIdle { opacity: 0.35; }
+.sortIconActive { color: var(--primary); }
+
 .truncateText {
   display: block; max-width: var(--cell-max-w, clamp(160px, 24vw, 340px));
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

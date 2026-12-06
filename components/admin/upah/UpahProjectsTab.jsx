@@ -1,6 +1,8 @@
-import React, { useMemo, useState } from 'react'
-import { Badge, Button, Modal } from '../../ui'
+import React, { useCallback, useMemo, useState } from 'react'
+import { Badge, Button, Icon, Modal } from '../../ui'
+import { cleanProjectName, sortRows } from '../../../lib/v2/uiHelpers'
 import { fmtRp, isProyekArsip, ringkasanProyek } from './upahHelpers'
+import UpahProjectModal from './UpahProjectModal'
 import styles from './upah.module.css'
 
 export default function UpahProjectsTab({
@@ -8,9 +10,8 @@ export default function UpahProjectsTab({
   onOpenDetail, onCreateProject, onUpdateProject, onDeleteProject, busy,
 }) {
   const [filter, setFilter] = useState('aktif')
-  const [formOpen, setFormOpen] = useState(false)
-  const [editId, setEditId] = useState(null)
-  const [form, setForm] = useState({ project_name: '', status: 'ON_GOING', project_id: '' })
+  const [sort, setSort] = useState({ key: null, dir: 'asc' })
+  const [modalState, setModalState] = useState({ open: false, target: null })
   const [delTarget, setDelTarget] = useState(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -18,35 +19,37 @@ export default function UpahProjectsTab({
   const ringMap = useMemo(() => new Map(ringkasanProyek(projects, items).map((r) => [r.projectId, r])), [projects, items])
   const usedInTotalan = useMemo(() => new Set(totalans.flatMap((t) => t.projectIds || [])), [totalans])
 
-  const aktif = useMemo(() => projects.filter((p) => !isProyekArsip(p, lunasSet)), [projects, lunasSet])
-  const arsip = useMemo(() => projects.filter((p) => isProyekArsip(p, lunasSet)), [projects, lunasSet])
-  const unlinkedCount = useMemo(() => projects.filter((p) => !p.projectId).length, [projects])
+  const aktif = useMemo(() => projects.filter((p) => p.status === 'ON_GOING' && !isProyekArsip(p, lunasSet)), [projects, lunasSet])
+  const arsip = useMemo(() => projects.filter((p) => p.status === 'SELESAI' || isProyekArsip(p, lunasSet)), [projects, lunasSet])
 
-  function resetForm() { setEditId(null); setForm({ project_name: '', status: 'ON_GOING', project_id: '' }) }
+  const masterLabel = useCallback((p) => {
+    if (!p.projectId) return ''
+    const mp = masterMap.get(p.projectId)
+    return mp ? `${mp.code ? `[${mp.code}] ` : ''}${cleanProjectName(mp.code, mp.name)}` : 'Terhubung (master tidak termuat)'
+  }, [masterMap])
 
-  function startEdit(p, e) {
-    e.stopPropagation()
-    setEditId(p.id)
-    setForm({ project_name: p.name, status: p.status, project_id: p.projectId || '' })
-    setFormOpen(true)
-  }
+  const toggleSort = (key) => setSort((prev) => (prev.key !== key ? { key, dir: 'asc' } : (prev.dir === 'asc' ? { key, dir: 'desc' } : { key: null, dir: 'asc' })))
 
-  function handleMasterPick(pid) {
-    setForm((prev) => {
-      const mp = masterMap.get(pid)
-      const autoName = !editId && !prev.project_name.trim() && mp ? (mp.name || '') : prev.project_name
-      return { ...prev, project_id: pid, project_name: autoName }
-    })
-  }
+  const sortGetters = useMemo(() => ({
+    name: (p) => p.name || '',
+    status: (p) => p.status || 'ON_GOING',
+    master: (p) => masterLabel(p) || null,
+    total: (p) => ringMap.get(p.id)?.total ?? 0,
+  }), [masterLabel, ringMap])
 
-  async function handleSubmit(e) {
-    e.preventDefault()
-    if (!form.project_name.trim() || submitting) return
-    setSubmitting(true)
-    const payload = { project_name: form.project_name.trim(), status: form.status, project_id: form.project_id || null }
-    const ok = editId ? await onUpdateProject(editId, payload) : await onCreateProject(payload)
-    setSubmitting(false)
-    if (ok) { resetForm(); setFormOpen(false) }
+  const sortedAktif = useMemo(() => (sort.key && sortGetters[sort.key] ? sortRows(aktif, sortGetters[sort.key], sort.dir) : aktif), [aktif, sort, sortGetters])
+  const sortedArsip = useMemo(() => (sort.key && sortGetters[sort.key] ? sortRows(arsip, sortGetters[sort.key], sort.dir) : arsip), [arsip, sort, sortGetters])
+
+  function SortTh({ colKey, label, numeric = false }) {
+    const active = sort.key === colKey
+    return (
+      <th className={`${styles.th} ${numeric ? styles.num : ''}`} aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+        <button type="button" className={styles.sortBtn} onClick={() => toggleSort(colKey)}>
+          <span>{label}</span>
+          <Icon name={active && sort.dir === 'asc' ? 'chevronUp' : 'chevronDown'} size={12} strokeWidth={2.2} className={active ? styles.sortIconActive : styles.sortIconIdle} />
+        </button>
+      </th>
+    )
   }
 
   async function confirmDelete() {
@@ -57,84 +60,66 @@ export default function UpahProjectsTab({
     if (ok) setDelTarget(null)
   }
 
+  const renderMasterCell = (p) => (masterLabel(p) || <Badge status="DRAFT" label="Belum terhubung" />)
   const grandAktif = aktif.reduce((s, p) => s + (ringMap.get(p.id)?.total || 0), 0)
-  const renderMasterCell = (p) => {
-    if (!p.projectId) return <Badge status="DRAFT" label="Belum terhubung" />
-    const mp = masterMap.get(p.projectId)
-    return mp ? `${mp.code ? `[${mp.code}] ` : ''}${mp.name}` : 'Terhubung (master tidak termuat)'
+
+  function renderRowActions(p, isAktif) {
+    const locked = finalProjectSet.has(p.id), lunas = lunasSet.has(p.id)
+    return (
+      <div className={styles.rowActions}>
+        <Button variant="primary" size="xs" onClick={() => onOpenDetail(p.id)}>Rincian</Button>
+        {locked ? (
+          !p.projectId && (
+            <Button variant="secondary" size="xs" onClick={() => setModalState({ open: true, target: { ...p, locked: true } })}>
+              Hubungkan Master
+            </Button>
+          )
+        ) : (
+          <>
+            <Button variant="secondary" size="xs" onClick={() => setModalState({ open: true, target: { ...p, locked: false } })}>Edit</Button>
+            {isAktif ? (
+              <>
+                {!lunas && <Button variant="ghost" size="xs" onClick={() => onUpdateProject(p.id, { arsip_manual: true })}>Arsipkan</Button>}
+                {!lunas && <Button variant="danger" size="xs" onClick={() => setDelTarget(p)}>Hapus</Button>}
+              </>
+            ) : (
+              <Button variant="ghost" size="xs" onClick={() => onUpdateProject(p.id, { arsip_manual: false, ...(p.status === 'SELESAI' ? { status: 'ON_GOING' } : {}) })}>Aktifkan Lagi</Button>
+            )}
+          </>
+        )}
+      </div>
+    )
   }
 
   return (
     <div>
       <div className={styles.wsToolbar}>
         <div className={styles.wsGroup}>
-          <button type="button" className={`${styles.chip} ${filter === 'aktif' ? styles.chipActive : ''}`} onClick={() => setFilter('aktif')}>
-            Aktif ({aktif.length})
-          </button>
-          <button type="button" className={`${styles.chip} ${filter === 'arsip' ? styles.chipActive : ''}`} onClick={() => setFilter('arsip')}>
-            Arsip ({arsip.length})
-          </button>
+          <button type="button" className={`${styles.chip} ${filter === 'aktif' ? styles.chipActive : ''}`} onClick={() => setFilter('aktif')}>Aktif ({aktif.length})</button>
+          <button type="button" className={`${styles.chip} ${filter === 'arsip' ? styles.chipActive : ''}`} onClick={() => setFilter('arsip')}>Selesai / Arsip ({arsip.length})</button>
         </div>
-        <Button variant="primary" size="xs" leftIcon={formOpen ? 'close' : 'plus'} onClick={() => { if (formOpen) { resetForm(); setFormOpen(false) } else setFormOpen(true) }}>
-          {formOpen ? 'Tutup Form' : 'Tambah Proyek'}
-        </Button>
+        <Button variant="primary" size="xs" leftIcon="plus" onClick={() => setModalState({ open: true, target: null })}>Tambah Pekerjaan Upah</Button>
       </div>
-
-      {unlinkedCount > 0 && (
-        <div className={`${styles.note} ${styles.noteWarn}`}>
-          <b>{unlinkedCount} proyek Belum terhubung</b> ke master Projects. Buka <b>Edit</b> pada baris proyek untuk memilih Project ID — tidak ada penebakan otomatis dari nama.
-        </div>
-      )}
-
-      {formOpen && (
-        <form className={styles.formGrid} onSubmit={handleSubmit}>
-          <label className={`${styles.field} ${styles.wide}`}>
-            <span>Nama Proyek (snapshot historis)</span>
-            <input className={styles.input} required placeholder="cth: Project Intercon" value={form.project_name} onChange={(e) => setForm((p) => ({ ...p, project_name: e.target.value }))} />
-          </label>
-          <label className={styles.field}>
-            <span>Status Proyek</span>
-            <select className={styles.select} value={form.status} onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))}>
-              <option value="ON_GOING">On Going</option>
-              <option value="SELESAI">Done / Selesai</option>
-            </select>
-          </label>
-          <label className={`${styles.field} ${styles.wide}`}>
-            <span>Project ID — master Projects</span>
-            <select className={styles.select} value={form.project_id} onChange={(e) => handleMasterPick(e.target.value)}>
-              <option value="">Belum terhubung (tanpa master project)</option>
-              {masterProjects.map((m) => (
-                <option key={m.id} value={m.id}>{m.code ? `[${m.code}] ` : ''}{m.name} ({m.status})</option>
-              ))}
-            </select>
-          </label>
-          <div className={styles.formBtns}>
-            <Button type="submit" variant="primary" size="sm" loading={submitting}>{editId ? 'Simpan Perubahan' : 'Tambah Proyek'}</Button>
-            {editId && <Button variant="ghost" size="sm" onClick={() => { resetForm(); setFormOpen(false) }}>Batal Edit</Button>}
-          </div>
-        </form>
-      )}
 
       {filter === 'aktif' ? (
         <div className={styles.tableResponsive}>
-          <table className={styles.table} aria-label="Tabel proyek upah aktif">
+          <table className={styles.table} aria-label="Tabel pekerjaan upah aktif">
             <thead>
               <tr>
-                <th className={styles.th}>Proyek Aktif (klik untuk rincian)</th>
-                <th className={styles.th}>Status</th>
-                <th className={styles.th}>Project ID (master)</th>
+                <SortTh colKey="name" label="Proyek (klik untuk rincian)" />
+                <SortTh colKey="status" label="Status" />
+                <SortTh colKey="master" label="Master Project" />
                 <th className={`${styles.th} ${styles.num}`}>Item</th>
-                <th className={`${styles.th} ${styles.num}`}>Total Upah</th>
+                <SortTh colKey="total" label="Total Upah" numeric />
                 <th className={`${styles.th} ${styles.num}`}>Aksi</th>
               </tr>
             </thead>
             <tbody>
-              {aktif.length === 0 ? (
-                <tr><td className={styles.td} colSpan={6}>Tidak ada proyek aktif — semua sudah lunas / diarsipkan.</td></tr>
-              ) : aktif.map((p) => {
+              {sortedAktif.length === 0 ? (
+                <tr><td className={styles.td} colSpan={6}>Tidak ada pekerjaan berstatus On Going yang aktif.</td></tr>
+              ) : sortedAktif.map((p) => {
                 const r = ringMap.get(p.id) || { jumlahItem: 0, total: 0 }
-                const locked = finalProjectSet.has(p.id)
-                const lunas = lunasSet.has(p.id)
+                const locked = finalProjectSet.has(p.id), lunas = lunasSet.has(p.id)
                 return (
                   <tr key={p.id} className={styles.clickableRow} onClick={() => onOpenDetail(p.id)}>
                     <td className={styles.td}>
@@ -144,14 +129,8 @@ export default function UpahProjectsTab({
                       {lunas && <Badge status="DONE" label="lunas — ditahan aktif" />}
                     </td>
                     <td className={styles.td} onClick={(e) => e.stopPropagation()}>
-                      {locked ? (
-                        <Badge status={p.status === 'SELESAI' ? 'DONE' : 'ACTIVE'} label={p.status === 'SELESAI' ? 'Selesai' : 'On Going'} />
-                      ) : (
-                        <select
-                          aria-label={`Status ${p.name}`} className={styles.inlineSelect}
-                          value={p.status} disabled={busy}
-                          onChange={(e) => onUpdateProject(p.id, { status: e.target.value })}
-                        >
+                      {locked ? <Badge status="ACTIVE" label="On Going" /> : (
+                        <select aria-label={`Status ${p.name}`} className={styles.inlineSelect} value={p.status} disabled={busy} onChange={(e) => onUpdateProject(p.id, { status: e.target.value })}>
                           <option value="ON_GOING">On Going</option>
                           <option value="SELESAI">Selesai</option>
                         </select>
@@ -161,60 +140,46 @@ export default function UpahProjectsTab({
                     <td className={`${styles.td} ${styles.num}`}>{r.jumlahItem}</td>
                     <td className={`${styles.td} ${styles.num}`}><b>{fmtRp(r.total)}</b></td>
                     <td className={`${styles.td} ${styles.num}`} onClick={(e) => e.stopPropagation()}>
-                      <div className={styles.rowActions}>
-                        <Button variant="primary" size="xs" onClick={() => onOpenDetail(p.id)}>Rincian</Button>
-                        {!locked && <Button variant="secondary" size="xs" onClick={(e) => startEdit(p, e)}>Edit</Button>}
-                        {!locked && !lunas && <Button variant="ghost" size="xs" onClick={() => onUpdateProject(p.id, { arsip_manual: true })}>Arsipkan</Button>}
-                        {!locked && !lunas && <Button variant="danger" size="xs" onClick={() => setDelTarget(p)}>Hapus</Button>}
-                      </div>
+                      {renderRowActions(p, true)}
                     </td>
                   </tr>
                 )
               })}
-              <tr className={styles.grandRow}>
-                <td className={styles.td} colSpan={4}>TOTAL PROYEK AKTIF</td>
-                <td className={`${styles.td} ${styles.num}`}>{fmtRp(grandAktif)}</td>
-                <td className={styles.td} />
-              </tr>
+              <tr className={styles.grandRow}><td className={styles.td} colSpan={4}>TOTAL PROYEK AKTIF</td><td className={`${styles.td} ${styles.num}`}>{fmtRp(grandAktif)}</td><td className={styles.td} /></tr>
             </tbody>
           </table>
         </div>
       ) : (
-        arsip.length === 0 ? (
-          <div className={styles.empty}>Belum ada proyek lunas / diarsipkan.</div>
+        sortedArsip.length === 0 ? (
+          <div className={styles.empty}>Belum ada pekerjaan selesai / diarsipkan.</div>
         ) : (
           <div className={styles.tableResponsive}>
-            <table className={styles.table} aria-label="Tabel proyek upah arsip">
+            <table className={styles.table} aria-label="Tabel pekerjaan upah selesai dan arsip">
               <thead>
                 <tr>
-                  <th className={styles.th}>Proyek Arsip</th>
-                  <th className={styles.th}>Project ID (master)</th>
-                  <th className={styles.th}>Tanda</th>
+                  <SortTh colKey="name" label="Proyek" />
+                  <SortTh colKey="master" label="Master Project" />
+                  <SortTh colKey="status" label="Status / Tanda" />
                   <th className={`${styles.th} ${styles.num}`}>Item</th>
-                  <th className={`${styles.th} ${styles.num}`}>Total Upah</th>
+                  <SortTh colKey="total" label="Total Upah" numeric />
                   <th className={`${styles.th} ${styles.num}`}>Aksi</th>
                 </tr>
               </thead>
               <tbody>
-                {arsip.map((p) => {
+                {sortedArsip.map((p) => {
                   const r = ringMap.get(p.id) || { jumlahItem: 0, total: 0 }
-                  const locked = finalProjectSet.has(p.id)
-                  const lunas = lunasSet.has(p.id)
+                  const locked = finalProjectSet.has(p.id), lunas = lunasSet.has(p.id)
                   return (
                     <tr key={p.id} className={styles.clickableRow} onClick={() => onOpenDetail(p.id)}>
                       <td className={styles.td}><b>{p.name}</b></td>
                       <td className={styles.td}>{renderMasterCell(p)}</td>
                       <td className={styles.td}>
-                        {locked ? <Badge status="VOID" label="Totalan final — dikunci" /> : (lunas ? <Badge status="DONE" label="Lunas" /> : <Badge status="VOID" label="Arsip manual" />)}
+                        {locked ? <Badge status="VOID" label="Totalan final — dikunci" /> : (lunas ? <Badge status="DONE" label="Lunas" /> : (p.status === 'SELESAI' ? <Badge status="DONE" label="Selesai" /> : <Badge status="VOID" label="Arsip manual" />))}
                       </td>
                       <td className={`${styles.td} ${styles.num}`}>{r.jumlahItem}</td>
                       <td className={`${styles.td} ${styles.num}`}>{fmtRp(r.total)}</td>
                       <td className={`${styles.td} ${styles.num}`} onClick={(e) => e.stopPropagation()}>
-                        <div className={styles.rowActions}>
-                          <Button variant="primary" size="xs" onClick={() => onOpenDetail(p.id)}>Rincian</Button>
-                          {!locked && <Button variant="secondary" size="xs" onClick={(e) => startEdit(p, e)}>Edit</Button>}
-                          {!locked && <Button variant="ghost" size="xs" onClick={() => onUpdateProject(p.id, { arsip_manual: false })}>Aktifkan Lagi</Button>}
-                        </div>
+                        {renderRowActions(p, false)}
                       </td>
                     </tr>
                   )
@@ -225,12 +190,14 @@ export default function UpahProjectsTab({
         )
       )}
 
-      <Modal
-        open={Boolean(delTarget)} onClose={() => !submitting && setDelTarget(null)} size="sm"
-        title={`Hapus Proyek: ${delTarget?.name || ''}`}
-        footer={<><Button variant="ghost" onClick={() => setDelTarget(null)} disabled={submitting}>Batal</Button><Button variant="danger" loading={submitting} onClick={confirmDelete}>Hapus Proyek</Button></>}
-      >
-        <div className={styles.note}>Pastikan proyek belum masuk totalan sebelum dihapus.</div>
+      <UpahProjectModal
+        open={modalState.open} onClose={() => setModalState({ open: false, target: null })}
+        target={modalState.target} masterProjects={masterProjects} submitting={busy}
+        onCreate={onCreateProject} onUpdate={onUpdateProject}
+      />
+
+      <Modal open={Boolean(delTarget)} onClose={() => !submitting && setDelTarget(null)} size="sm" title={`Hapus Pekerjaan: ${delTarget?.name || ''}`} footer={<><Button variant="ghost" onClick={() => setDelTarget(null)} disabled={submitting}>Batal</Button><Button variant="danger" loading={submitting} onClick={confirmDelete}>Hapus</Button></>}>
+        <div className={styles.note}>Pastikan pekerjaan belum masuk totalan sebelum dihapus.</div>
       </Modal>
     </div>
   )
