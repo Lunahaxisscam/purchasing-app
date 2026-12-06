@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
+import pg from 'pg'
 import { authenticate, withApi, writeAuditLog } from '../../lib/v2/index.js'
 import { createUsersRoute } from '../../lib/v2/routes/users.js'
 import upah from '../../lib/v2/routes/upah.js'
 import kasbon from '../../lib/v2/routes/kasbon.js'
 import finance from '../../lib/v2/routes/finance.js'
+import purchaseRequests from '../../lib/v2/routes/purchaseRequests.js'
+import purchases from '../../lib/v2/routes/purchases.js'
+import handovers from '../../lib/v2/routes/handovers.js'
 
 const bakpauToken = 'fixture-bakpau-token'
 const bakpauHash = createHash('sha256').update(bakpauToken).digest('hex')
@@ -385,4 +389,179 @@ test('company Finance routes reject operators and serve admin and Bakpau', async
       assert.deepEqual(payload, expectedPayload)
     }
   }
+})
+
+async function invokeProcurement(role, method, module, segments, { body, query, key } = {}) {
+  const res = { setHeader() {}, status(code) { this.status = code; return this }, json(payload) { this.payload = payload } }
+  const route = { handovers, purchases, 'purchase-requests': purchaseRequests }[module]
+  await route({ method, url: ['/api/v2', module, ...segments].join('/'), body, query,
+    headers: { ...headersFor(role), ...(key && { 'idempotency-key': key }) } }, res, segments)
+  return res
+}
+
+function mockProcurementSql(t, query) {
+  const previous = process.env.DATABASE_URL
+  process.env.DATABASE_URL = 'postgresql://test@127.0.0.1:1/test'
+  t.after(() => { if (previous === undefined) delete process.env.DATABASE_URL; else process.env.DATABASE_URL = previous })
+  return t.mock.method(pg.Pool.prototype, 'connect', async () => ({ query, release() {} }))
+}
+
+test('pending-items queues return one page per query for operators, admins and Bakpau', async t => {
+  mockRouteDb(t, () => assert.fail('Queue rows must not require extra REST calls'))
+  const material = { material_id: adminId, material_name: 'Multipleks', unit: 'lembar' }
+  const pr = { ...material, purchase_request_item_id: 'pr-item', purchase_request_id: 'pr', request_ref: 'PR-1',
+    project_id: null, project_code: null, project_name: null, reference_price: '125000.50',
+    qty_requested: '3.25', qty_purchased: '1.10', qty_remaining: '2.15' }
+  const handover = { ...material, project_purchase_item_id: 'purchase-item', purchase_id: 'purchase', purchase_ref: 'PB-1',
+    project_id: adminId, project_code: 'P-1', project_name: 'Proyek 1',
+    qty_purchased: '1.10', qty_handed_over: '0.35', qty_remaining: '0.75' }
+  const calls = []
+  mockProcurementSql(t, async (sql, params) => {
+    if (!params) return { rows: [] }
+    const row = sql.includes('AS purchase_request_item_id') ? pr : handover
+    calls.push({ row, params })
+    return { rows: params[1] === 0 ? [row, row] : [row] }
+  })
+  for (const [module, row] of [['purchase-requests', pr], ['handovers', handover]]) {
+    const path = ['pending-items']
+    assertRejected(await invokeProcurement(null, 'GET', module, path), 401, 'AUTH_REQUIRED')
+    assertRejected(await invokeProcurement('operator', 'POST', module, path), 405, 'METHOD_NOT_ALLOWED')
+    assertRejected(await invokeProcurement('operator', 'GET', module, path, { query: { limit: '201' } }), 400, 'INVALID_REQUEST')
+    for (const role of ['operator', 'admin', 'bakpau_full']) {
+      const before = calls.length
+      const first = await invokeProcurement(role, 'GET', module, path, { query: { limit: '1' } })
+      assert.equal(first.status, 200)
+      assert.deepEqual(first.payload.data, { items: [row], next_cursor: '1' })
+      const last = await invokeProcurement(role, 'GET', module, path, { query: { limit: '1', cursor: first.payload.data.next_cursor } })
+      assert.equal(last.status, 200)
+      assert.deepEqual(last.payload.data, { items: [row], next_cursor: null })
+      assert.deepEqual(calls.slice(before), [{ row, params: [2, 0] }, { row, params: [2, 1] }])
+    }
+  }
+  assert.equal(calls.length, 12)
+})
+
+test('auto_confirm records the verified actor, replays success and rolls back invalid quantities', async t => {
+  mockRouteDb(t, () => assert.fail('Direct handover must use one SQL transaction'))
+  const handoverId = 'd0000000-0000-4000-8000-000000000001'
+  const line = { id: 'e0000000-0000-4000-8000-000000000001', handover_id: handoverId, qty: '1.25' }
+  const claims = new Map(), audits = [], outcomes = [], confirmations = []
+  let txn
+  const connect = mockProcurementSql(t, async (sql, args) => {
+    if (sql === 'BEGIN') { txn = {}; return }
+    if (sql === 'SET LOCAL ROLE service_role') return
+    if (sql === 'ROLLBACK' || sql === 'COMMIT') {
+      outcomes.push(sql)
+      if (sql === 'COMMIT' && txn.claim) {
+        claims.set(txn.key, txn.claim)
+        audits.push(txn.audit)
+      }
+      txn = null
+      return
+    }
+    assert.ok(txn, 'Write and confirmation must share a transaction')
+    if (sql.includes('pg_advisory_xact_lock')) { txn.key = args[0]; return }
+    if (sql.includes('FROM public.idempotency_keys')) return { rows: claims.has(txn.key) ? [claims.get(txn.key)] : [] }
+    if (sql.includes('INSERT INTO public.handovers')) {
+      txn.header = { id: handoverId, project_id: args[1], handover_ref: args[0], confirmed_at: null }
+      return { rows: [txn.header] }
+    }
+    if (sql.includes('INSERT INTO public.handover_items')) {
+      txn.lines = JSON.parse(args[1])
+      return { rows: [line] }
+    }
+    if (sql.includes('INSERT INTO public.audit_logs')) { txn.audit = args.slice(0, 5); return }
+    if (sql.includes('public.rpc_confirm_handover')) {
+      const [type, id, label, key, json] = args
+      const payload = JSON.parse(json)
+      confirmations.push({ type, id, label, key, payload })
+      assert.equal(txn.header.id, payload.handover_id)
+      if (txn.lines.some(item => Number(item.qty) > 2)) throw Object.assign(new Error('Insufficient stock'), { code: '23514' })
+      const header = { ...txn.header, proof_path: payload.proof_path, confirmed_at: '2026-02-01T00:00:00Z' }
+      txn.claim = { request_hash: payload.request_hash, response_status: 200, response_body: header }
+      return { rows: [{ header }] }
+    }
+    if (sql.includes('FROM public.handover_items')) return { rows: [line] }
+    assert.fail(`Unexpected SQL: ${sql}`)
+  })
+  const create = (role, body, key) => invokeProcurement(role, 'POST', 'handovers', [], { body, key })
+  const body = { auto_confirm: true, handover_ref: 'ST-1', project_id: adminId, recipient_name: 'Tukang',
+    items: [{ material_id: adminId, qty: '1.25', warehouse_unit_cost: '100.50' }], p_actor_type: 'spoofed' }
+  assertRejected(await create(null, body, 'direct-anon'), 401, 'AUTH_REQUIRED')
+  assertRejected(await create('operator', body), 400, 'INVALID_IDEMPOTENCY_KEY')
+  assert.equal(connect.mock.callCount(), 0)
+  for (const [role, type, id, proof] of [
+    ['operator', 'human', 'operator-fixture', 'HANDOVER_DIRECT'],
+    ['admin', 'human', adminId, 'serah-terima/foto.png'],
+    ['bakpau_full', 'ai_agent', 'b0000000-0000-4000-8000-000000000001', 'HANDOVER_DIRECT'],
+  ]) {
+    const options = { ...body, handover_ref: `ST-${role}`, proof_path: role === 'operator' ? '  ' : role === 'admin' ? ` ${proof} ` : undefined }
+    const key = `direct-${role}`
+    // Match JSON transport: omitted properties do not contribute to the request hash.
+    if (options.proof_path === undefined) delete options.proof_path
+    const first = await create(role, options, key)
+    assert.equal(first.status, 201)
+    assert.equal(first.payload.data.proof_path, proof)
+    assert.ok(first.payload.data.confirmed_at)
+    assert.deepEqual(first.payload.data.handover_items, [line])
+    const label = type === 'human' ? 'Fixture' : 'Bakpau'
+    const { payload: { request_hash, ...payload }, ...actor } = confirmations.at(-1)
+    assert.deepEqual(actor, { type, id, label, key })
+    assert.equal(request_hash.length, 64)
+    assert.deepEqual(payload, { handover_id: handoverId, proof_path: proof })
+    assert.deepEqual(audits.at(-1), [type, id, label, 'create', 'handovers'])
+    const retried = await create(role, options, key)
+    assert.equal(retried.status, 201)
+    assert.deepEqual(retried.payload, first.payload)
+    assertRejected(await create(role, { ...options, proof_path: 'different.png' }, key), 409, 'IDEMPOTENCY_CONFLICT')
+  }
+  assert.equal(confirmations.length, 3)
+  const oversized = { ...body, items: [{ ...body.items[0], qty: '3' }] }
+  assertRejected(await create('operator', oversized, 'direct-insufficient'), 409, 'INVALID_STATE')
+  assert.equal(outcomes.at(-1), 'ROLLBACK')
+  assert.equal(audits.length, 3)
+  assert.equal(claims.size, 3)
+})
+
+test('purchase payment accepts Operator, Admin and Bakpau and rejects invalid patches before mutation', async t => {
+  const id = 'd0000000-0000-4000-8000-000000000001'
+  const calls = []
+  let payment = { id, payment_status: 'UNPAID', notes: 'Catatan lama', receipt_path: 'nota/lama.png' }
+  mockRouteDb(t, (url, init) => {
+    assert.equal(url.pathname, '/rest/v1/rpc/rpc_update_purchase_payment_status')
+    const args = JSON.parse(init.body)
+    const { payment_status, receipt_path, notes } = args.p_payload
+    calls.push(args)
+    payment = { ...payment, payment_status, ...(receipt_path !== undefined && { receipt_path }),
+      ...(notes !== undefined && { notes }) }
+    return Response.json(payment)
+  })
+  const patch = (role, body, key = `payment-${role}`, purchaseId = id) =>
+    invokeProcurement(role, 'PATCH', 'purchases', [purchaseId, 'payment'], { body, key })
+
+  assertRejected(await patch(null, { payment_status: 'PAID' }), 401, 'AUTH_REQUIRED')
+  assertRejected(await patch('operator', { payment_status: 'PAID' }, ''), 400, 'INVALID_IDEMPOTENCY_KEY')
+  assertRejected(await patch('operator', { payment_status: 'PAID' }, 'invalid-id', 'not-a-uuid'), 400, 'INVALID_REQUEST')
+  for (const body of [{}, { payment_status: 'SETTLED' }, { payment_status: 'PAID', receipt_path: {} },
+    { payment_status: 'PAID', notes: 42 }]) {
+    assertRejected(await patch('operator', body), 400, 'INVALID_REQUEST')
+  }
+  assert.equal(calls.length, 0)
+
+  for (const [role, actorId, changes, expected] of [
+    ['operator', 'operator-fixture', { payment_status: 'PARTIAL' }, ['nota/lama.png', 'Catatan lama']],
+    ['admin', adminId, { payment_status: 'PAID', receipt_path: ' nota/baru.png ', notes: ' Lunas ' }, ['nota/baru.png', 'Lunas']],
+    ['bakpau_full', 'b0000000-0000-4000-8000-000000000001', { payment_status: 'UNPAID', notes: null }, ['nota/baru.png', null]],
+  ]) {
+    const result = await patch(role, { ...changes, purchase_id: adminId, p_actor_id: adminId })
+    assert.equal(result.status, 200)
+    assert.deepEqual(result.payload.data, { id, payment_status: changes.payment_status, receipt_path: expected[0], notes: expected[1] })
+    const args = calls.at(-1)
+    assert.equal(args.p_actor_type, role === 'bakpau_full' ? 'ai_agent' : 'human')
+    assert.equal(args.p_actor_id, actorId)
+    assert.equal(args.p_request_key, `payment-${role}`)
+    assert.equal(args.p_payload.purchase_id, id)
+    assert.match(args.p_payload.request_hash, /^[a-f0-9]{64}$/)
+  }
+  assert.equal(calls.length, 3)
 })

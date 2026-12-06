@@ -84,6 +84,7 @@
     "purchase-requests": [
       {"method":"GET","path":"/purchase-requests","operationId":"listPurchaseRequests","filters":["project_id","status","request_ref"],"success":200},
       {"method":"POST","path":"/purchase-requests","operationId":"createPurchaseRequest","required":["request_ref","items"],"optional":["project_id","notes"],"itemsSchema":"requestItem","success":201},
+      {"method":"GET","path":"/purchase-requests/pending-items","operationId":"listPendingPurchaseRequestItems","description":"OPEN/PARTIAL request items with a positive balance after finalized, non-voided purchases. Project fields are null for warehouse requests.","order":["purchase_requests.created_at DESC","purchase_request_item_id DESC"],"itemFields":["purchase_request_item_id","purchase_request_id","request_ref","project_id","project_code","project_name","material_id","material_name","unit","reference_price","qty_requested","qty_purchased","qty_remaining"],"success":200},
       {"method":"GET","path":"/purchase-requests/{id}","operationId":"getPurchaseRequest","success":200},
       {"method":"PATCH","path":"/purchase-requests/{id}","operationId":"updateOpenPurchaseRequest","optional":["notes","items","status","reason"],"enum":{"status":["CANCELLED"]},"itemsSchema":"requestItem","success":200},
       {"method":"POST","path":"/purchase-requests/{id}/cancel","operationId":"cancelPurchaseRequest","required":["reason"],"success":200}
@@ -92,11 +93,13 @@
       {"method":"GET","path":"/purchases","operationId":"listPurchases","filters":["project_id","vendor_id","purchase_request_id","allocation_type","status","payment_status","purchase_ref"],"success":200},
       {"method":"POST","path":"/purchases","operationId":"createPurchase","required":["purchase_ref","vendor_id","allocation_type","items"],"optional":["purchase_request_id","project_id","purchase_date","shipping_cost","extra_cost","payment_status","receipt_path","notes"],"defaults":{"purchase_date":"database current date"},"itemsSchema":"purchaseItem","success":201},
       {"method":"GET","path":"/purchases/{id}","operationId":"getPurchase","success":200},
+      {"method":"PATCH","path":"/purchases/{id}/payment","operationId":"updatePurchasePaymentStatus","required":["payment_status"],"optional":["receipt_path","notes"],"enum":{"payment_status":["UNPAID","PARTIAL","PAID"]},"success":200},
       {"method":"POST","path":"/purchases/{id}/void","operationId":"voidPurchase","required":["reason"],"success":200}
     ],
     "handovers": [
       {"method":"GET","path":"/handovers","operationId":"listHandovers","filters":["project_id","handover_ref"],"success":200},
-      {"method":"POST","path":"/handovers","operationId":"createHandover","required":["handover_ref","project_id","recipient_name","items"],"optional":["notes"],"itemsSchema":"handoverItem","success":201},
+      {"method":"POST","path":"/handovers","operationId":"createHandover","required":["handover_ref","project_id","recipient_name","items"],"optional":["notes","auto_confirm","proof_path"],"types":{"auto_confirm":"boolean","proof_path":"string"},"defaults":{"auto_confirm":false,"proof_path":"HANDOVER_DIRECT when auto_confirm is true and proof_path is blank or omitted"},"description":"Creates a draft by default. With auto_confirm=true, creates and confirms in one transaction; proof_path applies only in this mode.","itemsSchema":"handoverItem","success":201},
+      {"method":"GET","path":"/handovers/pending-items","operationId":"listPendingHandoverItems","description":"Finalized, non-voided project purchase items with a positive balance after confirmed handovers.","order":["purchases.created_at DESC","project_purchase_item_id DESC"],"itemFields":["project_purchase_item_id","purchase_id","purchase_ref","project_id","project_code","project_name","material_id","material_name","unit","qty_purchased","qty_handed_over","qty_remaining"],"success":200},
       {"method":"GET","path":"/handovers/{id}","operationId":"getHandover","success":200},
       {"method":"POST","path":"/handovers/{id}/confirm","operationId":"confirmHandover","required":["proof_path"],"success":200}
     ],
