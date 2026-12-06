@@ -629,6 +629,51 @@ test('POST /handovers uses one RPC for draft and auto-confirm and returns the sa
   assert.equal(calls.length, 9)
 })
 
+test('POST /handovers replays a legacy draft envelope as 201 with its cached items', async t => {
+  const id = 'd0000000-0000-4000-8000-000000000001'
+  const row = { id, handover_ref: 'ST-old', confirmed_at: null,
+    handover_items: [{ handover_id: id, material_id: adminId, qty: 2 }] }
+  let cached
+  mockRouteDb(t, (url, init) => {
+    assert.equal(url.pathname, '/rest/v1/rpc/rpc_create_handover')
+    assert.equal(init.method, 'POST')
+    return Response.json(cached)
+  })
+  const body = { handover_ref: row.handover_ref, project_id: adminId, recipient_name: 'Tukang',
+    items: [{ material_id: adminId, qty: 2, warehouse_unit_cost: 100 }] }
+  // The old handler persisted the body; also accept a replay with the outer HTTP status.
+  for (const result of [{ status: 201, body: { ok: true, data: row } }, { ok: true, data: row, error: null }]) {
+    cached = result
+    const res = await invokeProcurement('operator', 'POST', 'handovers', [], { body, key: 'legacy-draft' })
+    assert.equal(res.status, 201)
+    assert.deepEqual(res.payload.data, row)
+    assertRequestId(res.payload)
+  }
+})
+
+test('POST /handovers replays a legacy confirmed header with its saved items', async t => {
+  const id = 'd0000000-0000-4000-8000-000000000001'
+  const header = { id, handover_ref: 'ST-old', confirmed_at: '2026-02-01T00:00:00Z', proof_path: 'proof.png' }
+  const lines = [{ id: 'e0000000-0000-4000-8000-000000000001', handover_id: id, material_id: adminId, qty: 2 }]
+  mockRouteDb(t, (url, init) => {
+    if (url.pathname === '/rest/v1/rpc/rpc_create_handover') {
+      assert.equal(init.method, 'POST')
+      return Response.json(header)
+    }
+    assert.equal(url.pathname, '/rest/v1/handover_items')
+    assert.equal(init.method, 'GET')
+    assert.equal(url.searchParams.get('handover_id'), `eq.${id}`)
+    return Response.json(lines)
+  })
+  const body = { handover_ref: header.handover_ref, project_id: adminId, recipient_name: 'Tukang',
+    auto_confirm: true, proof_path: header.proof_path,
+    items: [{ material_id: adminId, qty: 2, warehouse_unit_cost: 100 }] }
+  const res = await invokeProcurement('admin', 'POST', 'handovers', [], { body, key: 'legacy-confirmed' })
+  assert.equal(res.status, 201)
+  assert.deepEqual(res.payload.data, { ...header, handover_items: lines })
+  assertRequestId(res.payload)
+})
+
 test('POST /handovers preserves 400, 409 and 422 errors from the RPC', async t => {
   let rejection
   const calls = []
