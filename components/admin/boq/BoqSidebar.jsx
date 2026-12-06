@@ -6,21 +6,23 @@ import styles from './boq.module.css'
 export default function BoqSidebar({
   meta, totals, readOnly, setMetaField, onMarginModeChange, onDiscountTypeChange, onReset, onDuplicateLast,
 }) {
-  const profitName = meta.marginMode === 'gross' ? 'Gross margin' : (meta.marginMode === 'discount' ? 'Discount' : 'Markup')
+  const isDiscount = meta.marginMode === 'discount'
+  const profitName = meta.marginMode === 'gross' ? 'Gross margin' : (isDiscount ? 'Discount' : 'Markup')
   const isNominal = meta.discountType === 'nominal' && meta.marginMode !== 'gross'
-  const adjLabel = totals.mode === 'gross'
-    ? profitName
-    : `${profitName} (${isNominal ? rupiahFromK(totals.nominalAdjustmentK) : `${thousand(totals.adjustmentValue)}%`})`
+  const rateSuffix = totals.mode === 'gross'
+    ? `(${thousand(totals.adjustmentValue)}%)`
+    : `(${isNominal ? rupiahFromK(totals.nominalAdjustmentK) : `${thousand(totals.adjustmentValue)}%`})`
+  const adjLabel = isDiscount ? `Discount ${rateSuffix}` : `Prorated ${profitName.toLowerCase()} ${rateSuffix}`
 
   return (
     <aside className={styles.side}>
       <section className={styles.summaryCard}>
         <h3 style={{ margin: 0, color: 'var(--on-primary)' }}>BOQ Summary</h3>
-        <div className={styles.sumRow}><span>Work total</span><b>{rupiahFromK(totals.base)}</b></div>
+        <div className={styles.sumRow}><span>Base cost</span><b>{rupiahFromK(totals.base)}</b></div>
         <div className={styles.sumRow}><span>{adjLabel}</span><b>{rupiahFromK(totals.margin)}</b></div>
-        <div className={styles.sumRow}><span>PPN ({meta.taxEnabled ? `${thousand(meta.taxRate)}%` : '0%'})</span><b>{rupiahFromK(totals.tax)}</b></div>
+        <div className={styles.sumRow}><span>Tax / PPN ({meta.taxEnabled ? `${thousand(meta.taxRate)}%` : '0%'})</span><b>{rupiahFromK(totals.tax)}</b></div>
         <div className={styles.grandBox}>
-          <span style={{ fontSize: 'var(--text-xs)', opacity: 0.78 }}>Quotation total</span>
+          <span style={{ fontSize: 'var(--text-xs)', opacity: 0.78 }}>Grand Total</span>
           <strong className={styles.grandVal}>{rupiahFromK(totals.grand)}</strong>
           <small style={{ fontSize: '11px', opacity: 0.7 }}>Shown in full IDR</small>
         </div>
@@ -88,10 +90,16 @@ export default function BoqSidebar({
           </div>
         </div>
 
-        <label className={styles.toggleRow}>
-          <input type="checkbox" disabled={readOnly} checked={meta.showAdjustmentPdf} onChange={(e) => setMetaField('showAdjustmentPdf', e.target.checked)} />
-          <span>Show markup/discount in PDF</span>
-        </label>
+        {isDiscount ? (
+          <label className={styles.toggleRow}>
+            <input type="checkbox" disabled={readOnly} checked={meta.showAdjustmentPdf} onChange={(e) => setMetaField('showAdjustmentPdf', e.target.checked)} />
+            <span>Show discount in PDF</span>
+          </label>
+        ) : (
+          <div className={styles.prorateHint}>
+            {profitName} diprorata otomatis ke harga satuan tiap item (tidak tampil sebagai baris terpisah di PDF).
+          </div>
+        )}
 
         {!readOnly && (
           <div className={styles.sideBtns}>

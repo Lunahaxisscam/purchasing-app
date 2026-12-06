@@ -186,21 +186,36 @@ export function computeKpiSummary({ projects, items, kasbons, totalans, adjustme
   return { totalAktif, kasbonBelum, sisa: totalAktif - kasbonBelum + settlement, jumlahAktif: open.length, jumlahKasbon: pendingK.length, penyesuaian }
 }
 
-export function filterByPeriod(rows, period, start, end) {
+const pad2 = (n) => String(n).padStart(2, '0')
+const lastDayOfMonth = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate()
+
+export function getPeriodRange(period, refDate = todayWib()) {
+  if (period === 'all' || period === 'custom') return null
+  const [y, m] = String(refDate || todayWib()).slice(0, 10).split('-').map(Number)
+  if (!y || !m) return null
+  const endCur = `${y}-${pad2(m)}-${pad2(lastDayOfMonth(y, m))}`
+  if (period === 'last_month') {
+    const py = m === 1 ? y - 1 : y
+    const pm = m === 1 ? 12 : m - 1
+    return { start: `${py}-${pad2(pm)}-01`, end: `${py}-${pad2(pm)}-${pad2(lastDayOfMonth(py, pm))}` }
+  }
+  if (period === 'year') return { start: `${y}-01-01`, end: endCur }
+  if (period === 'quarter') {
+    const dt = new Date(Date.UTC(y, m - 3, 1))
+    return { start: `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-01`, end: endCur }
+  }
+  return { start: `${y}-${pad2(m)}-01`, end: endCur }
+}
+
+export function filterByPeriod(rows, period, start, end, refDate = todayWib()) {
   if (period === 'custom') {
     if (start && end && start > end) return { items: [], invalid: true }
     return { items: rows.filter((r) => r.tanggal && (!start || r.tanggal >= start) && (!end || r.tanggal <= end)), invalid: false }
   }
   if (period === 'all') return { items: rows, invalid: false }
-  const todayYm = todayWib().slice(0, 7)
-  let minYm = todayYm
-  if (period === 'year') minYm = `${todayYm.slice(0, 4)}-01`
-  else if (period === 'quarter') {
-    const [y, m] = todayYm.split('-').map(Number)
-    const dt = new Date(y, m - 3, 1)
-    minYm = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`
-  }
-  return { items: rows.filter((r) => { const ym = r.tanggal.slice(0, 7); return ym >= minYm && ym <= todayYm }), invalid: false }
+  const range = getPeriodRange(period, refDate)
+  if (!range) return { items: rows, invalid: false }
+  return { items: rows.filter((r) => r.tanggal && r.tanggal >= range.start && r.tanggal <= range.end), invalid: false }
 }
 
 export function nextTotalanNo(totalans) {

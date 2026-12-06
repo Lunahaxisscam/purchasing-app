@@ -18,6 +18,19 @@ export const effectivePrice = (item) => Math.max(0, num(item?.price))
 
 export const calcItem = (item) => Math.max(0, num(item?.qty)) * effectivePrice(item)
 
+export function getProratedFactor(totals) {
+  if (!totals || !totals.adjustmentEnabled) return 1
+  if (totals.mode !== 'markup' && totals.mode !== 'gross') return 1
+  const base = num(totals.base)
+  const margin = num(totals.margin)
+  if (base <= 0 || margin <= 0) return 1
+  return (base + margin) / base
+}
+
+export const calcProratedPrice = (price, totals) => Math.max(0, num(price)) * getProratedFactor(totals)
+
+export const calcProratedItem = (item, totals) => calcItem(item) * getProratedFactor(totals)
+
 export function calcTotals(opts) {
   const base = (opts.items || []).reduce((sum, item) => sum + calcItem(item), 0)
   const adjustmentValue = Math.max(0, num(opts.marginRate))

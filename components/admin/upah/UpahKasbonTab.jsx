@@ -123,9 +123,10 @@ export default function UpahKasbonTab({
           <span>Periode</span>
           <select className={styles.select} style={{ minHeight: '28px' }} value={period} onChange={(e) => setPeriod(e.target.value)}>
             <option value="month">Bulan ini</option>
+            <option value="last_month">Bulan lalu</option>
             <option value="quarter">3 bulan terakhir</option>
             <option value="year">Tahun ini</option>
-            <option value="all">Semua periode</option>
+            <option value="all">Semua</option>
             <option value="custom">Rentang tanggal</option>
           </select>
         </label>
@@ -146,7 +147,7 @@ export default function UpahKasbonTab({
         <div className={styles.note} style={{ color: invalidDates ? 'var(--danger-ink)' : undefined }} role="status">
           {invalidDates
             ? 'Tanggal akhir tidak boleh sebelum tanggal mulai.'
-            : `Menampilkan ${filteredItems.length} dari ${kasbons.length} transaksi. Filter hanya untuk riwayat.`}
+            : `Menampilkan ${rows.length} dari ${kasbons.length} transaksi. Filter hanya untuk riwayat.`}
         </div>
       </div>
 

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react'
 import { Badge, Button } from '../../ui'
-import { calcTotals, normalizeItem, num } from './boqCalc'
+import { calcTotals, getProratedFactor, normalizeItem, num } from './boqCalc'
 import { blankItem, itemOptionsFor, TEMPLATE_NAMES, templates } from './boqSeeds'
 import BoqProjectHeader from './BoqProjectHeader'
 import BoqItemRow from './BoqItemRow'
@@ -88,6 +88,8 @@ export default function BoqEditor({
     setMeta((m) => ({ ...m, marginMode: value, marginRate: value === 'gross' && num(m.marginRate) > 99 ? 20 : m.marginRate }))
   }
 
+  const factor = getProratedFactor(totals)
+
   return (
     <div className={styles.root}>
       <div className={styles.utility}>
@@ -150,7 +152,9 @@ export default function BoqEditor({
             </div>
           )}
 
-          <div className={styles.unitNote}>in thousand IDR (000)</div>
+          <div className={styles.unitNote}>
+            in thousand IDR (000){factor > 1 ? ` — Harga jual per item diprorata ${factor.toFixed(3)}x ke PDF` : ''}
+          </div>
 
           <div className={styles.tableWrap}>
             <table className={styles.table} aria-label="Build on quantity">
@@ -177,7 +181,7 @@ export default function BoqEditor({
                 ) : items.map((item, idx) => (
                   <BoqItemRow
                     key={item.choiceId || `row-${idx}`} item={item} index={idx}
-                    availableItems={availableItems} readOnly={isReadOnly}
+                    availableItems={availableItems} readOnly={isReadOnly} totals={totals}
                     onField={updateItemField} onSelect={onItemSelect} onCostField={updateCostField}
                     onToggleBreakdown={(i) => setItems((p) => p.map((it, j) => (j === i ? { ...it, breakdownOpen: !it.breakdownOpen } : it)))}
                     onAddCost={(i) => setItems((p) => p.map((it, j) => (j === i ? { ...it, breakdown: [...it.breakdown, { name: 'New component', length: 1, width: 1, qty: 1, unitPrice: 0 }] } : it)))}
