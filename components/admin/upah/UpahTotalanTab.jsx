@@ -34,6 +34,12 @@ export default function UpahTotalanTab({
   )
   const periodRes = useMemo(() => filterByPeriod(displayTotalans, period, startDate, endDate), [displayTotalans, period, startDate, endDate])
   const activeAdjs = useMemo(() => adjustments.filter((a) => a.status === 'ACTIVE'), [adjustments])
+  const finalizeMeta = useMemo(() => {
+    if (!finalizeTarget) return { priorAdj: 0, projectedSaldo: 0, hasActiveAdj: false }
+    const prior = activeAdjs.filter((a) => computedTotalans.some((s) => s.id === a.source_totalan_id && s.final && s.seq < finalizeTarget.seq))
+    const priorAdj = prior.reduce((s, a) => s + toNum(a.nominal), 0)
+    return { priorAdj, projectedSaldo: finalizeTarget.saldoAkhir + priorAdj, hasActiveAdj: prior.length > 0 || activeAdjs.length > 0 }
+  }, [finalizeTarget, activeAdjs, computedTotalans])
   const activeSlip = useMemo(() => displayTotalans.find((t) => t.id === slipId) || null, [displayTotalans, slipId])
 
   async function openSlip(rowOrId) {
@@ -76,11 +82,12 @@ export default function UpahTotalanTab({
   async function submitFinalize(e) {
     e.preventDefault()
     if (!finalizeTarget || busy) return
-    const needReason = finalizeTarget.saldoAkhir !== 0
-    if (needReason && reason.trim().length < 5) { setModalErr('Sisa totalan tidak nol — alasan pengalihan minimal 5 karakter.'); return }
+    const cleanReason = reason.trim()
+    const needReason = finalizeMeta.projectedSaldo !== 0
+    if (needReason && cleanReason.length < 5) { setModalErr('Sisa totalan tidak nol — alasan pengalihan minimal 5 karakter.'); return }
     setBusy(true); setModalErr('')
     const id = finalizeTarget.id
-    const err = await onFinalizeTotalan(finalizeTarget, needReason ? reason.trim() : null)
+    const err = await onFinalizeTotalan(finalizeTarget, cleanReason || null)
     setBusy(false)
     if (err) { setModalErr(err); return }
     setFinalizeTarget(null); setReason('')
@@ -187,9 +194,18 @@ export default function UpahTotalanTab({
         footer={<><Button variant="ghost" onClick={() => setFinalizeTarget(null)} disabled={busy}>Batal</Button><Button type="submit" form="upah-fin-form" variant="primary" loading={busy}>Finalisasi</Button></>}
       >
         <form id="upah-fin-form" onSubmit={submitFinalize} style={{ display: 'grid', gap: 'var(--space-2)' }}>
-          <div className={styles.note}>Hak bersih: <b>{fmtRp(finalizeTarget?.hakBersih)}</b> | Pembayaran aktual: <b>{fmtRp(finalizeTarget?.pembayaranAktual)}</b> | Saldo akhir: <b>{fmtRp(finalizeTarget?.saldoAkhir)}</b></div>
-          {finalizeTarget?.saldoAkhir !== 0 && (
-            <FormField label="Alasan pengalihan sisa saldo (wajib)" required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="cth: sisa dibulatkan ke periode berikutnya" />
+          <div className={styles.note}>
+            Hak bersih: <b>{fmtRp(finalizeTarget?.hakBersih)}</b> | Pembayaran aktual: <b>{fmtRp(finalizeTarget?.pembayaranAktual)}</b> | Saldo draf: <b>{fmtRp(finalizeTarget?.saldoAkhir)}</b>
+            {finalizeMeta.hasActiveAdj && ` | Penyesuaian aktif: ${fmtRp(finalizeMeta.priorAdj)} | Estimasi sisa akhir: ${fmtRp(finalizeMeta.projectedSaldo)}`}
+          </div>
+          {(finalizeMeta.projectedSaldo !== 0 || finalizeMeta.hasActiveAdj) && (
+            <FormField
+              label={finalizeMeta.projectedSaldo !== 0 ? 'Alasan pengalihan sisa saldo (wajib)' : 'Alasan pengalihan sisa saldo (isi bila sisa tidak nol setelah penyesuaian)'}
+              required={finalizeMeta.projectedSaldo !== 0}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="cth: sisa dibulatkan ke periode berikutnya"
+            />
           )}
           {modalErr && <div role="alert" style={{ color: 'var(--danger-ink)', fontSize: 'var(--text-sm)' }}>{modalErr}</div>}
         </form>

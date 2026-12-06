@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
-import { withApi, writeAuditLog } from '../../lib/v2/index.js'
+import { authenticate, withApi, writeAuditLog } from '../../lib/v2/index.js'
 import { createUsersRoute } from '../../lib/v2/routes/users.js'
 import upah from '../../lib/v2/routes/upah.js'
 import kasbon from '../../lib/v2/routes/kasbon.js'
@@ -9,14 +9,15 @@ import finance from '../../lib/v2/routes/finance.js'
 
 const bakpauToken = 'fixture-bakpau-token'
 const bakpauHash = createHash('sha256').update(bakpauToken).digest('hex')
-const humanJwt = (role) => `fixture.${role}.signature`
+const jwtHeader = Buffer.from('{"alg":"HS256","typ":"JWT"}').toString('base64url')
+const humanJwt = (role) => `${jwtHeader}.${role}.signature`
 
 function headersFor(role) {
   if (role === 'bakpau_full') return { 'x-bakpau-token': bakpauToken }
   return role ? { authorization: `Bearer ${humanJwt(role)}` } : {}
 }
 
-function authDb(role) {
+function authDb(role, tokenHash = bakpauHash) {
   const profile = { id: `user-${role}`, role, full_name: `Fixture ${role}`, is_active: true }
   return {
     auth: {
@@ -28,6 +29,7 @@ function authDb(role) {
     },
     from(table) {
       assert.ok(['api_tokens', 'profiles'].includes(table), `unexpected DB access: ${table}`)
+      assert.ok(table !== 'api_tokens' || role === 'bakpau_full', 'human sessions must not query api_tokens')
       const filters = new Map()
       return {
         select() { return this },
@@ -38,7 +40,7 @@ function authDb(role) {
             assert.equal(filters.get('id'), profile.id)
             return { data: profile, error: null }
           }
-          const validToken = filters.get('token_hash') === bakpauHash &&
+          const validToken = filters.get('token_hash') === tokenHash &&
             filters.get('scope') === 'full_access' && filters.get('revoked_at') === null
           return { data: validToken ? { id: 'token-fixture', name: 'Fixture Bakpau' } : null, error: null }
         },
@@ -76,6 +78,34 @@ function assertReached(result, role) {
   assert.equal(result.calls.length, 1)
   assert.equal(result.calls[0].actor.role, role)
   assert.equal(result.calls[0].actor.actorType, role === 'bakpau_full' ? 'ai_agent' : 'human')
+}
+
+for (const [label, token, authStatus, registered, rejection] of [
+  ['legacy dotted token', 'aaa.bbb.ccc', null, true, null],
+  ['JWT-shaped legacy token', `${jwtHeader}.bbb.ccc`, 401, true, null],
+  ['unregistered JWT-shaped token', `${jwtHeader}.bbb.ccc`, 401, false, 'INVALID_SESSION'],
+  ['Auth outage', `${jwtHeader}.bbb.ccc`, 503, true, 'AUTH_UNAVAILABLE'],
+]) {
+  test(`Bearer ${label}: ${rejection ?? 'authenticates as ai_agent'}`, async t => {
+    const hash = createHash('sha256').update(registered ? token : bakpauToken).digest('hex')
+    const db = authDb('bakpau_full', hash)
+    const getUser = t.mock.method(db.auth, 'getUser', async () => ({ error: { status: authStatus } }))
+    const from = db.from
+    const lookup = t.mock.fn()
+    db.from = table => {
+      assert.equal(table, 'api_tokens')
+      const query = from(table)
+      const maybeSingle = query.maybeSingle.bind(query)
+      query.maybeSingle = () => { lookup(); return maybeSingle() }
+      return query
+    }
+
+    const result = authenticate({ headers: { authorization: `Bearer ${token}` } }, db)
+    if (rejection) await assert.rejects(result, { code: rejection, status: authStatus })
+    else assert.equal((await result).actorType, 'ai_agent')
+    assert.equal(getUser.mock.callCount(), authStatus === null ? 0 : 1)
+    assert.equal(lookup.mock.callCount(), authStatus === 503 ? 0 : 1)
+  })
 }
 
 // Exercise the shared policy with in-memory route fixtures, not the module registry.

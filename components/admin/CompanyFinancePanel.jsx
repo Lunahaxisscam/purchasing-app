@@ -57,7 +57,7 @@ export default function CompanyFinancePanel({ onNavigate }) {
     setLoading(true); setError('')
     const [compRes, expRes] = await Promise.all([
       apiFetch('/api/v2/finance/company'),
-      apiFetch('/api/v2/finance/operating-expenses?limit=200')
+      apiFetch('/api/v2/finance/operating-expenses?limit=200&include_voided=true')
     ])
     setLoading(false)
     if (!compRes.ok || !expRes.ok) setError(compRes.error?.message || expRes.error?.message || 'Gagal memuat ringkasan finance perusahaan.')
@@ -114,7 +114,7 @@ export default function CompanyFinancePanel({ onNavigate }) {
     { key: 'expense_date', label: 'Tanggal', noWrap: true, render: (r) => r.expense_date || '—' },
     { key: 'category', label: 'Kategori', noWrap: true, render: (r) => { const c = CAT_MAP.get(r.category); return <Badge tone={c?.tone || 'neutral'} icon={false} label={c?.label || r.category} /> } },
     { key: 'description', label: 'Deskripsi', primary: true, truncate: true, maxWidth: '280px', render: (r) => r.description },
-    { key: 'notes', label: 'Bukti / Catatan', truncate: true, maxWidth: '220px', render: (r) => [r.receipt_path, r.notes].filter(Boolean).join(' — ') || '' },
+    { key: 'notes', label: 'Bukti / Catatan', truncate: true, maxWidth: '220px', render: (r) => [r.receipt_path, r.notes, r.void_reason ? `Void: ${r.void_reason}` : ''].filter(Boolean).join(' — ') || '' },
     { key: 'amount', label: 'Nominal', numeric: true, render: (r) => <span style={r.voided_at ? { textDecoration: 'line-through', color: 'var(--text-muted)' } : undefined}>{formatRpFull(r.amount)}</span> },
     { key: 'status', label: 'Status', render: (r) => (r.voided_at ? <Badge status="VOID" label="Void" /> : <Badge status="ACTIVE" label="Tercatat" />) }
   ]), [])

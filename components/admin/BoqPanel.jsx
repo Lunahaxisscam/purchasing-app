@@ -27,7 +27,7 @@ function defaultMeta(ref = 'BOQ-001') {
 }
 
 function boqTotal(row) {
-  const direct = row?.total_amount ?? row?.grand_total ?? row?.total
+  const direct = row?.quotation_total ?? row?.total_amount ?? row?.grand_total ?? row?.total
   if (direct !== undefined && direct !== null && direct !== '') return Number(direct) || 0
   const items = Array.isArray(row?.boq_items) ? row.boq_items : (Array.isArray(row?.items) ? row.items : [])
   return items.reduce((s, it) => s + Number(it.qty || 0) * Number(it.unit_price || 0), 0)
@@ -141,6 +141,7 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
     })
     setSaving(false)
     if (!res.ok) { setFormError(res.error?.message || 'Gagal menyimpan BOQ.'); return null }
+    idemRef.current = makeIdemKey()
     const saved = res.data || {}
     if (!boqId && saved.id) setBoqId(saved.id)
     if (saved.status) setStatus(saved.status)
@@ -162,6 +163,7 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
     })
     setSaving(false)
     if (!res.ok) { setFormError(res.error?.message || `Gagal mengubah status BOQ ke ${nextStatus}.`); return }
+    idemRef.current = makeIdemKey()
     const next = res.data?.status || nextStatus
     setStatus(next)
     setToastMsg(`Status ${meta.boqReff.trim()} diubah menjadi ${next}.`)
@@ -178,6 +180,7 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a'); a.href = url; a.download = `${refName || 'BOQ'}.pdf`; a.click()
       URL.revokeObjectURL(url)
+      idemRef.current = makeIdemKey()
     } catch (err) {
       if (tab === 'form') setFormError(err?.message || 'Gagal mengunduh PDF BOQ.')
       else setError(err?.message || 'Gagal mengunduh PDF BOQ.')
