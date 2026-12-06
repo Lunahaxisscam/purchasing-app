@@ -16,4 +16,6 @@ npm run build
 node --test tests/v2/role-guard.test.mjs
 ```
 
+Koneksi PostgreSQL (`DATABASE_URL`) memverifikasi sertifikat dan hostname untuk host selain `localhost` dan `127.0.0.1`. CA publik Supabase disertakan di bundle server. Untuk menggantinya, set `SUPABASE_DB_CA_FILE` ke path file CA (PEM) yang tersedia saat runtime.
+
 Kontrak: [Katalog API V2](docs/API-V2-CATALOG.md) · [Skema database V2](docs/DB-V2-SCHEMA.md).
