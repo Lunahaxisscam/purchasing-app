@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Button, FormField, Modal } from '../../ui'
 import { cleanProjectName, codeSortValue, gridStyle, sortRows } from '../../../lib/v2/uiHelpers'
+import { fmtRp } from './upahHelpers'
 
 export default function UpahProjectModal({ open, onClose, target, masterProjects, submitting, onCreate, onUpdate }) {
   const isLocked = Boolean(target?.locked)
@@ -75,6 +76,16 @@ export default function UpahProjectModal({ open, onClose, target, masterProjects
       )}
     >
       <form id="upah-project-form" onSubmit={handleSubmit} style={{ display: 'grid', gap: 'var(--space-3, 12px)' }}>
+        {isLocked && (
+          <div style={{ background: 'var(--warn-tint)', border: '1px solid var(--warn-border)', color: 'var(--warn-ink)', borderRadius: 'var(--r-sm, 8px)', padding: 'var(--space-3, 12px)', fontSize: 'var(--text-xs, 0.75rem)', display: 'grid', gap: '4px' }}>
+            <div><strong>Perhatian: Tautan Permanen (Hanya 1 Kali)</strong></div>
+            <div>Setelah disimpan, tautan Master Project pada baris totalan final ini tidak dapat diubah lagi.</div>
+            <div style={{ color: 'var(--charcoal-ink)', marginTop: '2px' }}>
+              Pekerjaan: <strong>{target?.name || '—'}</strong> | Nominal Upah: <strong>{fmtRp(target?.totalUpah ?? 0)}</strong>
+              {form.project_id && masterMap.get(form.project_id) ? ` | Tujuan: [${masterMap.get(form.project_id).code || '-'}] ${cleanProjectName(masterMap.get(form.project_id).code, masterMap.get(form.project_id).name)}` : ''}
+            </div>
+          </div>
+        )}
         <FormField
           label="Proyek Operasional (Master Project)" as="select" required={needMaster}
           value={form.project_id} onChange={(e) => handleMasterChange(e.target.value)}

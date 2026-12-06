@@ -70,13 +70,13 @@ export default function UpahProjectsTab({
         <Button variant="primary" size="xs" onClick={() => onOpenDetail(p.id)}>Rincian</Button>
         {locked ? (
           !p.projectId && (
-            <Button variant="secondary" size="xs" onClick={() => setModalState({ open: true, target: { ...p, locked: true } })}>
+            <Button variant="secondary" size="xs" onClick={() => setModalState({ open: true, target: { ...p, locked: true, totalUpah: ringMap.get(p.id)?.total ?? 0 } })}>
               Hubungkan Master
             </Button>
           )
         ) : (
           <>
-            <Button variant="secondary" size="xs" onClick={() => setModalState({ open: true, target: { ...p, locked: false } })}>Edit</Button>
+            <Button variant="secondary" size="xs" onClick={() => setModalState({ open: true, target: { ...p, locked: false, totalUpah: ringMap.get(p.id)?.total ?? 0 } })}>Edit</Button>
             {isAktif ? (
               <>
                 {!lunas && <Button variant="ghost" size="xs" onClick={() => onUpdateProject(p.id, { arsip_manual: true })}>Arsipkan</Button>}

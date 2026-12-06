@@ -108,10 +108,15 @@ export default function PurchaseDetailModal({ open, onClose, loading, error, det
 
         {voidOpen && (
           <form id="detail-void-form" onSubmit={handleVoid} style={{ ...boxStyle, borderColor: 'var(--danger-border)' }}>
+            <div style={{ display: 'grid', gap: '4px', paddingBottom: '6px', borderBottom: '1px solid var(--border-subtle)', fontSize: 'var(--text-xs, 0.75rem)' }}>
+              <div><strong>Ringkasan Pembelian yang Akan Di-Void:</strong></div>
+              <div>No. Pembelian: <strong>{detail?.purchase_ref || '—'}</strong> | Vendor: <strong>{detail?.vendor_name || vendorMap.get(detail?.vendor_id) || '—'}</strong> | Total: <strong>{formatRpFull(grandTotal)}</strong></div>
+              <div style={{ color: 'var(--danger-ink)', fontWeight: 500 }}>Peringatan: aksi ini tidak bisa dibatalkan; stok gudang dan beban biaya proyek terkait akan dibatalkan otomatis.</div>
+            </div>
             <FormField
               label="Alasan Pembatalan (Void)" as="textarea" required rows={2}
               value={voidReason} onChange={(e) => { idemRef.current = makeIdemKey(); setVoidReason(e.target.value) }}
-              placeholder="Aksi ini membatalkan nota dan membalikkan pergerakan stok terkait..." error={voidError}
+              placeholder="Tuliskan alasan pembatalan transaksi ini..." error={voidError}
             />
           </form>
         )}

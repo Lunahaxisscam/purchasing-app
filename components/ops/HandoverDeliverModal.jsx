@@ -12,15 +12,12 @@ const boxStyle = {
   display: 'grid',
   gap: '4px'
 }
-const itemRowStyle = {
+const itemRowStyle = gridStyle(145, 'var(--space-2, 8px)', {
   border: '1px solid var(--border-subtle)',
   borderRadius: 'var(--r-sm, 8px)',
   padding: 'var(--space-2, 8px) var(--space-3, 12px)',
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) minmax(130px, 180px)',
-  gap: 'var(--space-2, 8px)',
   alignItems: 'center'
-}
+})
 
 export default function HandoverDeliverModal({ targets = [], form, onChange, onQtyChange, onClose, onSubmit, saving, error, projectMap }) {
   const head = targets[0] || null

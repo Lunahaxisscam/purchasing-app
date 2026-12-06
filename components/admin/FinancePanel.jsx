@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, DataTable, FormField, Modal } from '../ui'
 import { apiFetch, todayWib } from '../../lib/v2/clientAuth'
-import { cleanProjectName, codeSortValue, gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
+import { cleanProjectName, codeSortValue, formatProjectCode, gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import { formatRpFull } from '../../lib/format/currency'
 
 export default function FinancePanel() {
@@ -104,7 +104,10 @@ export default function FinancePanel() {
   }, [rows, statusFilter, search])
 
   const columns = useMemo(() => ([
-    { key: 'code', label: 'No.', noWrap: true, sortable: true, sortValue: (r) => codeSortValue(r.code), render: (r) => r.code || '—' },
+    {
+      key: 'code', label: 'No.', width: '84px', noWrap: true, truncate: true, maxWidth: '84px', sortable: true,
+      title: (r) => r.code || '', sortValue: (r) => codeSortValue(r.code), render: (r) => formatProjectCode(r.code)
+    },
     {
       key: 'name', label: 'Proyek', primary: true, truncate: true, maxWidth: '210px', sortable: true,
       sortValue: (r) => cleanProjectName(r.code, r.name),
@@ -129,7 +132,6 @@ export default function FinancePanel() {
     <div style={{ display: 'grid', gap: 'var(--space-4, 16px)' }}>
       <Card
         title="Project Finance (Per Proyek)"
-        subtitle="Sales (Kontrak) — Upah Tukang (dari Upah & Kasbon) — Biaya Material & Lainnya (input Bakpau / manual Finance)."
         actions={(
           <>
             <Button variant="secondary" size="sm" leftIcon="plus" onClick={() => openEntry('opening')}>Saldo Awal</Button>
@@ -205,14 +207,27 @@ export default function FinancePanel() {
 
       <Modal
         open={Boolean(closeTarget)} onClose={() => !closing && setCloseTarget(null)} size="sm"
-        title={`Closing Proyek ${closeTarget?.name || ''}`}
+        title={`Closing Proyek ${closeTarget ? cleanProjectName(closeTarget.code, closeTarget.name) : ''}`}
         description="Status proyek akan berubah menjadi DONE dan snapshot biaya akhir dikunci."
         footer={<><Button variant="ghost" onClick={() => setCloseTarget(null)} disabled={closing}>Batal</Button><Button type="submit" form="close-project-form" variant="danger" loading={closing}>Konfirmasi Closing (DONE)</Button></>}
       >
         <form id="close-project-form" onSubmit={handleCloseProject} style={{ display: 'grid', gap: 'var(--space-3, 12px)' }}>
-          <div style={{ fontSize: '0.875rem', color: 'var(--text-body)' }}>
-            Total biaya tercatat saat ini: <strong>{formatRpFull(closeTarget?.total_cost)}</strong>
-          </div>
+          {closeTarget && (() => {
+            const totalCost = Number(closeTarget.total_cost ?? (Number(closeTarget.material_cost || 0) + Number(closeTarget.labor_cost || 0) + Number(closeTarget.other_cost || 0)))
+            const margin = Number(closeTarget.gross_profit ?? (Number(closeTarget.contract_value || 0) - totalCost))
+            return (
+              <div style={{ background: 'var(--sand-soft)', border: '1px solid var(--danger-border)', borderRadius: 'var(--r-sm, 8px)', padding: 'var(--space-3, 12px)', display: 'grid', gap: '6px', fontSize: 'var(--text-sm, 0.8125rem)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}><span>Sales (Kontrak)</span><strong>{formatRpFull(closeTarget.contract_value || 0)}</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}><span>Total Biaya</span><strong>{formatRpFull(totalCost)}</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', paddingTop: '6px', borderTop: '1px solid var(--sand-border)' }}>
+                  <span>Gross Margin</span><strong style={{ color: margin < 0 ? 'var(--danger-ink)' : 'var(--text-main)' }}>{formatRpFull(margin)}</strong>
+                </div>
+                <div style={{ fontSize: 'var(--text-xs, 0.75rem)', color: 'var(--danger-ink)', fontWeight: 500 }}>
+                  Aksi ini permanen dari menu Finance: snapshot biaya &amp; status DONE dikunci.
+                </div>
+              </div>
+            )
+          })()}
           <FormField label="Catatan Closing (Opsional)" as="textarea" rows={2} value={closeNotes} onChange={(e) => { idemRef.current = makeIdemKey(); setCloseNotes(e.target.value) }} />
           {closeError && <div role="alert" style={{ color: 'var(--danger-ink)', fontSize: 'var(--text-sm, 0.8125rem)', fontWeight: 500 }}>{closeError}</div>}
         </form>

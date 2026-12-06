@@ -194,9 +194,21 @@ export default function UpahTotalanTab({
         footer={<><Button variant="ghost" onClick={() => setFinalizeTarget(null)} disabled={busy}>Batal</Button><Button type="submit" form="upah-fin-form" variant="primary" loading={busy}>Finalisasi</Button></>}
       >
         <form id="upah-fin-form" onSubmit={submitFinalize} style={{ display: 'grid', gap: 'var(--space-2)' }}>
-          <div className={styles.note}>
-            Hak bersih: <b>{fmtRp(finalizeTarget?.hakBersih)}</b> | Pembayaran aktual: <b>{fmtRp(finalizeTarget?.pembayaranAktual)}</b> | Saldo draf: <b>{fmtRp(finalizeTarget?.saldoAkhir)}</b>
-            {finalizeMeta.hasActiveAdj && ` | Penyesuaian aktif: ${fmtRp(finalizeMeta.priorAdj)} | Estimasi sisa akhir: ${fmtRp(finalizeMeta.projectedSaldo)}`}
+          <div style={{ background: 'var(--sand-soft)', border: '1px solid var(--sand-border)', borderRadius: 'var(--r-sm, 8px)', padding: 'var(--space-3, 12px)', fontSize: 'var(--text-xs, 0.75rem)', display: 'grid', gap: '4px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}><span>Nama Tukang</span><strong>{workerName}</strong></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}><span>Bruto (Total Upah)</span><strong>{fmtRp(finalizeTarget?.totalUpah)}</strong></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}><span>Potongan Kasbon</span><strong>{fmtRp(finalizeTarget?.kasbonDipotong)}</strong></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', paddingTop: '4px', borderTop: '1px solid var(--sand-border)' }}>
+              <span>Bersih (Hak Bersih)</span><strong>{fmtRp(finalizeTarget?.hakBersih)}</strong>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', color: 'var(--text-muted)' }}>
+              <span>Dibayar / Sisa Draf</span>
+              <span>{fmtRp(finalizeTarget?.pembayaranAktual)} / {fmtRp(finalizeMeta.hasActiveAdj ? finalizeMeta.projectedSaldo : finalizeTarget?.saldoAkhir)}</span>
+            </div>
+            {finalizeMeta.hasActiveAdj && <div style={{ color: 'var(--text-muted)' }}>Penyesuaian aktif: {fmtRp(finalizeMeta.priorAdj)}</div>}
+            <div style={{ color: 'var(--danger-ink)', fontWeight: 500, marginTop: '2px' }}>
+              Aksi ini permanen: pekerjaan &amp; kasbon terpilih dikunci dan upah dicatat ke Finance.
+            </div>
           </div>
           {(finalizeMeta.projectedSaldo !== 0 || finalizeMeta.hasActiveAdj) && (
             <FormField

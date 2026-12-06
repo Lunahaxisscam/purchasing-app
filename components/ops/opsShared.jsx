@@ -16,7 +16,7 @@ export function ItemPreviewCell({ row, showNotes = false }) {
   const listTip = row?.items_text || previews.map(fmtItem).join(', ')
   const tip = [listTip, showNotes && row?.notes ? `Catatan: ${row.notes}` : ''].filter(Boolean).join('\n')
   return (
-    <div title={tip || undefined} style={{ maxWidth: '250px', minWidth: 0 }}>
+    <div title={tip || undefined} style={{ maxWidth: 'min(100%, 260px)', minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', minWidth: 0 }}>
         <span style={ellipsis}>{first}</span>
         {extra > 0 && <span style={{ ...mutedXs, flexShrink: 0, fontWeight: 500 }}>+{extra} lainnya</span>}
@@ -57,13 +57,17 @@ export function makeSelectCol({ rowKey, groupKey, sel, disabledTitle, itemLabel 
       const checked = idSet.has(r[rowKey])
       const disabled = Boolean(sel.lockedGroup !== null && r[groupKey] !== sel.lockedGroup)
       return (
-        <input
-          type="checkbox" checked={checked} disabled={disabled}
-          aria-label={`Pilih ${itemLabel(r)}`}
+        <label
           title={disabled ? disabledTitle : 'Centang untuk diproses dalam 1 nota'}
-          onChange={() => sel.toggle(r)}
-          style={{ width: '16px', height: '16px', cursor: disabled ? 'not-allowed' : 'pointer' }}
-        />
+          style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: '28px', minHeight: '28px', cursor: disabled ? 'not-allowed' : 'pointer' }}
+        >
+          <input
+            type="checkbox" checked={checked} disabled={disabled}
+            aria-label={`Pilih ${itemLabel(r)}`}
+            onChange={() => sel.toggle(r)}
+            style={{ width: '18px', height: '18px', cursor: disabled ? 'not-allowed' : 'pointer' }}
+          />
+        </label>
       )
     }
   }

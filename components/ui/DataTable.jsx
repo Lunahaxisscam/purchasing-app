@@ -83,8 +83,9 @@ export function DataTable({
   const hasActiveFilter = Boolean(String(query || '').trim()) || (Boolean(currentFilter) && String(currentFilter).toLowerCase() !== 'all')
   const showToolbar = searchable || isSearchControlled || filters.length > 0 || Boolean(toolbarActions)
   const primaryCol = columns.find((c) => c.primary) || columns[0]
-  const statusCol = columns.find((c) => c !== primaryCol && (c.key === 'status' || c.slot === 'badge'))
-  const detailCols = columns.filter((c) => c !== primaryCol && c !== statusCol && !c.hideOnMobile)
+  const selectCol = columns.find((c) => c !== primaryCol && (c.key === '_select' || c.slot === 'select'))
+  const statusCol = columns.find((c) => c !== primaryCol && c !== selectCol && (c.key === 'status' || c.slot === 'badge'))
+  const detailCols = columns.filter((c) => c !== primaryCol && c !== selectCol && c !== statusCol && !c.hideOnMobile)
 
   const handleReset = () => { handleSearch(''); handleFilter('all'); onResetFilters?.() }
   const handleRowActivate = (event, row) => {
@@ -199,8 +200,9 @@ export function DataTable({
               return (
                 <li key={key} onClick={(e) => handleRowActivate(e, row)} className={cardCls}>
                   <div className={styles.mobileCardTop}>
+                    {selectCol && <div className={styles.mobileSelect}>{renderCell(selectCol, row, idx)}</div>}
                     <div className={styles.mobileCardPrimary}>{primaryCol ? renderCell(primaryCol, row, idx) : null}</div>
-                    {statusCol && <div>{renderCell(statusCol, row, idx)}</div>}
+                    {statusCol && <div className={styles.mobileStatus}>{renderCell(statusCol, row, idx)}</div>}
                   </div>
                   {detailCols.length > 0 && (
                     <div className={styles.mobileCardMeta}>

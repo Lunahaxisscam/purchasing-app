@@ -13,7 +13,7 @@ import SettingsPanel from '../components/admin/SettingsPanel'
 
 const ADMIN_MODULES = [
   { id: 'finance', label: 'Finance Keseluruhan', icon: 'finance', summary: 'Total Sales, Gross Margin proyek, Beban Operasional (Gaji, Beban WS, Operasional, Lainnya), dan Net Margin perusahaan.' },
-  { id: 'project_finance', label: 'Project Finance', icon: 'project_finance', summary: 'Keuangan per proyek: Sales (Kontrak), Biaya Material, Upah Tukang, Biaya Lain, Gross Margin, saldo awal, dan closing proyek.' },
+  { id: 'project_finance', label: 'Project Finance', icon: 'project_finance' },
   { id: 'upah_kasbon', label: 'Upah & Kasbon', icon: 'upah_kasbon', summary: 'Daftar tukang, pencatatan upah kotor, kasbon, potongan, dan saldo per tukang.' },
   { id: 'boq', label: 'BOQ', icon: 'list', summary: 'Daftar dan penyusunan Bill of Quantities dalam format ringkas Rp (000) serta ekspor PDF.' },
   { id: 'sales_invoice', label: 'Invoice Penjualan', icon: 'sales_invoice', summary: 'Invoice Noir & Kabineku: buat draf, terbitkan nomor, catat pembayaran, batal, dan unduh PDF.' },

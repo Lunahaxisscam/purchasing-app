@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, DataTable, FormField, Modal } from '../ui'
 import { apiFetch } from '../../lib/v2/clientAuth'
-import { cleanProjectName, codeSortValue, gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
+import { cleanProjectName, codeSortValue, formatProjectCode, gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import { formatRpFull } from '../../lib/format/currency'
 
 const EMPTY_FORM = { code: '', name: '', customer_id: '', contract_value: '0', notes: '' }
@@ -115,7 +115,10 @@ export default function ProjectsPanel({ projectTab = 'active', onProjectTabChang
   }, [rows, projectTab, search, customerMap])
 
   const columns = useMemo(() => ([
-    { key: 'code', label: 'No.', noWrap: true, sortable: true, sortValue: (r) => codeSortValue(r.code), render: (r) => r.code || '—' },
+    {
+      key: 'code', label: 'No.', width: '84px', noWrap: true, truncate: true, maxWidth: '84px', sortable: true,
+      title: (r) => r.code || '', sortValue: (r) => codeSortValue(r.code), render: (r) => formatProjectCode(r.code)
+    },
     {
       key: 'name', label: 'Proyek', primary: true, sortable: true,
       sortValue: (r) => cleanProjectName(r.code, r.name),
