@@ -5,7 +5,8 @@
     "dev": "next dev",
     "build": "next build",
     "smoke": "npm run build",
-    "start": "next start"
+    "start": "next start",
+    "backup:v2": "node scripts/backup-v2.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
