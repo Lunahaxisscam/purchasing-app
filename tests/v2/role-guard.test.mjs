@@ -651,6 +651,32 @@ test('POST /handovers replays a legacy draft envelope as 201 with its cached ite
   }
 })
 
+test('POST /handovers replays a failed legacy draft with its original HTTP error', async t => {
+  let cached
+  mockRouteDb(t, (url, init) => {
+    assert.equal(url.pathname, '/rest/v1/rpc/rpc_create_handover')
+    assert.equal(init.method, 'POST')
+    return Response.json(cached)
+  })
+  const body = { handover_ref: 'ST-old', project_id: adminId, recipient_name: 'Tukang',
+    items: [{ material_id: adminId, qty: 2, warehouse_unit_cost: 100 }] }
+  const conflict = { code: 'CONFLICT', message: 'Referensi serah terima sudah digunakan.' }
+  const invalid = { code: 'INVALID_REQUEST', message: 'Data serah terima tidak valid.' }
+  const notFound = { code: 'NOT_FOUND', message: 'Proyek tidak ditemukan.' }
+  for (const [result, status, error] of [
+    [{ ok: false, _replay_status: 409, error: conflict }, 409, conflict],
+    [{ status: 404, body: { ok: false, error: notFound } }, 404, notFound],
+    [{ ok: false, error: conflict }, 409, conflict],
+    [{ ok: false, error: invalid }, 400, invalid],
+  ]) {
+    cached = result
+    const res = await invokeProcurement('operator', 'POST', 'handovers', [], { body, key: 'legacy-failed' })
+    assertRejected(res, status, error.code)
+    assert.deepEqual(res.payload.error, error)
+    assertRequestId(res.payload)
+  }
+})
+
 test('POST /handovers replays a legacy confirmed header with its saved items', async t => {
   const id = 'd0000000-0000-4000-8000-000000000001'
   const header = { id, handover_ref: 'ST-old', confirmed_at: '2026-02-01T00:00:00Z', proof_path: 'proof.png' }
