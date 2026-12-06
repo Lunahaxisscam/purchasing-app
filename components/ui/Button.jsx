@@ -10,6 +10,7 @@ const VARIANT_CLASS = {
 }
 
 const SIZE_CLASS = {
+  xs: styles.sizeXs,
   sm: styles.sizeSm,
   md: styles.sizeMd,
   lg: styles.sizeLg
@@ -42,7 +43,7 @@ export const Button = React.forwardRef(function Button(
   },
   ref
 ) {
-  const iconSize = size === 'sm' ? 14 : 16
+  const iconSize = size === 'xs' ? 13 : (size === 'sm' ? 14 : 16)
   const classes = [
     styles.button,
     VARIANT_CLASS[variant] || styles.primary,

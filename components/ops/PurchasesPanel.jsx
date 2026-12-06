@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Badge, Button, Card, DataTable, FormField, Modal } from '../ui'
+import { Badge, Button, Card, DataTable, FormField, MaterialSelect, Modal, fetchAllMaterials } from '../ui'
 import { apiFetch, todayWib } from '../../lib/v2/clientAuth'
 import { formatRpFull } from '../../lib/format/currency'
 
@@ -45,16 +45,16 @@ export default function PurchasesPanel() {
 
   const loadData = useCallback(async () => {
     setLoading(true); setError('')
-    const [pRes, vRes, prjRes, mRes, reqRes] = await Promise.all([
+    const [pRes, vRes, prjRes, allMaterials, reqRes] = await Promise.all([
       apiFetch('/api/v2/purchases?limit=200'), apiFetch('/api/v2/vendors?limit=200'),
-      apiFetch('/api/v2/projects?status=ACTIVE&limit=200'), apiFetch('/api/v2/materials?limit=200'),
+      apiFetch('/api/v2/projects?status=ACTIVE&limit=200'), fetchAllMaterials(apiFetch),
       apiFetch('/api/v2/purchase-requests?limit=200')
     ])
     setLoading(false)
     if (!pRes.ok) { setError(pRes.error?.message || 'Gagal memuat daftar pembelian.'); return }
     setRows(listFrom(pRes))
     const openReqs = listFrom(reqRes).filter((r) => ['OPEN', 'PARTIAL'].includes(String(r.status || '').toUpperCase()))
-    setRefs({ vendors: listFrom(vRes), projects: listFrom(prjRes), materials: listFrom(mRes), requests: openReqs })
+    setRefs({ vendors: listFrom(vRes), projects: listFrom(prjRes), materials: allMaterials, requests: openReqs })
   }, [])
 
   useEffect(() => { loadData() }, [loadData])
@@ -194,7 +194,7 @@ export default function PurchasesPanel() {
           {prLoading && <div style={subStyle}>Memuat item dari Purchase Request...</div>}
           {form.items.map((it, idx) => (
             <div key={idx} style={{ ...gridStyle(120), alignItems: 'end' }}>
-              <FormField label="Material" as="select" required disabled={Boolean(form.purchase_request_id)} value={it.material_id} onChange={(e) => updateItem(idx, 'material_id', e.target.value)} options={[{ value: '', label: 'Pilih material...' }, ...refs.materials.map((m) => ({ value: m.id, label: `${m.name} (${m.unit})` }))]} />
+              <MaterialSelect label="Material" required disabled={Boolean(form.purchase_request_id)} materials={refs.materials} value={it.material_id} onChange={(val) => updateItem(idx, 'material_id', val)} />
               <FormField label="Qty" type="number" min="0.01" step="any" required value={it.qty} onChange={(e) => updateItem(idx, 'qty', e.target.value)} />
               <FormField label="Harga Satuan" type="number" min="0" step="any" required value={it.unit_price} onChange={(e) => updateItem(idx, 'unit_price', e.target.value)} />
               {form.items.length > 1 && <Button variant="ghost" size="sm" onClick={() => setForm((p) => ({ ...p, items: p.items.filter((_, i) => i !== idx) }))}>Hapus</Button>}

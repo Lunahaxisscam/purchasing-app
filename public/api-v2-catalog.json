@@ -44,6 +44,10 @@
     "stockMovementType": ["IN_PURCHASE", "OUT_HANDOVER", "ADJUSTMENT", "OPENING_BALANCE"],
     "wageType": ["BORONGAN", "HARIAN"],
     "kasbonEntryType": ["KASBON", "POTONGAN", "PELUNASAN"],
+    "upahProjectStatus": ["ON_GOING", "SELESAI"],
+    "upahAdjustmentStatus": ["ACTIVE", "CONSUMED", "REVERSED"],
+    "kasbonRecordType": ["KASBON", "PELUNASAN"],
+    "kasbonDeductionFilter": ["pending", "done", "reserved", "final", "repayment"],
     "boqStatus": ["DRAFT", "SENT", "APPROVED", "CANCELLED"],
     "invoiceBrand": ["NOIR", "KABINEKU"],
     "invoiceStatus": ["DRAFT", "TERBIT", "TERBAYAR", "BATAL"]
@@ -110,14 +114,38 @@
     ],
     "upah": [
       {"method":"GET","path":"/upah/workers","operationId":"listWorkers","filters":["full_name","is_active"],"order":["full_name ASC","id ASC"],"success":200},
-      {"method":"POST","path":"/upah/workers","operationId":"createWorker","required":["full_name"],"optional":["phone","is_active","notes"],"success":201},
+      {"method":"POST","path":"/upah/workers","operationId":"createWorker","required":["full_name"],"optional":["code","unit","phone","is_active","notes"],"success":201},
+      {"method":"PATCH","path":"/upah/workers/{id}","operationId":"updateWorker","optional":["full_name","code","unit","phone","is_active","notes"],"success":200},
+      {"method":"DELETE","path":"/upah/workers/{id}","operationId":"disableWorker","description":"Sets is_active=false; preserves history.","success":200},
       {"method":"GET","path":"/upah","operationId":"listWageEntries","filters":["project_id","worker_id"],"success":200},
-      {"method":"POST","path":"/upah","operationId":"createWageEntry","required":["project_id","worker_id","work_date","wage_type","amount"],"optional":["notes"],"success":201}
+      {"method":"POST","path":"/upah","operationId":"createWageEntry","required":["project_id","worker_id","work_date","wage_type","amount"],"optional":["notes"],"success":201},
+      {"method":"GET","path":"/upah/projects","operationId":"listUpahProjects","filters":["worker_id","status","arsip_manual"],"order":["sort_order ASC","id ASC"],"success":200},
+      {"method":"POST","path":"/upah/projects","operationId":"createUpahProject","required":["worker_id","project_name"],"optional":["project_id","status","arsip_manual","total_manual","sort_order"],"success":201},
+      {"method":"PATCH","path":"/upah/projects/{id}","operationId":"updateUpahProject","optional":["project_name","project_id","status","arsip_manual","total_manual","sort_order"],"success":200},
+      {"method":"DELETE","path":"/upah/projects/{id}","operationId":"deleteUpahProject","description":"Deletes unreserved project and its items.","success":200},
+      {"method":"GET","path":"/upah/items","operationId":"listUpahItems","filters":["upah_project_id","worker_id"],"order":["sort_order ASC","id ASC"],"success":200},
+      {"method":"POST","path":"/upah/items","operationId":"createUpahItem","required":["upah_project_id","pekerjaan","ukuran","harga_satuan"],"optional":["worker_id","satuan","nominal","catatan","sort_order"],"description":"Explicit nominal overrides the rounded product, including zero and negative values. Optional worker_id must match the project owner.","success":201},
+      {"method":"PATCH","path":"/upah/items/{id}","operationId":"updateUpahItem","optional":["pekerjaan","ukuran","harga_satuan","nominal","catatan","sort_order"],"success":200},
+      {"method":"DELETE","path":"/upah/items/{id}","operationId":"deleteUpahItem","success":200},
+      {"method":"GET","path":"/upah/totalan","operationId":"listUpahTotalan","filters":["worker_id","is_final"],"order":["tanggal DESC","seq DESC","id ASC"],"success":200},
+      {"method":"POST","path":"/upah/totalan","operationId":"createUpahTotalanDraft","required":["worker_id","tanggal"],"optional":["nomor","bayar_aktual","project_ids","kasbon_ids"],"description":"Selection arrays contain UUIDs; selecting rows reserves them until removed from the draft.","success":201},
+      {"method":"GET","path":"/upah/totalan/{id}","operationId":"getUpahTotalanSlip","description":"Returns header, projects, kasbon, penyesuaian, project_ids and kasbon_ids.","success":200},
+      {"method":"PATCH","path":"/upah/totalan/{id}","operationId":"updateUpahTotalanDraft","optional":["tanggal","nomor","bayar_aktual","project_ids","kasbon_ids"],"description":"Omitted selections stay unchanged; empty arrays clear them.","success":200},
+      {"method":"DELETE","path":"/upah/totalan/{id}","operationId":"deleteUpahTotalanDraft","success":200},
+      {"method":"POST","path":"/upah/totalan/{id}/finalize","operationId":"finalizeUpahTotalan","required":["project_ids"],"optional":["kasbon_ids","carry_reason"],"description":"Requires at least one project UUID and a carry_reason for a nonzero residual. The server adds the request hash.","success":201},
+      {"method":"GET","path":"/upah/penyesuaian","operationId":"listUpahAdjustments","filters":["worker_id","status"],"success":200},
+      {"method":"POST","path":"/upah/penyesuaian","operationId":"createUpahAdjustment","required":["source_totalan_id","tipe","nominal","alasan"],"optional":["action","worker_id","tanggal"],"description":"action defaults to create. Source must be a final totalan. Finalization consumes eligible active adjustments and carries the new residual atomically.","success":201},
+      {"method":"DELETE","path":"/upah/penyesuaian/{id}","operationId":"reverseUpahAdjustment","description":"Marks an ACTIVE adjustment REVERSED without deleting history.","success":200},
+      {"method":"GET","path":"/upah/summary","operationId":"getUpahRunningSummary","filters":["worker_id"],"requiredQuery":["worker_id"],"responseFields":["worker_id","worker_name","code","unit","upah_berjalan","kasbon_belum_terpotong","saldo_bersih","pekerjaan","penyesuaian","draft_settlement","project_count","kasbon_count","unallocated_balance","final_only_balance"],"success":200}
     ],
     "kasbon": [
       {"method":"GET","path":"/kasbon","operationId":"listKasbonEntries","filters":["project_id","worker_id","entry_type"],"success":200},
       {"method":"POST","path":"/kasbon","operationId":"recordKasbonEntry","required":["worker_id","entry_date","entry_type","amount"],"optional":["project_id","upah_entry_id","notes"],"success":201},
-      {"method":"GET","path":"/kasbon/balances","operationId":"listKasbonBalances","filters":["worker_id","open"],"order":["worker_id ASC"],"success":200}
+      {"method":"GET","path":"/kasbon/balances","operationId":"listKasbonBalances","filters":["worker_id","open"],"order":["worker_id ASC"],"itemFields":["worker_id","worker_name","code","unit","balance","unallocated_balance","final_only_balance"],"description":"balance preserves the original ledger; book balances are separate to avoid double-counting imported carry. unallocated_balance excludes draft and final allocations; final_only_balance excludes only final allocations.","success":200},
+      {"method":"GET","path":"/kasbon/records","operationId":"listKasbonRecords","filters":["worker_id","date_from","date_to","month","jenis","status"],"order":["tanggal DESC","sort_order ASC","id ASC"],"description":"month is YYYY-MM. pending=unallocated; done=draft or final; reserved=draft; final=final; repayment=PELUNASAN. monthly returns [{bulan,jumlah,total}] over all matching KASBON rows.","success":200},
+      {"method":"POST","path":"/kasbon/records","operationId":"createKasbonRecord","required":["worker_id","tanggal","jenis","uraian","nominal"],"optional":["metode","bukti","sort_order"],"success":201},
+      {"method":"PATCH","path":"/kasbon/records/{id}","operationId":"updateKasbonRecord","optional":["tanggal","jenis","uraian","nominal","metode","bukti","sort_order"],"description":"Reserved and final records cannot be edited. Posted ledger records allow metadata edits only (uraian, metode, bukti, sort_order).","success":200},
+      {"method":"DELETE","path":"/kasbon/records/{id}","operationId":"deleteKasbonRecord","description":"Only unreserved records without a posted ledger entry can be deleted.","success":200}
     ],
     "boqs": [
       {"method":"GET","path":"/boqs","operationId":"listBoqs","filters":["project_id","status"],"success":200},

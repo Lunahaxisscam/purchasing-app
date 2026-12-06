@@ -17,7 +17,7 @@ export default function FinancePanel() {
   const [entryModal, setEntryModal] = useState(null)
   const [entryForm, setEntryForm] = useState({
     project_id: '', cutoff_date: todayWib(), material_cost: '0', labor_cost: '0', other_cost: '0',
-    cost_date: todayWib(), amount: '', description: '', receipt_path: '', notes: ''
+    cost_category: 'MATERIAL', cost_date: todayWib(), amount: '', description: '', receipt_path: '', notes: ''
   })
   const [entryError, setEntryError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -47,7 +47,7 @@ export default function FinancePanel() {
     setEntryForm({
       project_id: project?.project_id || activeProjects[0]?.project_id || '',
       cutoff_date: todayWib(), material_cost: '0', labor_cost: '0', other_cost: '0',
-      cost_date: todayWib(), amount: '', description: '', receipt_path: '', notes: ''
+      cost_category: 'MATERIAL', cost_date: todayWib(), amount: '', description: '', receipt_path: '', notes: ''
     })
     setEntryModal(mode)
   }
@@ -60,6 +60,7 @@ export default function FinancePanel() {
     if (!pid) { setEntryError('Pilih proyek aktif terlebih dahulu.'); return }
     let url = `/api/v2/finance/projects/${pid}/extra-costs`
     let body = {
+      cost_category: entryForm.cost_category || 'MATERIAL',
       cost_date: entryForm.cost_date,
       amount: String(Number(entryForm.amount || 0)),
       description: entryForm.description.trim(),
@@ -143,7 +144,7 @@ export default function FinancePanel() {
 
       <Card
         title="Ringkasan Finance Per Proyek"
-        subtitle="Pantau biaya aktual, saldo awal cutoff, biaya tambahan, dan closing proyek (DONE)."
+        subtitle="Sales (Nilai Kontrak) — Upah Tukang (dari Upah & Kasbon) — Biaya Material & Lainnya (input Bakpau / manual Finance)."
         actions={(
           <>
             <Button variant="secondary" size="sm" leftIcon="plus" onClick={() => openEntry('opening')}>Opening Balance</Button>
@@ -195,6 +196,17 @@ export default function FinancePanel() {
             </>
           ) : (
             <>
+              <FormField
+                label="Kategori Biaya"
+                as="select"
+                required
+                value={entryForm.cost_category || 'MATERIAL'}
+                onChange={updateField('cost_category')}
+                options={[
+                  { value: 'MATERIAL', label: 'Biaya Material' },
+                  { value: 'OTHER', label: 'Biaya Lainnya' }
+                ]}
+              />
               <div style={gridStyle(160)}>
                 <FormField label="Tanggal Biaya" type="date" required value={entryForm.cost_date} onChange={updateField('cost_date')} />
                 <FormField label="Nominal (Rp)" type="number" min="1" required value={entryForm.amount} onChange={updateField('amount')} />

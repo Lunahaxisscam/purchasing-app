@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Badge, Button, Card, DataTable, FormField, Modal } from '../ui'
+import { Badge, Button, Card, DataTable, FormField, MaterialSelect, Modal, fetchAllMaterials } from '../ui'
 import { apiFetch } from '../../lib/v2/clientAuth'
 
 const makeIdemKey = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `hnd-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`)
@@ -31,15 +31,15 @@ export default function HandoversPanel() {
   const loadData = useCallback(async () => {
     setLoading(true)
     setError('')
-    const [hRes, pRes, mRes] = await Promise.all([
+    const [hRes, pRes, allMaterials] = await Promise.all([
       apiFetch('/api/v2/handovers?limit=200'),
       apiFetch('/api/v2/projects?status=ACTIVE&limit=200'),
-      apiFetch('/api/v2/materials?limit=200')
+      fetchAllMaterials(apiFetch)
     ])
     setLoading(false)
     if (!hRes.ok) { setError(hRes.error?.message || 'Gagal memuat daftar serah terima.'); return }
     setRows(listFrom(hRes))
-    setRefs({ projects: listFrom(pRes), materials: listFrom(mRes) })
+    setRefs({ projects: listFrom(pRes), materials: allMaterials })
   }, [])
 
   useEffect(() => { loadData() }, [loadData])
@@ -185,7 +185,7 @@ export default function HandoversPanel() {
           {form.items.map((it, idx) => (
             <div key={idx} style={{ ...gridStyle(120), alignItems: 'end' }}>
               <FormField label="Sumber" as="select" value={it.source} onChange={(e) => updateItem(idx, 'source', e.target.value)} options={[{ value: 'warehouse', label: 'Stok Gudang' }, { value: 'purchase', label: 'Pembelian Proyek' }]} />
-              <FormField label="Material" as="select" required value={it.material_id} onChange={(e) => updateItem(idx, 'material_id', e.target.value)} options={[{ value: '', label: 'Pilih material...' }, ...refs.materials.map((m) => ({ value: m.id, label: `${m.name} (${m.unit})` }))]} />
+              <MaterialSelect label="Material" required materials={refs.materials} value={it.material_id} onChange={(val) => updateItem(idx, 'material_id', val)} />
               <FormField label="Qty" type="number" min="0.01" step="any" required value={it.qty} onChange={(e) => updateItem(idx, 'qty', e.target.value)} />
               {it.source === 'purchase'
                 ? <FormField label="ID Item Pembelian" required value={it.project_purchase_item_id} onChange={(e) => updateItem(idx, 'project_purchase_item_id', e.target.value)} placeholder="UUID purchase_item" />

@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import { withApi, writeAuditLog } from '../../lib/v2/index.js'
 import { createUsersRoute } from '../../lib/v2/routes/users.js'
+import upah from '../../lib/v2/routes/upah.js'
+import kasbon from '../../lib/v2/routes/kasbon.js'
 
 const bakpauToken = 'fixture-bakpau-token'
 const bakpauHash = createHash('sha256').update(bakpauToken).digest('hex')
@@ -220,3 +222,62 @@ for (const [label, recordId] of [['missing', undefined], ['empty', ''], ['whites
     assert.equal(auditAccess, 0)
   })
 }
+
+test('native Upah and Kasbon routes enforce roles and pass only server-derived finalize credentials', async t => {
+  const env = { SUPABASE_URL: 'https://supabase.invalid', SUPABASE_SERVICE_ROLE_KEY: 'test-service-key' }
+  for (const [key, value] of Object.entries(env)) {
+    const previous = process.env[key]
+    process.env[key] = value
+    t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous })
+  }
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input)
+    assert.equal(url.origin, env.SUPABASE_URL)
+    if (url.pathname === '/auth/v1/user') {
+      const role = new Headers(init.headers).get('authorization').split('.')[1]
+      return Response.json({ id: role === 'admin' ? adminId : 'operator-fixture', aud: 'authenticated' })
+    }
+    if (url.pathname === '/rest/v1/profiles') {
+      const id = url.searchParams.get('id').slice(3)
+      return Response.json([{ id, role: id === adminId ? 'admin' : 'operator', full_name: 'Fixture', is_active: true }])
+    }
+    if (url.pathname === '/rest/v1/api_tokens') {
+      return Response.json(url.searchParams.get('token_hash') === `eq.${bakpauHash}`
+        ? [{ id: 'b0000000-0000-4000-8000-000000000001', name: 'Bakpau' }] : [])
+    }
+    assert.equal(url.pathname, '/rest/v1/rpc/rpc_finalize_upah_totalan')
+    calls.push(JSON.parse(init.body))
+    return Response.json({ is_final: true })
+  })
+  const invoke = async (role, method, module, segments, options = {}) => {
+    const res = { setHeader() {}, status(code) { this.status = code; return this }, json(payload) { this.payload = payload } }
+    await (module === 'upah' ? upah : kasbon)({ method, url: ['/api/v2', module, ...segments].join('/'),
+      headers: { ...headersFor(role), ...options.headers }, body: options.body }, res, segments)
+    return res
+  }
+  const detail = [adminId]
+  for (const [module, segments, methods] of [
+    ['upah', ['workers', ...detail], ['PATCH', 'DELETE']],
+    ...['projects', 'items', 'totalan', 'penyesuaian'].flatMap(name => [
+      ['upah', [name], ['GET', 'POST']],
+      ['upah', [name, ...detail], name === 'totalan' ? ['GET', 'PATCH', 'DELETE'] : name === 'penyesuaian' ? ['DELETE'] : ['PATCH', 'DELETE']],
+    ]),
+    ['upah', ['totalan', ...detail, 'finalize'], ['POST']], ['upah', ['summary'], ['GET']],
+    ['kasbon', ['balances'], ['GET']], ['kasbon', ['records'], ['GET', 'POST']], ['kasbon', ['records', ...detail], ['PATCH', 'DELETE']],
+  ]) for (const method of methods) assertRejected(await invoke('operator', method, module, segments), 403, 'FORBIDDEN')
+  const finalize = ['totalan', ...detail, 'finalize']
+  const body = { project_ids: [adminId], kasbon_ids: [], carry_reason: 'Sisa upah' }
+  assertRejected(await invoke('admin', 'POST', 'upah', finalize, { body }), 400, 'INVALID_IDEMPOTENCY_KEY')
+  assert.equal(calls.length, 0)
+  for (const role of ['admin', 'bakpau_full']) {
+    const entry = await invoke(role, 'POST', 'upah', finalize, { body, headers: { 'idempotency-key': `finalize-${role}` } })
+    assert.equal(entry.status, 201)
+    assert.equal(entry.payload.data.is_final, true)
+    const { p_payload: { request_hash, ...payload }, p_actor_type, p_request_key } = calls.at(-1)
+    assert.equal(p_actor_type, role === 'admin' ? 'human' : 'ai_agent')
+    assert.equal(p_request_key, `finalize-${role}`)
+    assert.match(request_hash, /^[a-f0-9]{64}$/)
+    assert.deepEqual(payload, { totalan_id: adminId, ...body })
+  }
+})

@@ -8,15 +8,25 @@ function resolveRowKey(row, idx, rowKey) {
 }
 
 function renderCell(col, row, idx) {
-  if (col.render) return col.render(row, idx)
-  const value = row?.[col.key]
-  return value === null || value === undefined || value === '' ? '—' : value
+  const raw = col.render ? col.render(row, idx) : row?.[col.key]
+  const empty = raw === null || raw === undefined || raw === ''
+  const value = empty ? '—' : raw
+  if (!col.truncate || empty) return value
+  const fallbackTip = typeof row?.[col.key] === 'string' || typeof row?.[col.key] === 'number' ? String(row[col.key]) : undefined
+  const tip = col.title ? col.title(row, idx) : (typeof value === 'string' || typeof value === 'number' ? String(value) : fallbackTip)
+  return (
+    <span className={styles.truncateText} style={col.maxWidth ? { '--cell-max-w': col.maxWidth } : undefined} title={tip}>
+      {value}
+    </span>
+  )
 }
 
-function alignClass(col) {
-  if (col.numeric || col.align === 'right') return styles.alignRight
-  if (col.align === 'center') return styles.alignCenter
-  return ''
+function colClass(col) {
+  return [
+    (col.numeric || col.align === 'right') ? styles.alignRight : '',
+    col.align === 'center' ? styles.alignCenter : '',
+    (col.nowrap || col.noWrap) ? styles.noWrap : ''
+  ].filter(Boolean).join(' ')
 }
 
 /**
@@ -76,37 +86,39 @@ export function DataTable({
     <div className={[styles.root, className].filter(Boolean).join(' ')}>
       {showToolbar && (
         <div className={styles.toolbar}>
-          {(searchable || isSearchControlled) && (
-            <div className={styles.searchWrap}>
-              <span className={styles.searchIcon} aria-hidden="true"><Icon name="search" size={16} /></span>
-              <input
-                type="search" className={styles.searchInput} value={query}
-                onChange={(e) => handleSearch(e.target.value)}
-                placeholder={searchPlaceholder} aria-label={searchPlaceholder}
-              />
-              {query && (
-                <button type="button" className={styles.searchClear} aria-label="Hapus pencarian" onClick={() => handleSearch('')}>
-                  <Icon name="close" size={14} />
-                </button>
-              )}
-            </div>
-          )}
-          {filters.length > 0 && (
-            <div className={styles.filterBar} role="group" aria-label="Filter data">
-              {filters.map((f) => {
-                const isActive = currentFilter === f.key
-                return (
-                  <button
-                    key={f.key} type="button" aria-pressed={isActive} onClick={() => handleFilter(f.key)}
-                    className={[styles.filterChip, isActive ? styles.filterChipActive : ''].filter(Boolean).join(' ')}
-                  >
-                    {isActive && <Icon name="check" size={12} strokeWidth={2.2} />}
-                    <span>{f.label}{typeof f.count === 'number' ? ` (${f.count})` : ''}</span>
+          <div className={styles.toolbarMain}>
+            {(searchable || isSearchControlled) && (
+              <div className={styles.searchWrap}>
+                <span className={styles.searchIcon} aria-hidden="true"><Icon name="search" size={16} /></span>
+                <input
+                  type="search" className={styles.searchInput} value={query}
+                  onChange={(e) => handleSearch(e.target.value)}
+                  placeholder={searchPlaceholder} aria-label={searchPlaceholder}
+                />
+                {query && (
+                  <button type="button" className={styles.searchClear} aria-label="Hapus pencarian" onClick={() => handleSearch('')}>
+                    <Icon name="close" size={14} />
                   </button>
-                )
-              })}
-            </div>
-          )}
+                )}
+              </div>
+            )}
+            {filters.length > 0 && (
+              <div className={styles.filterBar} role="group" aria-label="Filter data">
+                {filters.map((f) => {
+                  const isActive = currentFilter === f.key
+                  return (
+                    <button
+                      key={f.key} type="button" aria-pressed={isActive} onClick={() => handleFilter(f.key)}
+                      className={[styles.filterChip, isActive ? styles.filterChipActive : ''].filter(Boolean).join(' ')}
+                    >
+                      {isActive && <Icon name="check" size={12} strokeWidth={2.2} />}
+                      <span>{f.label}{typeof f.count === 'number' ? ` (${f.count})` : ''}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
           {toolbarActions && <div className={styles.toolbarRight}>{toolbarActions}</div>}
         </div>
       )}
@@ -134,11 +146,11 @@ export function DataTable({
               <thead>
                 <tr>
                   {columns.map((col) => (
-                    <th key={col.key} scope="col" style={col.width ? { width: col.width } : undefined} className={[styles.th, alignClass(col)].filter(Boolean).join(' ')}>
+                    <th key={col.key} scope="col" style={col.width ? { width: col.width } : undefined} className={[styles.th, colClass(col)].filter(Boolean).join(' ')}>
                       {col.label}
                     </th>
                   ))}
-                  {renderActions && <th scope="col" className={[styles.th, styles.alignRight].join(' ')}>Aksi</th>}
+                  {renderActions && <th scope="col" className={[styles.th, styles.alignRight, styles.actionsCol].join(' ')}>Aksi</th>}
                 </tr>
               </thead>
               <tbody>
@@ -148,10 +160,10 @@ export function DataTable({
                   return (
                     <tr key={key} onClick={(e) => handleRowActivate(e, row)} className={rowCls}>
                       {columns.map((col) => (
-                        <td key={col.key} className={[styles.td, alignClass(col)].filter(Boolean).join(' ')}>{renderCell(col, row, idx)}</td>
+                        <td key={col.key} className={[styles.td, colClass(col)].filter(Boolean).join(' ')}>{renderCell(col, row, idx)}</td>
                       ))}
                       {renderActions && (
-                        <td className={[styles.td, styles.alignRight].join(' ')}><div className={styles.rowActions}>{renderActions(row, idx)}</div></td>
+                        <td className={[styles.td, styles.alignRight, styles.actionsCol].join(' ')}><div className={styles.rowActions}>{renderActions(row, idx)}</div></td>
                       )}
                     </tr>
                   )
@@ -174,7 +186,7 @@ export function DataTable({
                   {detailCols.length > 0 && (
                     <div className={styles.mobileCardMeta}>
                       {detailCols.map((col) => (
-                        <div key={col.key} className={styles.mobileField}>
+                        <div key={col.key} className={[styles.mobileField, (col.truncate || col.mobileFull) ? styles.mobileFieldFull : ''].filter(Boolean).join(' ')}>
                           <span className={styles.mobileLabel}>{col.mobileLabel || col.label}</span>
                           <span className={[styles.mobileValue, col.numeric || col.align === 'right' ? styles.mobileValueRight : ''].filter(Boolean).join(' ')}>
                             {renderCell(col, row, idx)}

@@ -20,10 +20,12 @@
   transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
 }
 
+.sizeXs { min-height: 32px; padding: var(--space-1) var(--space-2); font-size: var(--text-xs); gap: var(--space-1); }
 .sizeSm { min-height: var(--control-h-sm); padding: var(--space-1) var(--space-3); font-size: var(--text-sm); }
 .sizeMd { min-height: var(--control-h-md); }
 .sizeLg { min-height: var(--touch-min); padding: var(--space-2) var(--space-5); }
 .iconOnly { padding: var(--space-2); min-width: var(--control-h-md); }
+.sizeXs.iconOnly { min-width: 32px; padding: var(--space-1); }
 .sizeSm.iconOnly { min-width: var(--control-h-sm); }
 .fullWidth { width: 100%; }
 
@@ -62,6 +64,7 @@
 .elevated { box-shadow: var(--shadow-float); }
 
 .cardPadSm { padding: var(--space-3); }
+.cardPadSm .cardHeader { margin-bottom: var(--space-3); }
 .cardPadMd { padding: var(--space-4); }
 .cardPadLg { padding: var(--space-6); }
 

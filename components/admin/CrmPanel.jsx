@@ -1,11 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Card, DataTable, FormField, Modal } from '../ui'
+import { Button, DataTable, FormField, Modal } from '../ui'
 import { apiFetch } from '../../lib/v2/clientAuth'
 
 const EMPTY_FORM = { name: '', contact_name: '', phone: '', email: '', address: '', notes: '' }
 const makeIdemKey = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `crm-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`)
 const listFrom = (res) => (res.ok ? (Array.isArray(res.data?.items) ? res.data.items : (Array.isArray(res.data) ? res.data : [])) : [])
 const gridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 'var(--space-3, 12px)' }
+const stackStyle = { display: 'grid', gap: '2px', minWidth: 0 }
+const primaryTextStyle = { fontWeight: 600, lineHeight: 1.3 }
+const subTextStyle = { fontSize: 'var(--text-xs, 0.75rem)', color: 'var(--text-muted)', lineHeight: 1.25 }
+const phoneTextStyle = { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', lineHeight: 1.3 }
+const emailTextStyle = { ...subTextStyle, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '220px' }
+const countMetaStyle = { fontSize: 'var(--text-xs, 0.75rem)', color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }
 
 export default function CrmPanel() {
   const [rows, setRows] = useState([])
@@ -90,38 +96,47 @@ export default function CrmPanel() {
     {
       key: 'name', label: 'Customer', primary: true,
       render: (r) => (
-        <div>
-          <div style={{ fontWeight: 600 }}>{r.name}</div>
-          {r.contact_name && <div style={{ fontSize: 'var(--text-xs, 0.75rem)', color: 'var(--text-muted)' }}>PIC: {r.contact_name}</div>}
+        <div style={stackStyle}>
+          <span style={primaryTextStyle}>{r.name}</span>
+          {r.contact_name && <span style={subTextStyle}>PIC: {r.contact_name}</span>}
         </div>
       )
     },
     {
-      key: 'phone', label: 'Kontak',
+      key: 'phone', label: 'Kontak', noWrap: true,
       render: (r) => (
-        <div>
-          <div>{r.phone || '—'}</div>
-          {r.email && <div style={{ fontSize: 'var(--text-xs, 0.75rem)', color: 'var(--text-muted)' }}>{r.email}</div>}
+        <div style={stackStyle}>
+          <span style={phoneTextStyle}>{r.phone || '—'}</span>
+          {r.email && <span style={emailTextStyle} title={r.email}>{r.email}</span>}
         </div>
       )
     },
-    { key: 'address', label: 'Alamat', render: (r) => r.address || '—' }
+    {
+      key: 'address', label: 'Alamat', truncate: true, maxWidth: '320px',
+      render: (r) => r.address || ''
+    }
   ]), [])
 
+  const countLabel = rows.length === visibleRows.length
+    ? `${rows.length} customer`
+    : `${visibleRows.length} / ${rows.length} customer`
+
   return (
-    <Card
-      title="Daftar Customer CRM"
-      subtitle="Master data pelanggan yang terhubung dengan proyek dan invoice penjualan."
-      actions={<Button variant="primary" size="sm" leftIcon="plus" onClick={openCreate}>Tambah Customer</Button>}
-    >
+    <>
       <DataTable
         ariaLabel="Tabel customer CRM" columns={columns} rows={visibleRows} loading={loading} error={error} onRetry={loadCustomers}
         searchable searchValue={search} onSearchChange={setSearch} searchPlaceholder="Cari nama, PIC, telepon, alamat..."
         onResetFilters={() => setSearch('')} emptyMessage="Belum ada customer terdaftar."
+        toolbarActions={(
+          <>
+            {!loading && <span style={countMetaStyle}>{countLabel}</span>}
+            <Button variant="primary" size="sm" leftIcon="plus" onClick={openCreate}>Tambah Customer</Button>
+          </>
+        )}
         renderActions={(r) => (
           <>
-            <Button variant="secondary" size="sm" onClick={() => openEdit(r)}>Edit</Button>
-            <Button variant="danger" size="sm" onClick={() => { idemRef.current = makeIdemKey(); setDeleteError(''); setDeleteTarget(r) }}>Nonaktifkan</Button>
+            <Button variant="secondary" size="xs" onClick={() => openEdit(r)}>Edit</Button>
+            <Button variant="danger" size="xs" onClick={() => { idemRef.current = makeIdemKey(); setDeleteError(''); setDeleteTarget(r) }}>Nonaktifkan</Button>
           </>
         )}
       />
@@ -155,6 +170,6 @@ export default function CrmPanel() {
           {deleteError && <div role="alert" style={{ color: 'var(--danger-ink)', fontWeight: 500 }}>{deleteError}</div>}
         </div>
       </Modal>
-    </Card>
+    </>
   )
 }

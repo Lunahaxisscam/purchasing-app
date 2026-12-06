@@ -1,15 +1,31 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Badge, Button, Card, DataTable, FormField } from '../ui'
-import { apiFetch, getAccessToken } from '../../lib/v2/clientAuth'
+import { Badge, Button, Card, DataTable } from '../ui'
+import { apiFetch, getAccessToken, todayWib } from '../../lib/v2/clientAuth'
 import { formatRpThousands } from '../../lib/format/currency'
+import { effectivePrice, normalizeItem, num } from './boq/boqCalc'
+import { blankItem, buildTemplateChoiceSeed, masterProjectReff, sampleBoqItems, standardNoteSeed } from './boq/boqSeeds'
+import BoqEditor from './boq/BoqEditor'
+import styles from './boq/boq.module.css'
 
 const makeIdemKey = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `boq-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`)
 const listFrom = (res) => (res.ok ? (Array.isArray(res.data?.items) ? res.data.items : (Array.isArray(res.data) ? res.data : [])) : [])
-const gridStyle = (minW = 130) => ({ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${minW}px), 1fr))`, gap: 'var(--space-2, 8px)' })
-const emptyItem = () => ({ description: '', unit: 'm2', qty: '1', unit_price: '0' })
 
-function initialForm() {
-  return { id: null, boq_ref: `BOQ-${Date.now().toString().slice(-6)}`, project_id: '', title: '', notes: '', items: [emptyItem()] }
+function nextBoqRef(rows) {
+  let max = 0
+  for (const r of rows) {
+    const m = String(r.boq_ref || '').match(/(\d+)\s*$/)
+    if (m) max = Math.max(max, parseInt(m[1], 10))
+  }
+  return `BOQ-${String(max + 1).padStart(3, '0')}`
+}
+
+function defaultMeta(ref = 'BOQ-001') {
+  return {
+    boqReff: ref, projectReffNo: '', revisionNumber: 'REV00', projectName: 'New project',
+    clientName: '', projectLocation: '', estimateDate: todayWib(), marginMode: 'markup',
+    marginRate: 20, discountType: 'percent', adjustmentEnabled: true,
+    taxEnabled: true, taxRate: 11, showAdjustmentPdf: true,
+  }
 }
 
 function boqTotal(row) {
@@ -25,9 +41,18 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [projectSearch, setProjectSearch] = useState('')
-  const [form, setForm] = useState(initialForm)
+  const [listNotice, setListNotice] = useState('')
+  const [boqId, setBoqId] = useState(null)
+  const [projectId, setProjectId] = useState(null)
+  const [status, setStatus] = useState('DRAFT')
+  const [meta, setMeta] = useState(() => defaultMeta())
+  const [items, setItems] = useState(() => [normalizeItem(blankItem())])
+  const [selectedTemplate, setSelectedTemplate] = useState('Preliminary')
+  const [templateChoices, setTemplateChoices] = useState(buildTemplateChoiceSeed)
+  const [noteOptions, setNoteOptions] = useState(() => standardNoteSeed.slice())
+  const [activeNotes, setActiveNotes] = useState([])
   const [formError, setFormError] = useState('')
+  const [toastMsg, setToastMsg] = useState('')
   const [saving, setSaving] = useState(false)
   const [busyId, setBusyId] = useState(null)
   const idemRef = useRef(makeIdemKey())
@@ -44,150 +69,157 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
   }, [])
 
   useEffect(() => { loadData() }, [loadData])
+  useEffect(() => { idemRef.current = makeIdemKey() }, [meta, items, status, projectId, activeNotes, selectedTemplate])
 
   const projectMap = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects])
 
-  const pickerProjects = useMemo(() => {
-    const q = projectSearch.trim().toLowerCase()
-    return projects.filter((p) => {
-      const label = `${p.code || ''} ${p.name || ''}`.toLowerCase()
-      if (q) return label.includes(q)
-      return p.status !== 'DONE' || p.id === form.project_id
-    })
-  }, [projects, projectSearch, form.project_id])
-
-  const updateForm = (k, v) => { idemRef.current = makeIdemKey(); setForm((p) => ({ ...p, [k]: v })) }
-  const updateItem = (idx, k, v) => {
+  function startNew() {
+    setBoqId(null); setProjectId(null); setStatus('DRAFT')
+    setMeta(defaultMeta(nextBoqRef(rows)))
+    setItems([normalizeItem(blankItem())])
+    setSelectedTemplate('Preliminary'); setTemplateChoices(buildTemplateChoiceSeed())
+    setNoteOptions(standardNoteSeed.slice()); setActiveNotes([])
+    setFormError(''); setToastMsg(''); setListNotice('')
     idemRef.current = makeIdemKey()
-    setForm((p) => ({ ...p, items: p.items.map((it, i) => (i === idx ? { ...it, [k]: v } : it)) }))
+    switchTab('form')
   }
 
-  const startNew = () => { setForm(initialForm()); setProjectSearch(''); setFormError(''); idemRef.current = makeIdemKey(); switchTab('form') }
-
-  async function startEdit(r) {
-    setBusyId(r.id); setError(''); setFormError(''); idemRef.current = makeIdemKey()
+  async function openBoq(r) {
+    setBusyId(r.id); setError(''); setFormError(''); setToastMsg(''); idemRef.current = makeIdemKey()
     const res = await apiFetch(`/api/v2/boqs/${r.id}`)
     setBusyId(null)
     if (!res.ok) { setError(res.error?.message || 'Gagal memuat detail BOQ.'); return }
     const d = res.data || r
-    const rawItems = (Array.isArray(d.boq_items) ? d.boq_items : (Array.isArray(d.items) ? d.items : []))
-      .slice().sort((a, b) => Number(a.position || 0) - Number(b.position || 0))
-    setForm({
-      id: d.id, boq_ref: d.boq_ref || '', project_id: d.project_id || '', title: d.title || '', notes: d.notes || '',
-      items: rawItems.length
-        ? rawItems.map((it) => ({ description: it.description || '', unit: it.unit || 'm2', qty: String(it.qty ?? 1), unit_price: String(it.unit_price ?? 0) }))
-        : [emptyItem()]
+    const m = d.metadata || {}
+    const prj = projectMap.get(d.project_id) || d.project
+    const rawItems = Array.isArray(d.boq_items) && d.boq_items.length
+      ? d.boq_items.slice().sort((a, b) => Number(a.position || 0) - Number(b.position || 0)).map((it, idx) => {
+          const fallbackMeta = Array.isArray(m.items) ? m.items[idx] : null
+          return normalizeItem({ ...(fallbackMeta || {}), ...it, metadata: { ...(fallbackMeta || {}), ...(it.metadata || {}) } })
+        })
+      : (Array.isArray(m.items) ? m.items.map(normalizeItem) : [normalizeItem(blankItem())])
+    setBoqId(d.id)
+    setProjectId(d.project_id || null)
+    setStatus(d.status || 'DRAFT')
+    setMeta({
+      ...defaultMeta(d.boq_ref || m.boqReff),
+      ...m,
+      boqReff: d.boq_ref || m.boqReff || '',
+      projectName: m.projectName || d.title || '',
+      projectReffNo: m.projectReffNo || masterProjectReff(prj),
     })
-    setProjectSearch(''); switchTab('form')
+    setItems(rawItems)
+    setSelectedTemplate(m.selectedTemplate || 'Preliminary')
+    if (m.templateChoices) setTemplateChoices(m.templateChoices)
+    setNoteOptions(Array.isArray(m.noteOptions) && m.noteOptions.length ? m.noteOptions : standardNoteSeed.slice())
+    setActiveNotes(Array.isArray(m.activeNotes) ? m.activeNotes : (d.notes ? String(d.notes).split(/\r?\n/).filter(Boolean) : []))
+    switchTab('form')
   }
 
-  async function handleSave(e) {
-    e.preventDefault()
-    if (!form.title.trim() || (!form.id && (!form.boq_ref.trim() || !form.project_id))) {
-      setFormError('Referensi, proyek aktif, dan judul BOQ wajib diisi.'); return
+  async function saveBoq(keepOpen = false) {
+    if (!meta.boqReff.trim()) { setFormError('BOQ Ref. wajib diisi.'); return null }
+    if (!boqId && !projectId) { setFormError('Pilih Master Project aktif pada kolom Project Ref.'); return null }
+    const valid = items.filter((it) => it.item.trim() && num(it.qty) > 0)
+    if (!valid.length) { setFormError('Minimal 1 item pekerjaan dengan Vol > 0 wajib diisi.'); return null }
+    setSaving(true); setFormError(''); setToastMsg('')
+    const fullMeta = { ...meta, selectedTemplate, templateChoices, noteOptions, activeNotes, items }
+    const body = {
+      ...(boqId ? {} : { boq_ref: meta.boqReff.trim(), project_id: projectId }),
+      title: meta.projectName.trim() || meta.boqReff.trim(),
+      status,
+      notes: activeNotes.join('\n') || null,
+      metadata: fullMeta,
+      items: valid.map((it) => ({
+        description: it.item.trim(),
+        unit: it.unit.trim() || 'unit',
+        qty: String(num(it.qty)),
+        unit_price: String(Math.round(effectivePrice(it) * 1000)),
+        metadata: { area: it.area, specs: it.specs, breakdown: it.breakdown, manualItem: it.manualItem, choiceId: it.choiceId || null },
+      })),
     }
-    const items = form.items.filter((it) => it.description.trim() && Number(it.qty) > 0)
-    if (!items.length) { setFormError('Minimal 1 item pekerjaan dengan qty > 0 wajib diisi.'); return }
-    setSaving(true); setFormError('')
-    const payload = {
-      ...(form.id ? {} : { boq_ref: form.boq_ref.trim(), project_id: form.project_id }),
-      title: form.title.trim(), notes: form.notes.trim() || null,
-      items: items.map((it) => ({ description: it.description.trim(), unit: it.unit.trim() || 'unit', qty: String(Number(it.qty)), unit_price: String(Number(it.unit_price || 0)) }))
-    }
-    const res = await apiFetch(form.id ? `/api/v2/boqs/${form.id}` : '/api/v2/boqs', {
-      method: form.id ? 'PATCH' : 'POST', idempotencyKey: idemRef.current, body: payload
+    const res = await apiFetch(boqId ? `/api/v2/boqs/${boqId}` : '/api/v2/boqs', {
+      method: boqId ? 'PATCH' : 'POST', idempotencyKey: idemRef.current, body,
     })
     setSaving(false)
-    if (!res.ok) { setFormError(res.error?.message || 'Gagal menyimpan BOQ.'); return }
-    switchTab('list'); await loadData()
+    if (!res.ok) { setFormError(res.error?.message || 'Gagal menyimpan BOQ.'); return null }
+    const saved = res.data || {}
+    if (!boqId && saved.id) setBoqId(saved.id)
+    await loadData()
+    if (!keepOpen) {
+      setListNotice(`${meta.boqReff.trim()} tersimpan. Dokumen sudah masuk daftar.`)
+      switchTab('list')
+    } else {
+      setToastMsg(`${meta.boqReff.trim()} tersimpan.`)
+    }
+    return saved.id || boqId
   }
 
-  async function handleDownloadPdf(row) {
-    setBusyId(row.id); setError('')
+  async function downloadPdfById(id, refName) {
+    setBusyId(id); setError(''); setFormError('')
     try {
       const token = await getAccessToken()
-      const res = await fetch(`/api/v2/boqs/${row.id}/pdf`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      const res = await fetch(`/api/v2/boqs/${id}/pdf`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
       if (!res.ok) throw new Error('Unduh PDF BOQ belum tersedia.')
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
-      const a = document.createElement('a'); a.href = url; a.download = `${row.boq_ref || 'BOQ'}.pdf`; a.click()
+      const a = document.createElement('a'); a.href = url; a.download = `${refName || 'BOQ'}.pdf`; a.click()
       URL.revokeObjectURL(url)
     } catch (err) {
-      setError(err?.message || 'Gagal mengunduh PDF BOQ.')
+      if (tab === 'form') setFormError(err?.message || 'Gagal mengunduh PDF BOQ.')
+      else setError(err?.message || 'Gagal mengunduh PDF BOQ.')
     } finally {
       setBusyId(null)
     }
   }
 
+  async function handleEditorExportPdf() {
+    let targetId = boqId
+    if (!targetId) targetId = await saveBoq(true)
+    if (targetId) await downloadPdfById(targetId, meta.boqReff)
+  }
+
   const columns = useMemo(() => ([
-    { key: 'boq_ref', label: 'No. BOQ', primary: true, render: (r) => <div><div style={{ fontWeight: 600 }}>{r.boq_ref}</div><div style={{ fontSize: 'var(--text-xs, 0.75rem)', color: 'var(--text-muted)' }}>{r.title}</div></div> },
+    { key: 'boq_ref', label: 'No. BOQ', primary: true, render: (r) => <div><div style={{ fontWeight: 600 }}>{r.boq_ref}</div><div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>{r.title}{r.metadata?.revisionNumber ? ` - ${r.metadata.revisionNumber}` : ''}</div></div> },
     { key: 'project_id', label: 'Proyek', render: (r) => { const p = r.project || projectMap.get(r.project_id); return p ? (p.code ? `[${p.code}] ${p.name}` : p.name) : '—' } },
     { key: 'total', label: 'Total Rp (000)', numeric: true, render: (r) => formatRpThousands(boqTotal(r)) },
-    { key: 'status', label: 'Status', render: (r) => <Badge status={r.status || 'DRAFT'} /> }
+    { key: 'status', label: 'Status', render: (r) => <Badge status={r.status || 'DRAFT'} /> },
   ]), [projectMap])
 
-  const draftTotal = form.items.reduce((s, it) => s + Number(it.qty || 0) * Number(it.unit_price || 0), 0)
-
   return (
-    <div style={{ display: 'grid', gap: 'var(--space-4, 16px)' }}>
-      <div role="tablist" aria-label="Mode BOQ" style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2, 8px)' }}>
+    <div style={{ display: 'grid', gap: 'var(--space-3)' }}>
+      <div role="tablist" aria-label="Mode BOQ" style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
         <Button role="tab" aria-selected={tab === 'list'} variant={tab === 'list' ? 'primary' : 'secondary'} size="sm" onClick={() => switchTab('list')}>List BOQ ({rows.length})</Button>
-        <Button role="tab" aria-selected={tab === 'form'} variant={tab === 'form' ? 'primary' : 'secondary'} size="sm" onClick={startNew}>Buat / Edit BOQ</Button>
+        <Button role="tab" aria-selected={tab === 'form'} variant={tab === 'form' ? 'primary' : 'secondary'} size="sm" onClick={startNew}>Buat BOQ Baru</Button>
       </div>
 
       {tab === 'list' ? (
-        <Card title="Daftar BOQ" subtitle="Nilai ringkasan ditampilkan dalam Rp (000) sesuai standar estimator." actions={<Button variant="primary" size="sm" leftIcon="plus" onClick={startNew}>Buat BOQ</Button>}>
+        <Card title="Daftar BOQ" subtitle="Nilai ringkasan ditampilkan dalam Rp (000) sesuai standar estimator." actions={<Button variant="primary" size="sm" leftIcon="plus" onClick={startNew}>Buat BOQ Baru</Button>}>
+          {listNotice && <div className={styles.notice} role="status" style={{ marginBottom: 'var(--space-3)' }}>{listNotice}</div>}
           <DataTable
             ariaLabel="Tabel BOQ" columns={columns} rows={rows} loading={loading} error={error} onRetry={loadData} searchable
             emptyMessage="Belum ada dokumen BOQ."
             renderActions={(r) => (
               <>
-                {String(r.status || '').toUpperCase() === 'DRAFT' && (
-                  <Button variant="secondary" size="sm" loading={busyId === r.id} onClick={() => startEdit(r)}>Edit</Button>
-                )}
-                <Button variant="ghost" size="sm" loading={busyId === r.id} onClick={() => handleDownloadPdf(r)}>Unduh PDF</Button>
+                <Button variant="secondary" size="xs" loading={busyId === r.id} onClick={() => openBoq(r)}>Buka</Button>
+                <Button variant="ghost" size="xs" loading={busyId === r.id} onClick={() => downloadPdfById(r.id, r.boq_ref)}>Export PDF</Button>
               </>
             )}
           />
         </Card>
       ) : (
-        <Card title={form.id ? `Edit BOQ: ${form.boq_ref}` : 'Buat BOQ Baru'} subtitle="Header proyek ringkas; proyek DONE disembunyikan default dan tampil nonaktif jika dicari." actions={<Badge status="DRAFT" label={`Estimasi: ${formatRpThousands(draftTotal)} rb`} />}>
-          <form onSubmit={handleSave} style={{ display: 'grid', gap: 'var(--space-3, 12px)' }}>
-            <div style={gridStyle(160)}>
-              <FormField label="No. BOQ" required disabled={Boolean(form.id)} value={form.boq_ref} onChange={(e) => updateForm('boq_ref', e.target.value)} />
-              <FormField label="Judul BOQ" required value={form.title} onChange={(e) => updateForm('title', e.target.value)} placeholder="Contoh: Pekerjaan Interior Ruang Utama" />
-            </div>
-            <div style={gridStyle(180)}>
-              <FormField label="Cari Proyek" value={projectSearch} onChange={(e) => setProjectSearch(e.target.value)} placeholder="Ketik kode/nama untuk cek proyek Selesai..." />
-              <FormField
-                label="Proyek" as="select" required disabled={Boolean(form.id)} value={form.project_id} onChange={(e) => updateForm('project_id', e.target.value)}
-                options={[
-                  { value: '', label: 'Pilih proyek aktif...' },
-                  ...pickerProjects.map((p) => ({
-                    value: p.id, disabled: p.status === 'DONE' && p.id !== form.project_id,
-                    label: `${p.code ? `[${p.code}] ` : ''}${p.name}${p.status === 'DONE' ? ' (Selesai)' : ''}`
-                  }))
-                ]}
-              />
-            </div>
-            {form.items.map((it, idx) => (
-              <div key={idx} style={{ ...gridStyle(110), alignItems: 'end' }}>
-                <FormField label="Uraian Pekerjaan" required value={it.description} onChange={(e) => updateItem(idx, 'description', e.target.value)} />
-                <FormField label="Satuan" required value={it.unit} onChange={(e) => updateItem(idx, 'unit', e.target.value)} />
-                <FormField label="Qty" type="number" min="0.01" step="any" required value={it.qty} onChange={(e) => updateItem(idx, 'qty', e.target.value)} />
-                <FormField label="Harga Satuan (Rp)" type="number" min="0" step="any" required value={it.unit_price} onChange={(e) => updateItem(idx, 'unit_price', e.target.value)} />
-                {form.items.length > 1 && <Button variant="ghost" size="sm" onClick={() => setForm((p) => ({ ...p, items: p.items.filter((_, i) => i !== idx) }))}>Hapus</Button>}
-              </div>
-            ))}
-            <div><Button variant="secondary" size="sm" leftIcon="plus" onClick={() => setForm((p) => ({ ...p, items: [...p.items, emptyItem()] }))}>Tambah Item</Button></div>
-            <FormField label="Catatan" as="textarea" rows={2} value={form.notes} onChange={(e) => updateForm('notes', e.target.value)} />
-            {formError && <div role="alert" style={{ color: 'var(--danger-ink)', fontSize: 'var(--text-sm, 0.8125rem)', fontWeight: 500 }}>{formError}</div>}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-2, 8px)' }}>
-              <Button variant="ghost" onClick={() => switchTab('list')} disabled={saving}>Kembali</Button>
-              <Button type="submit" variant="primary" loading={saving}>Simpan BOQ</Button>
-            </div>
-          </form>
-        </Card>
+        <BoqEditor
+          boqId={boqId} meta={meta} setMeta={setMeta} projectId={projectId}
+          items={items} setItems={setItems} status={status} setStatus={setStatus}
+          selectedTemplate={selectedTemplate} setSelectedTemplate={setSelectedTemplate}
+          templateChoices={templateChoices} noteOptions={noteOptions} setNoteOptions={setNoteOptions}
+          activeNotes={activeNotes} setActiveNotes={setActiveNotes} projects={projects}
+          saving={saving} busyPdf={busyId === boqId && Boolean(boqId)} errorMsg={formError} toastMsg={toastMsg}
+          onSave={() => saveBoq(false)} onExportPdf={handleEditorExportPdf} onBackToList={() => switchTab('list')}
+          onPickProject={(p) => { setProjectId(p.id); setMeta((m) => ({ ...m, projectReffNo: masterProjectReff(p), projectName: p.name || m.projectName })); setToastMsg(`Terhubung ke Master ${p.code || ''} - ${p.name}`) }}
+          onClearProject={() => { setProjectId(null); setMeta((m) => ({ ...m, projectReffNo: '' })) }}
+          onSample={() => { setSelectedTemplate('Plain'); setActiveNotes(standardNoteSeed.slice(2, 5)); setItems(sampleBoqItems().map(normalizeItem)); setToastMsg('Contoh data BOQ dimuat.') }}
+          onReset={() => { setItems([normalizeItem(blankItem())]); setActiveNotes([]); setToastMsg('Rincian BOQ dikosongkan.') }}
+        />
       )}
     </div>
   )
