@@ -7,17 +7,21 @@
     "operator": {"modules": ["projects", "vendors", "materials", "purchase-requests", "purchases", "handovers"], "projectMethods": ["GET", "POST", "PATCH"], "projectWritesRequireStatus": "ACTIVE"},
     "tokenManagement": ["admin"],
     "userManagement": ["admin"],
+    "adminHealth": ["admin", "bakpau"],
     "human": {"header": "Authorization", "format": "Bearer <session-access-token>", "auditActorType": "human"},
     "bakpau": {"header": "x-bakpau-token", "format": "<token>", "bearerAlternative": "Bearer <token>", "scope": "full_access", "maxActiveTokens": 1, "auditActorType": "ai_agent"},
     "multipleCredentials": "AMBIGUOUS_CREDENTIALS"
   },
   "headers": {
     "Content-Type": {"jsonBody": "application/json"},
+    "X-Request-Id": {"response": true, "format": "UUID", "matches": "request_id"},
+    "Retry-After": {"responseStatus": 429, "unit": "seconds"},
     "Idempotency-Key": {"requiredFor": ["POST", "PATCH", "DELETE"], "maxLength": 255, "scope": ["actor_type", "actor_id"], "fingerprint": ["method", "path", "sorted_query", "canonical_body"], "conflictCode": "IDEMPOTENCY_CONFLICT"}
   },
   "responses": {
-    "success": {"ok": true, "data": "operation result", "error": null},
-    "failure": {"ok": false, "data": null, "error": {"code": "STABLE_CODE", "message": "human-readable text"}},
+    "success": {"ok": true, "data": "operation result", "error": null, "request_id": "UUID"},
+    "failure": {"ok": false, "data": null, "error": {"code": "STABLE_CODE", "message": "human-readable text"}, "request_id": "UUID"},
+    "optionalErrorDetails": {"path": "error.details", "status": [400, 422], "items": {"field": "field name", "issue": "human-readable validation issue"}},
     "list": {"dataKeys": ["items", "next_cursor"], "query": ["limit", "cursor"], "defaultLimit": 50, "maxLimit": 200, "terminalCursor": null, "order": ["created_at DESC", "id DESC"]},
     "binarySuccess": {"mediaType": "application/pdf", "contentDisposition": "attachment"},
     "httpStatus": {
@@ -26,13 +30,13 @@
       "401": ["AUTH_REQUIRED", "INVALID_TOKEN", "INVALID_SESSION"], "403": ["FORBIDDEN", "PROFILE_FORBIDDEN"],
       "404": ["NOT_FOUND"], "405": ["METHOD_NOT_ALLOWED"],
       "409": ["CONFLICT", "INVALID_STATE", "IDEMPOTENCY_CONFLICT", "IDEMPOTENCY_IN_PROGRESS", "REQUEST_IN_PROGRESS"],
-      "415": ["UNSUPPORTED_MEDIA_TYPE"], "422": ["VALIDATION_FAILED"],
+      "413": ["BODY_TOO_LARGE"], "415": ["UNSUPPORTED_MEDIA_TYPE"], "422": ["VALIDATION_FAILED"],
       "429": ["RATE_LIMITED"], "500": ["INTERNAL_ERROR"], "503": ["UNAVAILABLE"]
     }
   },
   "types": {"id": "UUID", "date": "YYYY-MM-DD", "timestamp": "ISO 8601 with timezone", "money": "decimal string in IDR", "quantity": "decimal string in the material or work unit"},
   "core": [
-    {"method":"GET","path":"/health","operationId":"getHealth","authRequired":false,"success":200,"response":{"ok":true,"service":"purchasing-v2"}},
+    {"method":"GET","path":"/health","operationId":"getHealth","authRequired":false,"success":200,"response":{"service":"purchasing-v2"}},
     {"method":"GET","path":"/me","operationId":"getCurrentActor","authRequired":true,"success":200,"responseFields":["actorType","actorId","actorLabel","role"]},
     {"method":"GET","path":"/catalog","operationId":"getApiCatalog","authRequired":true,"success":200,"response":"this catalog plus moduleStatus"}
   ],
@@ -54,6 +58,9 @@
     "invoiceStatus": ["DRAFT", "TERBIT", "TERBAYAR", "BATAL"]
   },
   "modules": {
+    "admin": [
+      {"method":"GET","path":"/admin/health","operationId":"getAdminHealth","access":"adminHealth","description":"Read-only check of data invariants.","success":200}
+    ],
     "projects": [
       {"method":"GET","path":"/projects","operationId":"listProjects","filters":["status","customer_id","code","search"],"success":200},
       {"method":"POST","path":"/projects","operationId":"createProject","required":["code","name"],"optional":["customer_id","contract_value","notes"],"success":201},
@@ -211,7 +218,8 @@
     "invoiceTransitions": {"DRAFT": ["TERBIT", "BATAL"], "TERBIT": ["TERBAYAR", "BATAL"], "TERBAYAR": [], "BATAL": []},
     "invoiceInstallment": {"required": ["label", "amount"], "optional": ["due_date"]},
     "userManagement": {"humanAdminOnly":true,"passwordMinLength":6,"selfDeactivationAllowed":false,"selfDemotionAllowed":false},
-    "idempotencyReplay": {"sameRequest": "original HTTP status and body", "secretRedactedOnReplay": ["issueApiToken","rotateApiToken"]},
+    "idempotencyReplay": {"sameRequest": "original HTTP status, data and error; fresh request_id", "secretRedactedOnReplay": ["issueApiToken","rotateApiToken"]},
+    "writeRateLimit": {"scope": ["actor_type", "actor_id"], "methods": ["POST", "PATCH", "DELETE"], "windowSeconds": 60, "defaultLimit": 60, "limitEnv": "V2_WRITE_RATE_LIMIT", "disabledValue": 0, "storage": "in-memory per server instance", "status": 429, "code": "RATE_LIMITED"},
     "audit": {"writes": true, "includesActorAndRecord": true, "redactCredentials": true}
   }
 }

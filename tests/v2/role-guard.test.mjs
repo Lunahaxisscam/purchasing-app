@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { Readable } from 'node:stream'
 import { test } from 'node:test'
 import pg from 'pg'
-import { authenticate, withApi, writeAuditLog } from '../../lib/v2/index.js'
+import { ApiError, authenticate, withApi, writeAuditLog } from '../../lib/v2/index.js'
 import { createUsersRoute } from '../../lib/v2/routes/users.js'
 import upah from '../../lib/v2/routes/upah.js'
 import kasbon from '../../lib/v2/routes/kasbon.js'
@@ -10,6 +11,7 @@ import finance from '../../lib/v2/routes/finance.js'
 import purchaseRequests from '../../lib/v2/routes/purchaseRequests.js'
 import purchases from '../../lib/v2/routes/purchases.js'
 import handovers from '../../lib/v2/routes/handovers.js'
+import api from '../../pages/api/v2/[...route].js'
 
 const bakpauToken = 'fixture-bakpau-token'
 const bakpauHash = createHash('sha256').update(bakpauToken).digest('hex')
@@ -53,6 +55,39 @@ function authDb(role, tokenHash = bakpauHash) {
   }
 }
 
+function responseFixture() {
+  return {
+    headers: new Map(),
+    setHeader(key, value) { this.headers.set(key.toLowerCase(), value) },
+    status(code) { this.statusCode = code; return this },
+    json(payload) { this.payload = payload; return this },
+  }
+}
+
+function assertRequestId(payload, headers) {
+  assert.match(payload.request_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  if (headers) assert.equal(headers.get('x-request-id'), payload.request_id)
+}
+
+function assertReplay(replay, original) {
+  const { request_id: replayId, ...replayBody } = replay.payload
+  const { request_id: originalId, ...originalBody } = original.payload
+  assertRequestId(replay.payload)
+  assertRequestId(original.payload)
+  assert.notEqual(replayId, originalId)
+  assert.deepEqual(replayBody, originalBody)
+}
+
+async function dispatch(path, { method = 'GET', role, stream } = {}) {
+  const req = Object.assign(stream ?? {}, {
+    method, url: `/api/v2/${path}`, query: { route: path.split('/') },
+    headers: { ...headersFor(role), ...(stream && { 'content-type': 'application/json' }) },
+  })
+  const res = responseFixture()
+  await api(req, res)
+  return { status: res.statusCode, payload: res.payload, headers: res.headers }
+}
+
 async function request(route, role, options, operation, { method = 'GET', headers, body } = {}) {
   const db = authDb(role)
   const calls = []
@@ -60,13 +95,9 @@ async function request(route, role, options, operation, { method = 'GET', header
     calls.push(context)
     return operation ? operation(context) : { reached: true }
   })
-  const res = {
-    setHeader() {},
-    status(code) { this.statusCode = code; return this },
-    json(payload) { this.payload = payload; return this },
-  }
+  const res = responseFixture()
   await handler({ method, url: `/api/v2/${route}`, headers: { ...headersFor(role), ...headers }, body }, res)
-  return { status: res.statusCode, payload: res.payload, calls }
+  return { status: res.statusCode, payload: res.payload, headers: res.headers, calls }
 }
 
 function assertRejected(result, status, code) {
@@ -74,15 +105,77 @@ function assertRejected(result, status, code) {
   assert.equal(result.payload.ok, false)
   assert.equal(result.payload.data, null)
   assert.equal(result.payload.error?.code, code)
+  assertRequestId(result.payload, result.headers)
 }
 
 function assertReached(result, role) {
   assert.equal(result.status, 200)
-  assert.deepEqual(result.payload, { ok: true, data: { reached: true }, error: null })
+  assertRequestId(result.payload, result.headers)
+  const { request_id, ...body } = result.payload
+  assert.deepEqual(body, { ok: true, data: { reached: true }, error: null })
   assert.equal(result.calls.length, 1)
   assert.equal(result.calls[0].actor.role, role)
   assert.equal(result.calls[0].actor.actorType, role === 'bakpau_full' ? 'ai_agent' : 'human')
 }
+
+test('dispatcher generates fresh request IDs for public success and routing errors', async () => {
+  const health = await dispatch('health')
+  assert.equal(health.status, 200)
+  assert.deepEqual(health.payload.data, { service: 'purchasing-v2' })
+  assertRequestId(health.payload, health.headers)
+  const results = [await dispatch('missing'), await dispatch('boqs/missing/extra'), await dispatch('health', { method: 'POST' })]
+  assertRejected(results[0], 404, 'NOT_FOUND')
+  assertRejected(results[1], 404, 'NOT_FOUND')
+  assertRejected(results[2], 405, 'METHOD_NOT_ALLOWED')
+  assert.equal(new Set([health, ...results].map(result => result.payload.request_id)).size, 4)
+})
+
+test('validation details are optional and 5xx logs use the response request ID', async t => {
+  const details = [{ field: 'qty', issue: 'Harus positif.' }]
+  const invalid = await request('fixture', 'admin', {}, () => {
+    throw new ApiError(422, 'VALIDATION_FAILED', 'Validasi gagal.', details)
+  })
+  assertRejected(invalid, 422, 'VALIDATION_FAILED')
+  assert.deepEqual(invalid.payload.error, { code: 'VALIDATION_FAILED', message: 'Validasi gagal.', details })
+  const log = t.mock.method(console, 'error', () => {})
+  const unavailable = await request('fixture', 'admin', {}, () => { throw new Error('private diagnostic') })
+  assertRejected(unavailable, 500, 'INTERNAL_ERROR')
+  assert.equal(Object.hasOwn(unavailable.payload.error, 'details'), false)
+  assert.deepEqual(log.mock.calls.map(call => call.arguments), [
+    [`[api/v2] request_id=${unavailable.payload.request_id} status=500 code=INTERNAL_ERROR`],
+  ])
+})
+
+test('write quota follows a sliding window per actor across endpoints and methods', async t => {
+  const previous = process.env.V2_WRITE_RATE_LIMIT
+  t.after(() => {
+    if (previous === undefined) delete process.env.V2_WRITE_RATE_LIMIT
+    else process.env.V2_WRITE_RATE_LIMIT = previous
+  })
+  process.env.V2_WRITE_RATE_LIMIT = '2'
+  const start = Date.now() - 120_000
+  let now = start
+  t.mock.method(Date, 'now', () => now)
+
+  const write = (role, method, route = 'purchases') => request(route, role, {}, undefined, { method })
+  assertReached(await write('admin', 'POST'), 'admin')
+  now += 1_500
+  assertReached(await write('admin', 'PATCH', 'projects'), 'admin')
+  const limited = await write('admin', 'DELETE', 'vendors')
+  assertRejected(limited, 429, 'RATE_LIMITED')
+  assert.equal(limited.headers.get('retry-after'), '59')
+  assert.equal(limited.calls.length, 0)
+  assertReached(await write('admin', 'GET'), 'admin')
+  assertReached(await write('operator', 'DELETE'), 'operator')
+  assertReached(await write('bakpau_full', 'DELETE'), 'bakpau_full')
+  now = start + 60_000
+  assertReached(await write('admin', 'DELETE'), 'admin')
+  const stillLimited = await write('admin', 'POST')
+  assertRejected(stillLimited, 429, 'RATE_LIMITED')
+  assert.equal(stillLimited.headers.get('retry-after'), '2')
+  process.env.V2_WRITE_RATE_LIMIT = '0'
+  assertReached(await write('admin', 'POST'), 'admin')
+})
 
 for (const [label, token, authStatus, registered, rejection] of [
   ['legacy dotted token', 'aaa.bbb.ccc', null, true, null],
@@ -285,6 +378,17 @@ function mockRouteDb(t, handleBusinessRequest) {
   })
 }
 
+test('malformed or oversized JSON receives a correlated error from the dispatcher', async t => {
+  mockRouteDb(t, () => assert.fail('Invalid body must not reach business storage'))
+  const post = content => dispatch('boqs', {
+    role: 'admin', method: 'POST', stream: Readable.from([Buffer.from(content)]),
+  })
+  const malformed = await post('{')
+  assertRejected(malformed, 400, 'INVALID_JSON')
+  assert.deepEqual(malformed.payload.error.details, [{ field: 'body', issue: 'JSON tidak valid.' }])
+  assertRejected(await post(' '.repeat(1024 * 1024 + 1)), 413, 'BODY_TOO_LARGE')
+})
+
 test('native Upah and Kasbon routes enforce roles and pass only server-derived finalize credentials', async t => {
   const calls = []
   mockRouteDb(t, (url, init) => {
@@ -406,6 +510,27 @@ function mockProcurementSql(t, query) {
   return t.mock.method(pg.Pool.prototype, 'connect', async () => ({ query, release() {} }))
 }
 
+test('GET /admin/health permits Admin and Bakpau but not Operator', async t => {
+  mockRouteDb(t, () => assert.fail('Admin health uses the read-only SQL transaction'))
+  const statements = []
+  const connect = mockProcurementSql(t, async sql => {
+    statements.push(sql.trim())
+    return { rows: [] }
+  })
+  assertRejected(await dispatch('admin/health', { role: 'operator' }), 403, 'FORBIDDEN')
+  assert.equal(connect.mock.callCount(), 0)
+  for (const role of ['admin', 'bakpau_full']) {
+    const result = await dispatch('admin/health', { role })
+    assert.equal(result.status, 200)
+    assert.equal(result.payload.error, null)
+    assert.equal(result.payload.data.ok, true)
+    assertRequestId(result.payload, result.headers)
+    assert.match(statements[2], /^SET TRANSACTION .*READ ONLY$/)
+    assert.equal(statements.at(-1), 'COMMIT')
+    statements.length = 0
+  }
+})
+
 test('pending-items queues return one page per query for operators, admins and Bakpau', async t => {
   mockRouteDb(t, () => assert.fail('Queue rows must not require extra REST calls'))
   const material = { material_id: adminId, material_name: 'Multipleks', unit: 'lembar' }
@@ -512,7 +637,7 @@ test('auto_confirm records the verified actor, replays success and rolls back in
     assert.deepEqual(audits.at(-1), [type, id, label, 'create', 'handovers'])
     const retried = await create(role, options, key)
     assert.equal(retried.status, 201)
-    assert.deepEqual(retried.payload, first.payload)
+    assertReplay(retried, first)
     assertRejected(await create(role, { ...options, proof_path: 'different.png' }, key), 409, 'IDEMPOTENCY_CONFLICT')
   }
   assert.equal(confirmations.length, 3)
@@ -697,7 +822,7 @@ test('first final upah project link delegates posting and replay to the atomic R
   assert.equal(linked.payload.data.upah_entry_id, upahEntryId)
   const replay = await invoke('admin', 'PATCH', detail, { project_id: projectId }, 'link')
   assert.equal(replay.status, 200)
-  assert.deepEqual(replay.payload, linked.payload)
+  assertReplay(replay, linked)
   assertRejected(await invoke('admin', 'PATCH', detail, { project_id: otherProjectId }, 'link'), 409, 'IDEMPOTENCY_CONFLICT')
   for (const [body, key] of [[{ total_manual: '1' }, 'amount'], [{ project_name: 'Lain' }, 'name'],
     [{ project_id: null, total_manual: '1' }, 'mixed'], [{ project_id: otherProjectId }, 'relink'],
@@ -720,5 +845,5 @@ test('first final upah project link delegates posting and replay to the atomic R
   reservation = 'final'
   const priorLedgerReplay = await invoke('admin', 'PATCH', detail, { project_id: projectId }, 'ordinary-link')
   assert.equal(priorLedgerReplay.status, 200)
-  assert.deepEqual(priorLedgerReplay.payload, ordinary.payload)
+  assertReplay(priorLedgerReplay, ordinary)
 })

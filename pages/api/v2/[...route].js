@@ -1,8 +1,12 @@
-import { withApi } from '../../../lib/v2/index.js'
+import { createRequire } from 'node:module'
+import { apiResponseBody, startApiRequest, withApi } from '../../../lib/v2/index.js'
 import { getModuleRoute, moduleStatus } from '../../../lib/v2/routes/registry.js'
-import catalog from '../../../public/api-v2-catalog.json'
+
+export const config = { api: { bodyParser: false } }
 
 const getOnly = { methods: ['GET'] }
+const require = createRequire(import.meta.url)
+const catalog = require('../../../public/api-v2-catalog.json')
 const catalogData = { ...catalog, moduleStatus }
 const me = withApi(getOnly, ({ actor }) => actor)
 const readCatalog = withApi(getOnly, () => catalogData)
@@ -22,12 +26,12 @@ function health(req, res) {
     res.setHeader('Allow', 'GET')
     return fail(res, 405, 'METHOD_NOT_ALLOWED', 'Metode tidak diizinkan.')
   }
-  return sendJson(res, 200, { ok: true, service: 'purchasing-v2' })
+  return sendJson(res, 200, { ok: true, data: { service: 'purchasing-v2' }, error: null })
 }
 
 const coreRoutes = new Map([['health', health], ['me', me], ['catalog', readCatalog]])
 
-export default function handler(req, res) {
+function dispatchRoute(req, res) {
   const route = req.query?.route
   if (!Array.isArray(route) || !route.length) {
     return fail(res, 404, 'NOT_FOUND', 'Route API tidak ditemukan.')
@@ -41,4 +45,19 @@ export default function handler(req, res) {
   if (dispatch === undefined) return fail(res, 404, 'NOT_FOUND', 'Route API tidak ditemukan.')
   if (dispatch === null) return fail(res, 501, 'NOT_IMPLEMENTED', 'Modul API belum tersedia.')
   return dispatch(req, res, segments)
+}
+
+export default async function handler(req, res) {
+  const requestId = startApiRequest(req, res)
+  const json = res.json
+  // Also cover public health and dispatcher/module errors that bypass withApi.
+  res.json = function (body) {
+    return json.call(this, body.request_id === requestId ? body : apiResponseBody(requestId, this.statusCode, body))
+  }
+  try {
+    return await dispatchRoute(req, res)
+  } catch (error) {
+    if (res.headersSent) throw error
+    return fail(res, 500, 'INTERNAL_ERROR', 'Terjadi kesalahan internal.')
+  }
 }
