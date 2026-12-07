@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Badge, Button, Card, DataTable, FormField, Modal } from '../ui'
+import { Badge, Button, Card, DataTable } from '../ui'
 import { apiFetch, getAccessToken, todayWib } from '../../lib/v2/clientAuth'
-import { gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
+import { listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import { formatRpFull, formatRpThousands } from '../../lib/format/currency'
 import { InvoiceCancelModal, InvoicePayModal } from './InvoiceModals'
-
-const emptyItem = () => ({ description: '', qty: '1', unit_price: '0' })
+import InvoiceFormModal from './InvoiceFormModal'
 
 function computePaid(row) {
   if (Array.isArray(row?.sales_invoice_payments)) {
@@ -27,13 +26,13 @@ function computeRemaining(row) {
 
 export default function InvoicesPanel() {
   const [rows, setRows] = useState([])
-  const [refs, setRefs] = useState({ customers: [], projects: [] })
+  const [refs, setRefs] = useState({ customers: [], projects: [], boqs: [] })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [brandFilter, setBrandFilter] = useState('all')
   const [draftOpen, setDraftOpen] = useState(false)
-  const [form, setForm] = useState({ id: null, brand: 'NOIR', customer_id: '', project_id: '', due_date: '', notes: '', items: [emptyItem()] })
-  const [formError, setFormError] = useState('')
+  const [draftBrand, setDraftBrand] = useState('NOIR')
+  const [editDraft, setEditDraft] = useState(null)
   const [saving, setSaving] = useState(false)
   const [payTarget, setPayTarget] = useState(null)
   const [payForm, setPayForm] = useState({ amount: '', paid_at: todayWib(), payment_ref: '', proof_path: '', notes: '' })
@@ -46,34 +45,29 @@ export default function InvoicesPanel() {
 
   const loadData = useCallback(async () => {
     setLoading(true); setError('')
-    const [iRes, cRes, pRes] = await Promise.all([apiFetch('/api/v2/invoices?limit=200'), apiFetch('/api/v2/customers?limit=200'), apiFetch('/api/v2/projects?limit=200')])
+    const [iRes, cRes, pRes, bRes] = await Promise.all([
+      apiFetch('/api/v2/invoices?limit=200'),
+      apiFetch('/api/v2/customers?limit=200'),
+      apiFetch('/api/v2/projects?limit=200'),
+      apiFetch('/api/v2/boqs?limit=200'),
+    ])
     setLoading(false)
-    if (!iRes.ok && iRes.status !== 501) setError(iRes.error?.message || 'Gagal memuat daftar invoice.')
-    setRows(listFrom(iRes)); setRefs({ customers: listFrom(cRes), projects: listFrom(pRes) })
+    if (!iRes.ok) setError(iRes.error?.message || 'Gagal memuat daftar invoice.')
+    setRows(listFrom(iRes))
+    setRefs({ customers: listFrom(cRes), projects: listFrom(pRes), boqs: listFrom(bRes) })
   }, [])
 
   useEffect(() => { loadData() }, [loadData])
 
   const customerMap = useMemo(() => new Map(refs.customers.map((c) => [c.id, c.name])), [refs.customers])
-  const openCreate = (brand) => {
-    idemRef.current = makeIdemKey(); setFormError('')
-    setForm({ id: null, brand, customer_id: refs.customers[0]?.id || '', project_id: '', due_date: '', notes: '', items: [emptyItem()] })
-    setDraftOpen(true)
-  }
+  const openCreate = (brand) => { setDraftBrand(brand); setEditDraft(null); setDraftOpen(true) }
 
   async function openEdit(r) {
-    setBusyId(r.id); setError(''); setFormError(''); idemRef.current = makeIdemKey()
+    setBusyId(r.id); setError('')
     const res = await apiFetch(`/api/v2/invoices/${r.id}`)
     setBusyId(null)
     if (!res.ok) { setError(res.error?.message || 'Gagal memuat detail draf invoice.'); return }
-    const d = res.data || r
-    const rawItems = Array.isArray(d.sales_invoice_items) ? d.sales_invoice_items : (Array.isArray(d.items) ? d.items : [])
-    setForm({
-      id: d.id, brand: d.brand || r.brand || 'NOIR', customer_id: d.customer_id || '', project_id: d.project_id || '',
-      due_date: d.due_date ? String(d.due_date).slice(0, 10) : '', notes: d.metadata?.notes ?? d.notes ?? '',
-      items: rawItems.length ? rawItems.map((it) => ({ description: it.description || '', qty: String(it.qty ?? 1), unit_price: String(it.unit_price ?? 0) })) : [emptyItem()]
-    })
-    setDraftOpen(true)
+    setEditDraft(res.data || r); setDraftOpen(true)
   }
 
   async function openPay(r) {
@@ -99,29 +93,7 @@ export default function InvoicesPanel() {
     setPayForm({ amount: !detailFailed && remaining > 0 ? String(remaining) : '', paid_at: todayWib(), payment_ref: '', proof_path: '', notes: '' })
   }
   const closePay = () => { paySeqRef.current += 1; setBusyId(null); setPayTarget(null); setPayError('') }
-
-  const updateForm = (k, v) => { idemRef.current = makeIdemKey(); setForm((p) => ({ ...p, [k]: v })) }
-  const updateItem = (idx, k, v) => { idemRef.current = makeIdemKey(); setForm((p) => ({ ...p, items: p.items.map((it, i) => (i === idx ? { ...it, [k]: v } : it)) })) }
   const updatePay = (k) => (e) => { idemRef.current = makeIdemKey(); setPayForm((p) => ({ ...p, [k]: e.target.value })) }
-
-  async function handleSaveDraft(e) {
-    e.preventDefault()
-    if (!form.customer_id) { setFormError('Customer wajib dipilih.'); return }
-    const items = form.items.filter((it) => it.description.trim() && Number(it.qty) > 0)
-    if (!items.length) { setFormError('Tambahkan minimal 1 item invoice.'); return }
-    setSaving(true); setFormError('')
-    const body = {
-      ...(form.id ? {} : { brand: form.brand }), customer_id: form.customer_id, project_id: form.project_id || null,
-      due_date: form.due_date || null, notes: form.notes.trim() || null,
-      items: items.map((it) => ({ description: it.description.trim(), qty: String(Number(it.qty)), unit_price: String(Number(it.unit_price || 0)) }))
-    }
-    const res = await apiFetch(form.id ? `/api/v2/invoices/${form.id}` : '/api/v2/invoices', {
-      method: form.id ? 'PATCH' : 'POST', idempotencyKey: idemRef.current, body
-    })
-    setSaving(false)
-    if (!res.ok) { setFormError(res.error?.message || 'Gagal menyimpan draf invoice.'); return }
-    setDraftOpen(false); await loadData()
-  }
 
   async function runAction(id, action, body = {}, idempotencyKey = null) {
     setBusyId(id); setError('')
@@ -173,7 +145,6 @@ export default function InvoicesPanel() {
   }
 
   const visibleRows = useMemo(() => rows.filter((r) => brandFilter === 'all' || r.brand === brandFilter), [rows, brandFilter])
-  const draftTotal = form.items.reduce((s, it) => s + Number(it.qty || 0) * Number(it.unit_price || 0), 0)
 
   const columns = useMemo(() => ([
     { key: 'invoice_number', label: 'No. Invoice', primary: true, render: (r) => <div><div style={{ fontWeight: 600 }}>{r.invoice_number || 'DRAF'}</div><div style={{ fontSize: 'var(--text-xs, 0.75rem)', color: 'var(--text-muted)' }}>{r.brand} - {customerMap.get(r.customer_id) || 'Customer'}</div></div> },
@@ -205,32 +176,12 @@ export default function InvoicesPanel() {
         }}
       />
 
-      <Modal open={draftOpen} onClose={() => !saving && setDraftOpen(false)} size="lg" title={form.id ? `Edit Draf ${form.brand}` : `Buat Draf Invoice ${form.brand}`} footer={<><Button variant="ghost" onClick={() => setDraftOpen(false)} disabled={saving}>Tutup</Button><Button type="submit" form="inv-draft-form" variant="primary" loading={saving}>Simpan Draf</Button></>}>
-        <form id="inv-draft-form" onSubmit={handleSaveDraft} style={{ display: 'grid', gap: 'var(--space-3, 12px)' }}>
-          <div style={gridStyle(160, 'var(--space-2, 8px)')}>
-            <FormField label="Customer" as="select" required value={form.customer_id} onChange={(e) => updateForm('customer_id', e.target.value)} options={[{ value: '', label: 'Pilih customer...' }, ...refs.customers.map((c) => ({ value: c.id, label: c.name }))]} />
-            <FormField label="Proyek (Opsional)" as="select" value={form.project_id} onChange={(e) => updateForm('project_id', e.target.value)} options={[{ value: '', label: 'Tanpa proyek' }, ...refs.projects.map((p) => ({ value: p.id, label: p.code ? `[${p.code}] ${p.name}` : p.name }))]} />
-            <FormField label="Jatuh Tempo" type="date" value={form.due_date} onChange={(e) => updateForm('due_date', e.target.value)} />
-          </div>
-          {form.items.map((it, idx) => (
-            <div key={idx} style={{ ...gridStyle(120, 'var(--space-2, 8px)'), alignItems: 'end' }}>
-              <FormField label="Deskripsi" required value={it.description} onChange={(e) => updateItem(idx, 'description', e.target.value)} />
-              <FormField label="Qty" type="number" min="0.01" step="any" required value={it.qty} onChange={(e) => updateItem(idx, 'qty', e.target.value)} />
-              <FormField label="Harga Satuan" type="number" min="0" step="any" required value={it.unit_price} onChange={(e) => updateItem(idx, 'unit_price', e.target.value)} />
-              {form.items.length > 1 && <Button variant="ghost" size="sm" onClick={() => setForm((p) => ({ ...p, items: p.items.filter((_, i) => i !== idx) }))}>Hapus</Button>}
-            </div>
-          ))}
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-2, 8px)' }}>
-            <Button variant="secondary" size="sm" leftIcon="plus" onClick={() => setForm((p) => ({ ...p, items: [...p.items, emptyItem()] }))}>Tambah Item</Button>
-            <div style={{ textAlign: 'right', fontSize: '0.875rem' }}>
-              {form.brand === 'NOIR' && <div style={{ color: 'var(--text-muted)' }}>Ringkasan Rp (000): <strong>{formatRpThousands(draftTotal)}</strong></div>}
-              <div>Jumlah yang harus dibayar: <strong>{formatRpFull(draftTotal)}</strong></div>
-            </div>
-          </div>
-          <FormField label="Catatan" as="textarea" rows={2} value={form.notes} onChange={(e) => updateForm('notes', e.target.value)} />
-          {formError && <div role="alert" style={{ color: 'var(--danger-ink)', fontSize: 'var(--text-sm, 0.8125rem)', fontWeight: 500 }}>{formError}</div>}
-        </form>
-      </Modal>
+      <InvoiceFormModal
+        open={draftOpen} initialBrand={draftBrand} editDraft={editDraft}
+        boqs={refs.boqs} customers={refs.customers} projects={refs.projects}
+        onClose={() => setDraftOpen(false)}
+        onSaved={async () => { setDraftOpen(false); await loadData() }}
+      />
 
       <InvoicePayModal
         target={payTarget} saving={saving} form={payForm} error={payError}

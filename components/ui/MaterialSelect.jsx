@@ -1,7 +1,9 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { fetchAllPages } from '../../lib/v2/clientAuth'
+import { fetchMaterialsResult } from '../../lib/v2/clientAuth'
 import styles from './MaterialSelect.module.css'
 import { Icon } from './icons'
+
+export { fetchMaterialsResult }
 
 export const MATERIAL_CATEGORIES = [
   'Plywood & Board', 'HPL & Edging', 'WPC & Panel', 'Hardware & Fitting',
@@ -13,15 +15,6 @@ export function normalizeMaterialCategory(raw) {
   const clean = String(raw || '').trim()
   if (!clean) return 'Others'
   return STANDARD_CAT_MAP.get(clean.toLowerCase()) || 'Others'
-}
-
-export async function fetchMaterialsResult() {
-  const res = await fetchAllPages('/api/v2/materials')
-  return {
-    ok: Boolean(res?.ok),
-    items: res?.ok && Array.isArray(res.data?.items) ? res.data.items : [],
-    error: res?.ok ? null : (res?.error || { message: 'Gagal memuat daftar material.' })
-  }
 }
 
 export async function fetchAllMaterials() {

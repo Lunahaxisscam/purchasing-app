@@ -1,11 +1,5 @@
 export const UNITS = ['ls', 'm2', 'm1', 'unit', 'point', 'set', 'day', 'kg']
 export const TEMPLATE_NAMES = ['Plain', 'Preliminary', 'Interior', 'Civil']
-export const STATUS_OPTIONS = [
-  { value: 'DRAFT', label: 'Draft (Belum dikirim)' },
-  { value: 'SENT', label: 'Sent (Terkirim)' },
-  { value: 'APPROVED', label: 'Approved (Disetujui)' },
-  { value: 'CANCELLED', label: 'Cancelled (Dibatalkan)' },
-]
 
 export const blankItem = () => ({
   item: '', area: '', specs: '', qty: 1, unit: 'unit', price: 0,

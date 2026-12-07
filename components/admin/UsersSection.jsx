@@ -24,7 +24,7 @@ export default function UsersSection() {
     const res = await apiFetch('/api/v2/users?limit=200')
     setLoading(false)
     if (!res.ok) {
-      setError(res.status === 501 ? 'Endpoint /api/v2/users belum diaktifkan.' : (res.error?.message || 'Gagal memuat daftar user.'))
+      setError(res.error?.message || 'Gagal memuat daftar user.')
       return
     }
     setRows(listFrom(res))

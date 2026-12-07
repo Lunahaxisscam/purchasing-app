@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Badge, Button, Modal } from '../../ui'
-import { downloadUpahRincianPdf } from '../../../lib/pdf/upahRincianPdf'
 import { fmtRp, fmtUkuran, formatMoneyInput, isProyekArsip, parseMoney, parseUkuran, ringkasanProyek } from './upahHelpers'
 import styles from './upah.module.css'
 
@@ -91,8 +90,10 @@ export default function UpahItemsTab({
   async function handlePrintPdf() {
     if (!project || printing) return
     setPrinting(true)
-    try { await downloadUpahRincianPdf({ workerName, project, masterProject: mp, rows, summary, locked, arsip }) }
-    finally { setPrinting(false) }
+    try {
+      const { downloadUpahRincianPdf } = await import('../../../lib/pdf/upahRincianPdf')
+      await downloadUpahRincianPdf({ workerName, project, masterProject: mp, rows, summary, locked, arsip })
+    } finally { setPrinting(false) }
   }
 
   return (
@@ -213,7 +214,7 @@ export default function UpahItemsTab({
                       <td className={`${styles.td} ${styles.num}`}>{fmtUkuran(it.ukuran, it.satuan)}</td>
                       <td className={`${styles.td} ${styles.num}`}>{fmtRp(it.hargaSatuan)}</td>
                       <td className={`${styles.td} ${styles.num}`}><b>{fmtRp(it.nominal)}</b></td>
-                      <td className={styles.td} style={{ color: 'var(--text-muted)' }}>{it.catatan || '—'}</td>
+                      <td className={`${styles.td} ${styles.catatanCell}`}><div className={styles.catatanClamp} title={it.catatan || undefined}>{it.catatan || '—'}</div></td>
                       <td className={`${styles.td} ${styles.num}`}>
                         {locked ? <Badge status="VOID" label="Dikunci" /> : (
                           <div className={styles.rowActions}>

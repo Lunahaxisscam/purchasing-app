@@ -45,16 +45,10 @@ export default function UpahKasbonPanel() {
     noticeTimer.current = setTimeout(() => setNotice(null), 4800)
   }, [])
 
-  useEffect(() => () => {
-    clearTimeout(noticeTimer.current)
-    workerAbortRef.current?.abort()
-  }, [])
+  useEffect(() => () => { clearTimeout(noticeTimer.current); workerAbortRef.current?.abort() }, [])
 
   const loadMeta = useCallback(async (preferredId) => {
-    const [wRes, mpRes] = await Promise.all([
-      fetchAllPages('/api/v2/upah/workers'),
-      fetchAllPages('/api/v2/projects'),
-    ])
+    const [wRes, mpRes] = await Promise.all([fetchAllPages('/api/v2/upah/workers'), fetchAllPages('/api/v2/projects')])
     const wList = listFrom(wRes)
     setWorkers(wList)
     setMasterProjects(listFrom(mpRes))
@@ -85,8 +79,8 @@ export default function UpahKasbonPanel() {
     ])
     if (controller.signal.aborted || reqId !== workerReqRef.current) return
     setLoading(false)
-    const hardErr = [prRes, itRes, kbRes, totRes].find((r) => !r.ok && r.status !== 404 && r.status !== 501)
-    const adjFail = !adjRes.ok && adjRes.status !== 404 && adjRes.status !== 501
+    const hardErr = [prRes, itRes, kbRes, totRes].find((r) => !r.ok && r.status !== 404)
+    const adjFail = !adjRes.ok && adjRes.status !== 404
     const adjMsg = adjFail ? (adjRes.error?.message || 'Gagal memuat penyesuaian hak tukang.') : ''
     setAdjError(adjMsg)
     if (hardErr) flash(hardErr.error?.message || 'Sebagian data upah gagal dimuat.', true)
@@ -126,16 +120,32 @@ export default function UpahKasbonPanel() {
     }
   }, [projects, items, kasbons, computedTotalans, adjustments, serverSummary])
 
+  const reloadWorkerSlice = useCallback(async (workerId, scope) => {
+    if (!workerId) return
+    if (scope !== 'items' && scope !== 'kasbon') return loadWorkerData(workerId)
+    const reqId = workerReqRef.current, signal = workerAbortRef.current?.signal, wid = encodeURIComponent(workerId)
+    const reqs = scope === 'items'
+      ? [apiFetch(`/api/v2/upah/summary?worker_id=${wid}`, { signal }), fetchAllPages(`/api/v2/upah/projects?worker_id=${wid}`), fetchAllPages(`/api/v2/upah/items?worker_id=${wid}`)]
+      : [apiFetch(`/api/v2/upah/summary?worker_id=${wid}`, { signal }), fetchAllPages(`/api/v2/kasbon/records?worker_id=${wid}`)]
+    const [sumRes, r1, r2] = await Promise.all(reqs)
+    if (signal?.aborted || reqId !== workerReqRef.current || activeWorkerRef.current !== workerId) return
+    const err = [r1, r2].find((r) => r && !r.ok && r.status !== 404)
+    if (err) flash(err.error?.message || 'Sebagian data upah gagal dimuat.', true)
+    setServerSummary(sumRes.ok ? sumRes.data : null)
+    if (scope === 'items') { setProjects(listFrom(r1).map(normProject)); setItems(listFrom(r2).map(normItem)) }
+    else setKasbons(listFrom(r1).map(normKasbon))
+  }, [flash, loadWorkerData])
+
   const activeWorker = workers.find((w) => w.id === activeWorkerId) || null
   const workerStale = Boolean(activeWorkerId && loadedWorkerId !== activeWorkerId)
 
-  async function mutate(url, method, body, okMsg, reloadWorker = true, idempotencyKey = null) {
+  async function mutate(url, method, body, okMsg, reloadScope = 'all', idempotencyKey = null) {
     setBusy(true)
     const res = await apiFetch(url, { method, idempotencyKey: idempotencyKey || makeIdemKey(), ...(body !== undefined ? { body } : {}) })
     setBusy(false)
     if (!res.ok) { flash(res.error?.message || 'Gagal menyimpan perubahan.', true); return { ok: false, error: res.error?.message || 'Gagal menyimpan perubahan.', data: null } }
     if (okMsg) flash(okMsg)
-    if (reloadWorker && activeWorkerId) await loadWorkerData(activeWorkerId)
+    if (reloadScope && activeWorkerId) await reloadWorkerSlice(activeWorkerId, reloadScope === true ? 'all' : reloadScope)
     return { ok: true, error: null, data: res.data }
   }
 
@@ -192,9 +202,9 @@ export default function UpahKasbonPanel() {
                 projects={projects} items={items} totalans={computedTotalans} masterProjects={masterProjects}
                 lunasSet={lunasSet} finalProjectSet={finalProjectSet} busy={busy}
                 onOpenDetail={(pid) => { setDetailProjectId(pid); setTab('upah') }}
-                onCreateProject={async (body) => (await mutate('/api/v2/upah/projects', 'POST', { worker_id: activeWorkerId, ...body }, `Proyek ditambah: ${body.project_name}.`)).ok}
-                onUpdateProject={async (id, body) => (await mutate(`/api/v2/upah/projects/${id}`, 'PATCH', body, 'Proyek diperbarui.')).ok}
-                onDeleteProject={async (id) => { const r = await mutate(`/api/v2/upah/projects/${id}`, 'DELETE', undefined, 'Proyek dihapus.'); if (r.ok && detailProjectId === id) setDetailProjectId(''); return r.ok }}
+                onCreateProject={async (body) => (await mutate('/api/v2/upah/projects', 'POST', { worker_id: activeWorkerId, ...body }, `Proyek ditambah: ${body.project_name}.`, 'items')).ok}
+                onUpdateProject={async (id, body) => (await mutate(`/api/v2/upah/projects/${id}`, 'PATCH', body, 'Proyek diperbarui.', 'items')).ok}
+                onDeleteProject={async (id) => { const r = await mutate(`/api/v2/upah/projects/${id}`, 'DELETE', undefined, 'Proyek dihapus.', 'items'); if (r.ok && detailProjectId === id) setDetailProjectId(''); return r.ok }}
               />
             )}
             {tab === 'upah' && (
@@ -202,19 +212,19 @@ export default function UpahKasbonPanel() {
                 workerName={activeWorker?.full_name || 'Tukang'}
                 projects={projects} items={items} masterProjects={masterProjects} lunasSet={lunasSet} finalProjectSet={finalProjectSet}
                 selectedProjectId={detailProjectId} onSelectProject={setDetailProjectId} onBackToProjects={() => setTab('proyek')} busy={busy}
-                onUpdateProject={async (id, body) => (await mutate(`/api/v2/upah/projects/${id}`, 'PATCH', body, 'Proyek diperbarui.')).ok}
-                onCreateItem={async (body) => (await mutate('/api/v2/upah/items', 'POST', { worker_id: activeWorkerId, ...body }, 'Baris upah ditambah.')).ok}
-                onUpdateItem={async (id, body) => (await mutate(`/api/v2/upah/items/${id}`, 'PATCH', body, 'Baris upah diperbarui.')).ok}
-                onDeleteItem={async (id) => (await mutate(`/api/v2/upah/items/${id}`, 'DELETE', undefined, 'Baris upah dihapus.')).ok}
+                onUpdateProject={async (id, body) => (await mutate(`/api/v2/upah/projects/${id}`, 'PATCH', body, 'Proyek diperbarui.', 'items')).ok}
+                onCreateItem={async (body) => (await mutate('/api/v2/upah/items', 'POST', { worker_id: activeWorkerId, ...body }, 'Baris upah ditambah.', 'items')).ok}
+                onUpdateItem={async (id, body) => (await mutate(`/api/v2/upah/items/${id}`, 'PATCH', body, 'Baris upah diperbarui.', 'items')).ok}
+                onDeleteItem={async (id) => (await mutate(`/api/v2/upah/items/${id}`, 'DELETE', undefined, 'Baris upah dihapus.', 'items')).ok}
               />
             )}
             {tab === 'kasbon' && (
               <UpahKasbonTab
                 kasbons={kasbons} allocationMap={allocationMap} finalKasbonSet={finalKasbonSet}
                 formOpen={kasbonFormOpen} onToggleForm={setKasbonFormOpen}
-                onCreateKasbon={async (body, key) => (await mutate('/api/v2/kasbon/records', 'POST', { worker_id: activeWorkerId, ...body }, 'Kasbon dicatat.', true, key)).ok}
-                onUpdateKasbon={async (id, body, key) => (await mutate(`/api/v2/kasbon/records/${id}`, 'PATCH', body, 'Kasbon diperbarui.', true, key)).ok}
-                onDeleteKasbon={async (id, key) => (await mutate(`/api/v2/kasbon/records/${id}`, 'DELETE', undefined, 'Kasbon dihapus.', true, key)).ok}
+                onCreateKasbon={async (body, key) => (await mutate('/api/v2/kasbon/records', 'POST', { worker_id: activeWorkerId, ...body }, 'Kasbon dicatat.', 'kasbon', key)).ok}
+                onUpdateKasbon={async (id, body, key) => (await mutate(`/api/v2/kasbon/records/${id}`, 'PATCH', body, 'Kasbon diperbarui.', 'kasbon', key)).ok}
+                onDeleteKasbon={async (id, key) => (await mutate(`/api/v2/kasbon/records/${id}`, 'DELETE', undefined, 'Kasbon dihapus.', 'kasbon', key)).ok}
               />
             )}
             {tab === 'totalan' && (

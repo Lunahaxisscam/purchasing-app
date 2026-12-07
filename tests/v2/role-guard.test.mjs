@@ -1256,21 +1256,19 @@ test('purchase list distinguishes pending, partial, complete and inapplicable ha
     allocation_type: id === warehouse ? 'warehouse_stock' : 'project',
     voided_at: id === voided ? '2026-02-01T00:00:00Z' : null }))
   mockRouteDb(t, url => {
-    if (url.pathname === '/rest/v1/purchases') return Response.json(rows)
-    assert.equal(url.pathname, '/rest/v1/purchase_items')
-    return Response.json(ids.filter(id => id !== empty).map(purchase_id => ({
-      purchase_id, qty: '2.5', unit_price: '10', materials: { name: 'Kayu', unit: 'lembar' },
-    })))
+    assert.equal(url.pathname, '/rest/v1/purchases')
+    return Response.json(rows)
   })
   const batches = []
   mockProcurementSql(t, async (_sql, args) => {
     if (!args) return { rows: [] }
     batches.push(args[0])
     return { rows: [
-      { purchase_id: done, remaining_items: 0, has_delivery: true },
-      { purchase_id: none, remaining_items: 1, has_delivery: false },
-      { purchase_id: partial, remaining_items: 1, has_delivery: true },
-    ] }
+      [none, 'NONE', 1], [partial, 'PARTIAL', 1], [done, 'DONE', 0], [warehouse, null, 0], [voided, null, 0],
+    ].map(([purchase_id, handover_status, handover_remaining_items]) => ({
+      purchase_id, items_total: '25', item_count: 1, items_preview: [], items_text: 'Kayu (2.5 lembar)',
+      handover_status, handover_remaining_items,
+    })) }
   })
   const result = await invokeProcurement('operator', 'GET', 'purchases', [])
   assert.equal(result.status, 200)
@@ -1278,7 +1276,7 @@ test('purchase list distinguishes pending, partial, complete and inapplicable ha
     [none, 'NONE', 1, '25.25'], [partial, 'PARTIAL', 1, '25.25'], [done, 'DONE', 0, '25.25'],
     [warehouse, null, 0, '25.25'], [voided, null, 0, '25.25'], [empty, null, 0, '0.25'],
   ])
-  assert.deepEqual(batches, [[none, partial, done, empty]])
+  assert.deepEqual(batches, [ids])
 })
 
 test('first final upah project link delegates posting and replay to the atomic RPC', async t => {

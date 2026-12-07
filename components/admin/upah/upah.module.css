@@ -19,7 +19,6 @@
   border-left: 1px solid var(--border-subtle); padding-left: var(--space-3);
 }
 .newTukangInput { width: 156px; }
-.tukangActions { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
 
 .notice {
   padding: var(--space-2) var(--space-3); border-radius: var(--r-sm);
@@ -123,7 +122,6 @@
 .inputNum { text-align: right; font-variant-numeric: tabular-nums; }
 .formBtns { display: flex; gap: 6px; align-items: flex-end; flex-wrap: wrap; }
 .note { font-size: var(--text-xs); color: var(--text-muted); line-height: 1.45; }
-.noteWarn { padding: var(--space-2) var(--space-3); border-radius: var(--r-sm); background: var(--warn-tint); border: 1px solid var(--warn-border); color: var(--warn-ink); margin-bottom: var(--space-2); }
 .empty { padding: var(--space-5); text-align: center; color: var(--text-muted); border: 1px dashed var(--border-subtle); border-radius: var(--r-md); margin-top: var(--space-2); font-size: var(--text-sm); }
 
 /* ---- Tables ---- */
@@ -139,6 +137,8 @@
 .sortIconIdle { opacity: 0.35; }
 .sortIconActive { color: var(--primary); }
 .td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border-soft); vertical-align: middle; overflow-wrap: break-word; }
+.catatanCell { font-size: 11px; line-height: 1.35; color: var(--text-muted); max-width: 220px; }
+.catatanClamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rowActions { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 6px; white-space: nowrap; }
 .clickableRow { cursor: pointer; }

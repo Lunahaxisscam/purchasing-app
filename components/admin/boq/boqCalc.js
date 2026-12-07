@@ -61,13 +61,6 @@ export function calcTotals(opts) {
   }
 }
 
-export function defaultBreakdown() {
-  return [
-    { name: 'Material', length: 1, width: 1, qty: 1, unitPrice: 0 },
-    { name: 'Labor', length: 1, width: 1, qty: 1, unitPrice: 0 },
-  ]
-}
-
 export function normalizeBreakdownPart(part) {
   const legacyAmount = num(part?.amount)
   return {
