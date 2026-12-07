@@ -465,6 +465,112 @@ test('native Upah and Kasbon routes enforce roles and pass only server-derived f
   }
 })
 
+test('GET /finance/projects/:id returns worker names on wage entries', async t => {
+  const id = 'c0000000-0000-4000-8000-000000000002'
+  const project = { project_id: id, name: 'Workshop' }
+  const wage = { id: adminId, worker_id: adminId, wage_type: 'HARIAN', amount: '125.50' }
+  mockRouteDb(t, url => {
+    assert.equal(url.searchParams.get('project_id'), `eq.${id}`)
+    switch (url.pathname) {
+      case '/rest/v1/v_project_finance_summary': return Response.json([project])
+      case '/rest/v1/upah_entries': {
+        // The name is only available if the worker relation is included.
+        const workers = url.searchParams.get('select').includes('workers(full_name)')
+          ? { full_name: 'Tukang A' } : undefined
+        return Response.json([{ ...wage, workers }])
+      }
+      case '/rest/v1/finance_opening_balances':
+      case '/rest/v1/project_closings':
+      case '/rest/v1/project_extra_costs': return Response.json([])
+      default: assert.fail(`Unexpected resource: ${url.pathname}`)
+    }
+  })
+  const path = `finance/projects/${id}`
+  assertRejected(await dispatch(path, { role: 'operator' }), 403, 'FORBIDDEN')
+  for (const role of ['admin', 'bakpau_full']) {
+    const result = await dispatch(path, { role })
+    assert.equal(result.status, 200)
+    assert.deepEqual(result.payload.data.upah_entries, [{ ...wage, worker_name: 'Tukang A' }])
+  }
+})
+
+test('GET /projects list and detail expose contract_value only to admin and Bakpau', async t => {
+  const project = { id: adminId, code: 'P-01', name: 'Project 01', status: 'ACTIVE' }
+  const privateProject = { ...project, contract_value: '9000.50' }
+  mockRouteDb(t, url => {
+    assert.equal(url.pathname, '/rest/v1/projects')
+    return Response.json([privateProject])
+  })
+  for (const role of ['operator', 'admin', 'bakpau_full']) {
+    const expected = role === 'operator' ? project : privateProject
+    const list = await dispatch('projects', { role })
+    assert.equal(list.status, 200)
+    assert.deepEqual(list.payload.data, { items: [expected], next_cursor: null })
+    const detail = await dispatch(`projects/${project.id}`, { role })
+    assert.equal(detail.status, 200)
+    assert.deepEqual(detail.payload.data, expected)
+  }
+})
+
+test('POST and PATCH /projects protect contract_value on fresh writes and legacy replay', async t => {
+  const previousUrl = process.env.DATABASE_URL
+  delete process.env.DATABASE_URL
+  t.after(() => { if (previousUrl !== undefined) process.env.DATABASE_URL = previousUrl })
+  let project = { id: adminId, code: 'P-01', name: 'Project 01', status: 'ACTIVE', contract_value: '9000.50' }
+  let replayHash
+  const mutations = []
+  mockRouteDb(t, (url, init) => {
+    const body = init.body ? JSON.parse(init.body) : null
+    switch (url.pathname) {
+      case '/rest/v1/idempotency_keys':
+        if (init.method === 'POST' && body.request_key === 'legacy-edit') {
+          replayHash = body.request_hash
+          return Response.json({ code: '23505' }, { status: 409 })
+        }
+        if (init.method === 'POST') return Response.json({ updated_at: '2026-01-01T00:00:00Z' })
+        if (init.method === 'GET') return Response.json([{ request_hash: replayHash, response_status: 200,
+          response_body: { ok: true, data: project, error: null } }])
+        assert.equal(init.method, 'PATCH')
+        return Response.json({ request_key: url.searchParams.get('request_key').slice(3) })
+      case '/rest/v1/projects':
+        if (init.method === 'GET') return Response.json([project])
+        mutations.push([init.method, body])
+        project = { ...project, ...body }
+        return Response.json(init.method === 'POST' ? project : [project])
+      case '/rest/v1/audit_logs': return new Response(null, { status: 201 })
+      default: assert.fail(`Unexpected resource: ${url.pathname}`)
+    }
+  })
+  const detail = `projects/${adminId}`
+  const write = (role, method, path, body, key = `${role}-${method}`) => dispatch(path, {
+    role, method, headers: { 'idempotency-key': key }, stream: Readable.from([JSON.stringify(body)]),
+  })
+  for (const [method, path, fields] of [
+    ['POST', 'projects', { code: 'NEW', name: 'New Project' }], ['PATCH', detail, {}],
+  ]) {
+    const denied = await write('operator', method, path, { ...fields, contract_value: '3500' })
+    assertRejected(denied, 403, 'FORBIDDEN')
+    assert.equal(denied.payload.error.message, 'Hanya Admin yang dapat mengatur nilai kontrak proyek.')
+  }
+  assertRejected(await write('operator', 'PATCH', detail, { contract_value: null }, 'legacy-edit'), 403, 'FORBIDDEN')
+  assert.equal(replayHash, undefined, 'write authorization precedes replay')
+  assert.deepEqual(mutations, [])
+
+  const replay = await write('operator', 'PATCH', detail, { name: project.name }, 'legacy-edit')
+  assert.equal(replay.status, 200)
+  assert.equal(replay.payload.data.name, project.name)
+  assert.equal(Object.hasOwn(replay.payload.data, 'contract_value'), false)
+  assert.deepEqual(mutations, [])
+
+  const created = await write('admin', 'POST', 'projects', { code: 'NEW', name: 'New Project', contract_value: '3500' })
+  assert.equal(created.status, 201)
+  assert.equal(created.payload.data.contract_value, '3500')
+  const updated = await write('admin', 'PATCH', `projects/${created.payload.data.id}`, { contract_value: '4000' })
+  assert.equal(updated.status, 200)
+  assert.equal(updated.payload.data.contract_value, '4000')
+  assert.deepEqual(mutations.map(([method, data]) => [method, data.contract_value]), [['POST', '3500'], ['PATCH', '4000']])
+})
+
 test('company Finance routes reject operators and serve admin and Bakpau', async t => {
   const calls = []
   const expenseId = 'c0000000-0000-4000-8000-000000000001'

@@ -62,10 +62,10 @@
       {"method":"GET","path":"/admin/health","operationId":"getAdminHealth","access":"adminHealth","description":"Read-only check of data invariants.","success":200}
     ],
     "projects": [
-      {"method":"GET","path":"/projects","operationId":"listProjects","filters":["status","customer_id","code","search"],"success":200},
-      {"method":"POST","path":"/projects","operationId":"createProject","required":["code","name"],"optional":["customer_id","contract_value","notes"],"success":201},
-      {"method":"GET","path":"/projects/{id}","operationId":"getProject","success":200},
-      {"method":"PATCH","path":"/projects/{id}","operationId":"updateProject","optional":["name","customer_id","contract_value","notes","status"],"enum":{"status":["ACTIVE"]},"success":200}
+      {"method":"GET","path":"/projects","operationId":"listProjects","filters":["status","customer_id","code","search"],"description":"Omits contract_value for operators; admin and Bakpau receive it.","success":200},
+      {"method":"POST","path":"/projects","operationId":"createProject","required":["code","name"],"optional":["customer_id","contract_value","notes"],"description":"Only admin and Bakpau can set contract_value. Operators sending the field receive 403 FORBIDDEN.","success":201},
+      {"method":"GET","path":"/projects/{id}","operationId":"getProject","description":"Omits contract_value for operators; admin and Bakpau receive it.","success":200},
+      {"method":"PATCH","path":"/projects/{id}","operationId":"updateProject","optional":["name","customer_id","contract_value","notes","status"],"enum":{"status":["ACTIVE"]},"description":"Only admin and Bakpau can set contract_value. Operators sending the field receive 403 FORBIDDEN.","success":200}
     ],
     "customers": [
       {"method":"GET","path":"/customers","operationId":"listCustomers","filters":["name","search","is_active"],"success":200},
@@ -119,7 +119,7 @@
       {"method":"POST","path":"/finance/operating-expenses/{id}/void","operationId":"voidOperatingExpense","required":["reason"],"description":"Preserves the row and excludes its amount from company totals. An already voided row returns 409 for a new request.","success":200},
       {"method":"POST","path":"/finance/opening-balances","operationId":"createFinanceOpeningBalanceByBody","required":["project_id","cutoff_date","material_cost","labor_cost","other_cost"],"optional":["notes"],"success":201},
       {"method":"POST","path":"/finance/extra-costs","operationId":"createProjectExtraCostByBody","required":["project_id","cost_date","amount","description"],"optional":["receipt_path","cost_category"],"enum":{"cost_category":["MATERIAL","OTHER"]},"success":201},
-      {"method":"GET","path":"/finance/projects/{id}","operationId":"getProjectFinance","success":200},
+      {"method":"GET","path":"/finance/projects/{id}","operationId":"getProjectFinance","description":"Each upah_entries row includes worker_name (workers.full_name, or null if unavailable).","success":200},
       {"method":"GET","path":"/finance/projects/{id}/opening-balance","operationId":"getFinanceOpeningBalance","success":200},
       {"method":"POST","path":"/finance/projects/{id}/opening-balance","operationId":"createFinanceOpeningBalance","required":["cutoff_date","material_cost","labor_cost","other_cost"],"optional":["notes"],"success":201},
       {"method":"POST","path":"/finance/projects/{id}/extra-costs","operationId":"createProjectExtraCost","required":["cost_date","amount","description"],"optional":["receipt_path","cost_category"],"enum":{"cost_category":["MATERIAL","OTHER"]},"success":201},
@@ -215,6 +215,7 @@
     "stock": {"balanceField": "current_stock", "balanceWritable": false, "warehousePurchaseAddsStock": true, "warehouseHandoverConfirmationSubtractsStock": true, "negativeStockAllowed": false},
     "financeOpening": {"cutoffInclusive": true, "categories": {"material_cost":"MATERIAL", "labor_cost":"UPAH", "other_cost":"EXTRA"}},
     "financialClosing": {"from": "ACTIVE", "to": "DONE", "recomputeOnServer": true},
+    "workshopUpahProject": {"projectCode":"WS-OPEX","appliesTo":"New workshop or service jobs (servisan).","description":"Bakpau: resolve the existing project with GET /projects?code=WS-OPEX and use its id as project_id on the Upah project. Leave historical Project Workshop records unchanged."},
     "invoiceTransitions": {"DRAFT": ["TERBIT", "BATAL"], "TERBIT": ["TERBAYAR", "BATAL"], "TERBAYAR": [], "BATAL": []},
     "invoiceInstallment": {"required": ["label", "amount"], "optional": ["due_date"]},
     "userManagement": {"humanAdminOnly":true,"passwordMinLength":6,"selfDeactivationAllowed":false,"selfDemotionAllowed":false},
