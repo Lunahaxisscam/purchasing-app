@@ -199,6 +199,7 @@ export default function UpahKasbonPanel() {
             )}
             {tab === 'upah' && (
               <UpahItemsTab
+                workerName={activeWorker?.full_name || 'Tukang'}
                 projects={projects} items={items} masterProjects={masterProjects} lunasSet={lunasSet} finalProjectSet={finalProjectSet}
                 selectedProjectId={detailProjectId} onSelectProject={setDetailProjectId} onBackToProjects={() => setTab('proyek')} busy={busy}
                 onUpdateProject={async (id, body) => (await mutate(`/api/v2/upah/projects/${id}`, 'PATCH', body, 'Proyek diperbarui.')).ok}

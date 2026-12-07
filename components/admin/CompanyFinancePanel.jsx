@@ -3,6 +3,7 @@ import { Badge, Button, Card, DataTable, FormField, Modal } from '../ui'
 import { apiFetch, todayWib } from '../../lib/v2/clientAuth'
 import { gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import { formatRpFull } from '../../lib/format/currency'
+import PettyCashTab from './PettyCashTab'
 
 const CATEGORIES = [
   { value: 'GAJI', label: 'Gaji', tone: 'sage' },
@@ -37,6 +38,7 @@ function normalizeCompany(data, expenseRows) {
 }
 
 export default function CompanyFinancePanel({ onNavigate }) {
+  const [subTab, setSubTab] = useState('summary')
   const [rawCompany, setRawCompany] = useState(null)
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
@@ -52,6 +54,7 @@ export default function CompanyFinancePanel({ onNavigate }) {
   const [voidError, setVoidError] = useState('')
   const [voiding, setVoiding] = useState(false)
   const idemRef = useRef(makeIdemKey())
+  const dirtySummaryRef = useRef(false)
 
   const loadData = useCallback(async () => {
     setLoading(true); setError('')
@@ -66,6 +69,14 @@ export default function CompanyFinancePanel({ onNavigate }) {
   }, [])
 
   useEffect(() => { loadData() }, [loadData])
+
+  const switchTab = (next) => {
+    setSubTab(next)
+    if (next === 'summary' && dirtySummaryRef.current) {
+      dirtySummaryRef.current = false
+      loadData()
+    }
+  }
 
   const company = useMemo(() => normalizeCompany(rawCompany, rows), [rawCompany, rows])
   const updateField = (k) => (e) => { idemRef.current = makeIdemKey(); setForm((p) => ({ ...p, [k]: e.target.value })) }
@@ -128,7 +139,20 @@ export default function CompanyFinancePanel({ onNavigate }) {
 
   return (
     <div style={{ display: 'grid', gap: 'var(--space-4, 16px)' }}>
-      <div style={gridStyle(210)}>
+      <div role="tablist" aria-label="Menu Finance Keseluruhan" style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2, 8px)' }}>
+        <Button role="tab" aria-selected={subTab === 'summary'} variant={subTab === 'summary' ? 'primary' : 'secondary'} size="sm" onClick={() => switchTab('summary')}>
+          Ringkasan &amp; Beban Operasional
+        </Button>
+        <Button role="tab" aria-selected={subTab === 'petty_cash'} variant={subTab === 'petty_cash' ? 'primary' : 'secondary'} size="sm" onClick={() => switchTab('petty_cash')}>
+          Petty Cash
+        </Button>
+      </div>
+
+      {subTab === 'petty_cash' ? (
+        <PettyCashTab onLedgerChanged={() => { dirtySummaryRef.current = true }} />
+      ) : (
+        <>
+          <div style={gridStyle(210)}>
         {kpis.map((k) => (
           <Card key={k.label} title={k.label} subtitle={k.formula} titleAs="h3" tone={k.isNet && company.net_margin >= 0 ? 'sand' : 'default'}>
             <div style={{ ...kpiValueStyle, color: k.isNet ? (company.net_margin < 0 ? 'var(--danger-ink)' : 'var(--ok-ink)') : 'var(--text-main)' }}>
@@ -204,6 +228,8 @@ export default function CompanyFinancePanel({ onNavigate }) {
           <FormField label="Alasan Void" as="textarea" required rows={3} value={voidReason} onChange={(e) => { idemRef.current = makeIdemKey(); setVoidReason(e.target.value) }} error={voidError} placeholder="Jelaskan alasan pembatalan beban ini..." />
         </form>
       </Modal>
+        </>
+      )}
     </div>
   )
 }

@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Badge, Button, Modal } from '../../ui'
+import { downloadUpahRincianPdf } from '../../../lib/pdf/upahRincianPdf'
 import { fmtRp, fmtUkuran, formatMoneyInput, isProyekArsip, parseMoney, parseUkuran, ringkasanProyek } from './upahHelpers'
 import styles from './upah.module.css'
 
 const SATUAN_OPTS = ['', 'm', 'm2', 'unit', 'ls', 'titik', 'set']
 
 export default function UpahItemsTab({
-  projects, items, masterProjects, lunasSet, finalProjectSet, selectedProjectId, onSelectProject,
+  workerName, projects, items, masterProjects, lunasSet, finalProjectSet, selectedProjectId, onSelectProject,
   onBackToProjects, onUpdateProject, onCreateItem, onUpdateItem, onDeleteItem, busy,
 }) {
   const [formOpen, setFormOpen] = useState(false)
@@ -15,6 +16,7 @@ export default function UpahItemsTab({
   const [manualInput, setManualInput] = useState('')
   const [delTarget, setDelTarget] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const [printing, setPrinting] = useState(false)
 
   const project = useMemo(() => projects.find((p) => p.id === selectedProjectId) || null, [projects, selectedProjectId])
   const masterMap = useMemo(() => new Map(masterProjects.map((m) => [m.id, m])), [masterProjects])
@@ -86,6 +88,13 @@ export default function UpahItemsTab({
 
   const mp = project?.projectId ? masterMap.get(project.projectId) : null
 
+  async function handlePrintPdf() {
+    if (!project || printing) return
+    setPrinting(true)
+    try { await downloadUpahRincianPdf({ workerName, project, masterProject: mp, rows, summary, locked, arsip }) }
+    finally { setPrinting(false) }
+  }
+
   return (
     <div>
       <div className={styles.wsToolbar}>
@@ -99,6 +108,7 @@ export default function UpahItemsTab({
           </select>
         </label>
         <div className={styles.wsGroup}>
+          {project && <Button variant="secondary" size="xs" leftIcon="file" loading={printing} onClick={handlePrintPdf}>Cetak PDF</Button>}
           {project && !locked && (
             <Button variant="primary" size="xs" leftIcon={formOpen ? 'close' : 'plus'} onClick={() => { if (formOpen) { setEditId(null); setForm({ pekerjaan: '', ukuran: '', satuan: '', harga: '', nominal: '', catatan: '' }); setFormOpen(false) } else setFormOpen(true) }}>
               {formOpen ? 'Tutup Form' : 'Tambah Baris'}
