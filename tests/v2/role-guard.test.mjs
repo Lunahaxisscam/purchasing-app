@@ -3,7 +3,10 @@ import { createHash } from 'node:crypto'
 import { Readable } from 'node:stream'
 import { test } from 'node:test'
 import pg from 'pg'
+import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream } from 'pdf-lib'
 import { ApiError, authenticate, withApi, writeAuditLog } from '../../lib/v2/index.js'
+import { apiResult } from '../../lib/v2/handler.js'
+import { rpcError } from '../../lib/v2/rpcErrors.js'
 import { createUsersRoute } from '../../lib/v2/routes/users.js'
 import upah from '../../lib/v2/routes/upah.js'
 import kasbon from '../../lib/v2/routes/kasbon.js'
@@ -61,6 +64,7 @@ function responseFixture() {
     setHeader(key, value) { this.headers.set(key.toLowerCase(), value) },
     status(code) { this.statusCode = code; return this },
     json(payload) { this.payload = payload; return this },
+    send(payload) { this.payload = payload; return this },
   }
 }
 
@@ -414,6 +418,129 @@ function mockRouteDb(t, handleBusinessRequest) {
     return handleBusinessRequest(url, init)
   })
 }
+
+test('non-RPC idempotency releases 503 and 429 claims, then replays the successful retry', async t => {
+  t.mock.method(console, 'error', () => {})
+  const db = authDb('bakpau_full')
+  const from = db.from
+  let row
+  let runs = 0
+  let released = 0
+  let saved = 0
+  const claimedAt = '2026-02-01T00:00:00.123456+00:00'
+  db.from = table => {
+    if (table !== 'idempotency_keys') return from(table)
+    const filters = new Map()
+    const ownsClaim = () => {
+      for (const field of ['actor_type', 'actor_id', 'request_key', 'request_hash', 'updated_at', 'response_status']) {
+        assert.ok(filters.has(field), `missing lease filter: ${field}`)
+        assert.equal(filters.get(field), row[field])
+      }
+    }
+    return {
+      insert(fields) {
+        if (row) return { select: () => ({ single: () => ({ error: { code: '23505' } }) }) }
+        row = { ...fields, updated_at: claimedAt, response_status: null }
+        return { select: () => ({ single: () => ({ data: { updated_at: claimedAt } }) }) }
+      },
+      select() { return this },
+      eq(field, value) { filters.set(field, value); return this },
+      is(field, value) { return this.eq(field, value) },
+      maybeSingle() { return { data: row } },
+      delete() {
+        return { eq: this.eq, is: this.is, then(resolve) { ownsClaim(); released++; row = null; return resolve({}) } }
+      },
+      update(fields) {
+        return { ...this, maybeSingle() { ownsClaim(); saved++; Object.assign(row, fields); return { data: row } } }
+      },
+    }
+  }
+  const input = { method: 'POST', url: '/api/v2/retry-fixture', headers: {
+    ...headersFor('bakpau_full'), 'idempotency-key': 'retry-fixture',
+  } }
+  const handler = withApi({ methods: ['POST'], idempotent: true, getClient: () => db }, () => {
+    if (++runs === 1) throw new ApiError(503, 'UNAVAILABLE', 'Penyimpanan tidak tersedia.')
+    if (runs === 2) throw new ApiError(429, 'RATE_LIMITED', 'Coba lagi nanti.')
+    return apiResult({ id: adminId }, 201)
+  })
+  const responses = []
+  for (let i = 0; i < 4; i++) {
+    const res = responseFixture()
+    await handler({ ...input }, res)
+    responses.push(res)
+  }
+  assert.deepEqual(responses.map(res => res.statusCode), [503, 429, 201, 201])
+  assert.deepEqual([released, saved, runs], [2, 1, 3])
+  assertReplay(responses[3], responses[2])
+})
+
+test('failure to store a successful idempotent write preserves its status and body', async t => {
+  const logged = t.mock.method(console, 'warn', () => {})
+  mockRouteDb(t, (url, init) => {
+    if (url.pathname === '/rest/v1/idempotency_keys') {
+      if (init.method === 'POST') return Response.json({ updated_at: '2026-02-01T00:00:00Z' })
+      assert.equal(init.method, 'PATCH')
+      return Response.json({ code: '57014' }, { status: 500 })
+    }
+    assert.fail(`Unexpected resource: ${url.pathname}`)
+  })
+  const handler = withApi({ methods: ['POST'], idempotent: true }, () => apiResult({ id: adminId }, 201))
+  const res = responseFixture()
+  await handler({ method: 'POST', url: '/api/v2/save-fixture', headers: {
+    ...headersFor('admin'), 'idempotency-key': 'save-fixture',
+  } }, res)
+  assert.equal(res.statusCode, 201)
+  assert.deepEqual(res.payload.data, { id: adminId })
+  assert.deepEqual(logged.mock.calls.map(call => call.arguments), [
+    [`[api/v2] request_id=${res.payload.request_id} idempotency=save_failed`],
+  ])
+})
+
+test('RPC business conflicts include stable reasons without disclosing database text', () => {
+  for (const [message, reason, localized] of [
+    [`Project ${adminId} does not exist or is DONE`, 'PROJECT_DONE', /Proyek tidak aktif/],
+    ['Only an active project can receive costs', 'PROJECT_DONE', /Proyek tidak aktif/],
+    ['Beban operasional yang berasal dari Petty Cash harus di-void melalui modul Petty Cash', 'OPEX_LINKED_TO_PETTY_CASH', /modul Kas Kecil/],
+    ['Payment must be positive and within the outstanding invoice balance', 'INVOICE_NOT_PAYABLE', /sisa tagihan/],
+    ['Negative gross wages cannot be posted to Finance', 'NEGATIVE_GROSS_WAGES', /upah bruto negatif/],
+    ['Kasbon is unavailable: wrong worker, wrong type, future date, or already selected', 'KASBON_UNAVAILABLE', /Kasbon tidak tersedia/],
+    ['Only a live finalized purchase can be voided', 'PURCHASE_NOT_VOIDABLE', /pembelian final/],
+    ['Entri Petty Cash sudah di-void', 'ALREADY_VOIDED', /sudah dibatalkan/],
+    ['private constraint details', 'INVALID_STATE', /Status record/],
+  ]) {
+    const error = rpcError({ code: '23514', message })
+    assert.deepEqual([error.status, error.code, error.details], [409, 'INVALID_STATE', [{ reason }]])
+    assert.match(error.message, localized)
+    assert.ok(!error.message.includes(message))
+  }
+})
+
+test('invoice PDFs show the exact balance after several large decimal payments', async t => {
+  let brand
+  mockRouteDb(t, url => {
+    assert.equal(url.pathname, '/rest/v1/sales_invoices')
+    return Response.json([{
+      id: adminId, brand, invoice_number: 'TEST-1', status: 'TERBIT', total_amount: '9007199254740992.04',
+      sales_invoice_items: [], sales_invoice_payments: [{ amount: '9007199254740992.01' }, { amount: '0.02' }],
+    }])
+  })
+  for (brand of ['NOIR', 'KABINEKU']) {
+    const result = await dispatch(`invoices/${adminId}/pdf`, { role: 'admin' })
+    assert.equal(result.status, 200)
+    assert.equal(result.headers.get('content-type'), 'application/pdf')
+    const pdf = await PDFDocument.load(result.payload)
+    const textOps = pdf.getPages().flatMap(page => {
+      const contents = page.node.Contents()
+      const streams = contents instanceof PDFArray ? contents.asArray().map(ref => pdf.context.lookup(ref)) : [contents]
+      return streams.map(stream => {
+        assert.ok(stream instanceof PDFRawStream)
+        return Buffer.from(decodePDFRawStream(stream).decode()).toString()
+      })
+    }).join('\n')
+    const balance = Buffer.from('Rp 0,01').toString('hex').toUpperCase()
+    assert.match(textOps, new RegExp(`<${balance}> Tj`, 'i'), brand)
+  }
+})
 
 test('malformed or oversized JSON receives a correlated error from the dispatcher', async t => {
   mockRouteDb(t, () => assert.fail('Invalid body must not reach business storage'))
@@ -788,6 +915,7 @@ test('POST /upah/workers commits the worker and audit together, or rolls back on
   mockRouteDb(t, (url, init) => {
     assert.equal(url.pathname, '/rest/v1/idempotency_keys')
     if (init.method === 'POST') return Response.json({ updated_at: '2026-01-01T00:00:00Z' })
+    if (init.method === 'DELETE') return new Response(null, { status: 204 })
     assert.equal(init.method, 'PATCH')
     return Response.json({ request_key: url.searchParams.get('request_key').slice(3) })
   })
@@ -832,7 +960,7 @@ test('POST /upah/workers commits the worker and audit together, or rolls back on
 
 test('POST /invoices/:id/cancel returns 409 when the RPC rejects a partially paid invoice', async t => {
   const id = 'b0000000-0000-4000-8000-000000000003'
-  const message = 'Cannot cancel an invoice with payments'
+  const message = 'Invoice yang sudah memiliki pembayaran tidak dapat dibatalkan.'
   mockRouteDb(t, (url, init) => {
     assert.equal(url.pathname, '/rest/v1/rpc/rpc_issue_or_pay_invoice')
     assert.equal(init.method, 'POST')
@@ -844,7 +972,7 @@ test('POST /invoices/:id/cancel returns 409 when the RPC rejects a partially pai
   const result = await dispatch(`invoices/${id}/cancel`, { method: 'POST', role: 'admin',
     headers: { 'idempotency-key': 'cancel-partially-paid' } })
   assertRejected(result, 409, 'INVALID_STATE')
-  assert.equal(result.payload.error.message, message)
+  assert.deepEqual(result.payload.error.details, [{ reason: 'INVOICE_NOT_CANCELLABLE' }])
 })
 
 test('GET /admin/health permits Admin and Bakpau but not Operator', async t => {

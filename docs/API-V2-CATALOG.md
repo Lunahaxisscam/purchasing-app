@@ -13,7 +13,7 @@ Kontrak target implementasi `/api/v2`. [Katalog JSON](../public/api-v2-catalog.j
 
 Bakpau memakai satu token aktif dengan scope `full_access`; bersama admin, token ini dapat membaca, menulis, finalisasi, batal, dan hapus sesuai aturan bisnis yang sama. Operator memakai modul pengadaan/stok (`vendors`, `materials`, `purchase-requests`, `purchases`, `handovers`) dan `projects` (baca semua, buat/ubah hanya proyek `ACTIVE`, tanpa hapus). Hanya admin manusia boleh mengelola token. Penulisan mengaudit aksi, record, dan identitas autentikasi (`human` atau `ai_agent`), tanpa kredensial. Gunakan HTTPS.
 
-Idempotensi dicatat per aktor (`actor_type`, `actor_id`). Fingerprint mencakup metode, path, dan body JSON kanonik. Replay permintaan identik mengembalikan status dan hasil tersimpan tanpa mutasi ulang; kunci sama untuk permintaan berbeda → `409 IDEMPOTENCY_CONFLICT`. Jika kunci identik masih diproses, ulangi dengan kunci yang sama setelah `409 REQUEST_IN_PROGRESS`. Mutasi, hasil idempoten, dan audit dicatat atomik. Penerbitan token tidak menyimpan secret plaintext di hasil replay: status dan metadata dapat diulang, `token` hanya tampil pada respons awal.
+Idempotensi dicatat per aktor (`actor_type`, `actor_id`). Fingerprint mencakup metode, path, parameter query, dan body JSON kanonik. Replay permintaan identik mengembalikan status dan hasil tersimpan tanpa mutasi ulang; kunci sama untuk permintaan berbeda → `409 IDEMPOTENCY_CONFLICT`. Jika kunci identik masih diproses, ulangi dengan kunci yang sama. RPC mutasi mencatat hasil idempoten dan audit secara atomik. Untuk operasi non-RPC, `429` dan `5xx` tidak disimpan sebagai hasil replay; API mencoba melepaskan klaim agar kunci yang sama bisa dipakai saat retry. Kegagalan menyimpan hasil replay tidak mengubah respons sukses. Penerbitan token tidak menyimpan secret plaintext di hasil replay: status dan metadata dapat diulang, `token` hanya tampil pada respons awal.
 
 ## Respons dan status stabil
 
@@ -37,6 +37,8 @@ List memakai `data: {items, next_cursor}`. Kirim `limit` (default 50, maksimum 2
 | `429`, `500`, `503` | `RATE_LIMITED` (ikuti `Retry-After`), `INTERNAL_ERROR`, `UNAVAILABLE`. |
 
 Klien bercabang berdasarkan HTTP dan `error.code`, bukan `message`; `details` opsional atau `null`. Jangan retry kesalahan input tanpa koreksi.
+
+Untuk konflik RPC yang dipetakan sebagai `409 INVALID_STATE`, `error.details[0].reason` membedakan kondisi seperti `PROJECT_DONE`, `OPEX_LINKED_TO_PETTY_CASH`, `INVOICE_NOT_PAYABLE`, `NEGATIVE_GROSS_WAGES`, dan `KASBON_UNAVAILABLE`. Gunakan `error.code` bila `reason` tidak ada.
 
 ## Endpoint per modul
 
