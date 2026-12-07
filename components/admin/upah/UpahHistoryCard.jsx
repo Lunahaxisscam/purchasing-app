@@ -4,7 +4,7 @@ import { fmtRp, fmtTgl, ringkasanProyek, toNum } from './upahHelpers'
 import styles from './upah.module.css'
 
 export default function UpahHistoryCard({
-  totalan: t, workerName, projects, items, loadingSlip = false, onOpenSlip, onOpenPay, onOpenFinalize, onDelete,
+  totalan: t, workerName, projects, items, loadingSlip = false, disableFinalize = false, onOpenSlip, onOpenPay, onOpenFinalize, onDelete,
 }) {
   const ringMap = new Map(ringkasanProyek(projects, items).map((r) => [r.projectId, r.total]))
   const carried = t.final && t.carriedResidual !== 0
@@ -50,7 +50,7 @@ export default function UpahHistoryCard({
               <Button variant="secondary" size="xs" onClick={() => onOpenPay(t)}>
                 {t.pembayaranAktual > 0 ? 'Ubah pembayaran' : 'Catat pembayaran'}
               </Button>
-              <Button variant="primary" size="xs" onClick={() => onOpenFinalize(t)}>Finalisasi</Button>
+              <Button variant="primary" size="xs" disabled={disableFinalize} title={disableFinalize ? 'Muat ulang penyesuaian hak sebelum finalisasi' : undefined} onClick={() => onOpenFinalize(t)}>Finalisasi</Button>
               <Button variant="danger" size="xs" onClick={() => onDelete(t)}>Hapus</Button>
             </>
           )}

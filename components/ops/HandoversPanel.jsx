@@ -1,24 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/router'
-import { Badge, Button, Card, DataTable, FormField, Modal, fetchAllMaterials } from '../ui'
+import { Badge, Button, Card, DataTable, FormField, Modal, fetchMaterialsResult } from '../ui'
 import { apiFetch, fetchAllPages } from '../../lib/v2/clientAuth'
 import { listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import HandoverDeliverModal from './HandoverDeliverModal'
 import HandoverWarehouseForm from './HandoverWarehouseForm'
 import HandoverDetailModal from './HandoverDetailModal'
-import { ItemPreviewCell, SelectionBar, fmtQty, makeSelectCol, useGroupSelection } from './opsShared'
+import { ItemPreviewCell, RefErrorBanner, SelectionBar, collectRefError, fmtQty, makeSelectCol, nextSeqRef, useGroupSelection } from './opsShared'
 
 const emptyWhLine = () => ({ material_id: '', qty: '1', warehouse_unit_cost: '0' })
 const subStyle = { fontSize: 'var(--text-xs, 0.75rem)', color: 'var(--text-muted)' }
-
-function nextHoRef(rows) {
-  let max = 0
-  for (const r of rows) { const m = String(r.handover_ref || '').match(/^HO-(\d{1,5})$/i); if (m) max = Math.max(max, parseInt(m[1], 10)) }
-  return `HO-${String(max + 1).padStart(3, '0')}`
-}
-
 const initWhForm = (rows = [], projects = []) => ({
-  handover_ref: nextHoRef(rows), project_id: projects[0]?.id || '', recipient_name: '', proof_path: '', notes: '', items: [emptyWhLine()]
+  handover_ref: nextSeqRef(rows, 'handover_ref', 'HO'), project_id: projects[0]?.id || '', recipient_name: '', proof_path: '', notes: '', items: [emptyWhLine()]
 })
 
 export default function HandoversPanel() {
@@ -29,6 +22,7 @@ export default function HandoversPanel() {
   const [refs, setRefs] = useState({ projects: [], materials: [] })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [refError, setRefError] = useState('')
   const [notice, setNotice] = useState('')
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -47,21 +41,23 @@ export default function HandoversPanel() {
   const [confirming, setConfirming] = useState(false)
   const idemRef = useRef(makeIdemKey())
   const handledPurchaseRef = useRef('')
+  const detailSeqRef = useRef(0)
 
   const sel = useGroupSelection(pendingItems, 'project_purchase_item_id', 'project_id')
 
   const loadData = useCallback(async () => {
-    setLoading(true); setError('')
-    const [qRes, hRes, pRes, allMaterials] = await Promise.all([
+    setLoading(true); setError(''); setRefError('')
+    const [qRes, hRes, pRes, matRes] = await Promise.all([
       fetchAllPages('/api/v2/handovers/pending-items'), apiFetch('/api/v2/handovers?limit=200'),
-      apiFetch('/api/v2/projects?status=ACTIVE&limit=200'), fetchAllMaterials()
+      apiFetch('/api/v2/projects?status=ACTIVE&limit=200'), fetchMaterialsResult()
     ])
     setLoading(false)
     const hardErr = [!hRes.ok && hRes, !qRes.ok && qRes.status !== 404 && qRes].find(Boolean)
     if (hardErr) setError(hardErr.error?.message || 'Gagal memuat data serah terima.')
+    setRefError(collectRefError([['proyek', pRes], ['material', matRes]]))
     const hRows = listFrom(hRes), pRows = listFrom(pRes)
-    setPendingItems(listFrom(qRes)); setRows(hRows); setRefs({ projects: pRows, materials: allMaterials })
-    setWhForm((prev) => ({ ...prev, handover_ref: prev.handover_ref || nextHoRef(hRows), project_id: prev.project_id || pRows[0]?.id || '' }))
+    setPendingItems(listFrom(qRes)); setRows(hRows); setRefs({ projects: pRows, materials: matRes.items })
+    setWhForm((prev) => ({ ...prev, handover_ref: prev.handover_ref || nextSeqRef(hRows, 'handover_ref', 'HO'), project_id: prev.project_id || pRows[0]?.id || '' }))
   }, [])
 
   useEffect(() => { loadData() }, [loadData])
@@ -73,7 +69,7 @@ export default function HandoversPanel() {
     if (!list?.length) return
     idemRef.current = makeIdemKey(); setDeliverError(''); setNotice('')
     setDeliverForm({
-      handover_ref: nextHoRef(rows), recipient_name: '', proof_path: '', notes: '',
+      handover_ref: nextSeqRef(rows, 'handover_ref', 'HO'), recipient_name: '', proof_path: '', notes: '',
       quantities: Object.fromEntries(list.map((it) => [it.project_purchase_item_id, String(it.qty_remaining ?? 1)]))
     })
     setDeliverTargets(list)
@@ -154,12 +150,15 @@ export default function HandoversPanel() {
   }
 
   async function openDetail(row) {
+    const seq = ++detailSeqRef.current
     setDetailBusyId(row.id); setDetailState({ open: true, loading: true, error: '', data: row })
     const res = await apiFetch(`/api/v2/handovers/${row.id}`)
+    if (seq !== detailSeqRef.current) return
     setDetailBusyId(null)
     if (!res.ok) { setDetailState({ open: true, loading: false, error: res.error?.message || 'Gagal memuat rincian serah terima.', data: row }); return }
     setDetailState({ open: true, loading: false, error: '', data: res.data || row })
   }
+  const closeDetail = () => { detailSeqRef.current += 1; setDetailBusyId(null); setDetailState({ open: false, loading: false, error: '', data: null }) }
 
   async function handleConfirmDraft(e) {
     e.preventDefault()
@@ -206,7 +205,7 @@ export default function HandoversPanel() {
       </div>
 
       {notice && <div role="status" style={{ background: 'var(--ok-tint)', color: 'var(--ok-ink)', border: '1px solid var(--ok-border)', borderRadius: 'var(--r-sm, 8px)', padding: 'var(--space-2, 8px) var(--space-3, 12px)', fontSize: 'var(--text-sm, 0.8125rem)' }}>{notice}</div>}
-
+      <RefErrorBanner message={refError} onRetry={loadData} />
       <Card
         title={tab === 'queue' ? 'Siap Diserahterimakan ke Proyek' : 'Riwayat Serah Terima'}
         subtitle={tab === 'queue' ? 'Centang beberapa item dari proyek yang sama atau klik Serahkan per baris.' : 'Catatan serah terima proyek & pengambilan stok gudang.'}
@@ -238,7 +237,7 @@ export default function HandoversPanel() {
 
       <HandoverDeliverModal targets={deliverTargets} form={deliverForm} saving={saving} error={deliverError} projectMap={projectMap} onChange={(k, v) => { idemRef.current = makeIdemKey(); setDeliverForm((p) => ({ ...p, [k]: v })) }} onQtyChange={(id, v) => { idemRef.current = makeIdemKey(); setDeliverForm((p) => ({ ...p, quantities: { ...p.quantities, [id]: v } })) }} onClose={() => setDeliverTargets([])} onSubmit={handleDeliverSubmit} />
       <HandoverWarehouseForm open={whOpen} onClose={() => setWhOpen(false)} form={whForm} setForm={setWhForm} projects={refs.projects} materials={refs.materials} matMap={materialMap} saving={saving} error={whError} onUpdateField={(k, v) => { idemRef.current = makeIdemKey(); setWhForm((p) => ({ ...p, [k]: v })) }} onUpdateItem={updateWhItem} onSubmit={handleWarehouseSubmit} />
-      <HandoverDetailModal open={detailState.open} onClose={() => setDetailState({ open: false, loading: false, error: '', data: null })} loading={detailState.loading} error={detailState.error} detail={detailState.data} projectMap={projectMap} materialMap={materialMap} />
+      <HandoverDetailModal open={detailState.open} onClose={closeDetail} loading={detailState.loading} error={detailState.error} detail={detailState.data} projectMap={projectMap} materialMap={materialMap} />
       <Modal open={Boolean(confirmTarget)} onClose={() => !confirming && setConfirmTarget(null)} size="sm" title={`Konfirmasi Fisik ${confirmTarget?.handover_ref || ''}`} description={`Penerima: ${confirmTarget?.recipient_name || '—'}. Konfirmasi memotong stok gudang bila bersumber gudang.`} footer={<><Button variant="ghost" onClick={() => setConfirmTarget(null)} disabled={confirming}>Batal</Button><Button type="submit" form="confirm-handover-form" variant="primary" loading={confirming}>Konfirmasi Diterima</Button></>}>
         <form id="confirm-handover-form" onSubmit={handleConfirmDraft}><FormField label="Bukti Foto / Referensi Serah Terima" required value={proofPath} onChange={(e) => { idemRef.current = makeIdemKey(); setProofPath(e.target.value) }} placeholder="URL atau path bukti serah terima" error={confirmError} /></form>
       </Modal>

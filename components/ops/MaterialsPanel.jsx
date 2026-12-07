@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Badge, Button, Card, DataTable, FormField, Modal, fetchAllMaterials } from '../ui'
+import { Badge, Button, Card, DataTable, FormField, Modal, fetchMaterialsResult } from '../ui'
 import { apiFetch } from '../../lib/v2/clientAuth'
 import { gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import { formatRpFull } from '../../lib/format/currency'
@@ -35,13 +35,19 @@ export default function MaterialsPanel() {
   const [stockLoading, setStockLoading] = useState(false)
   const [stockError, setStockError] = useState('')
   const idemRef = useRef(makeIdemKey())
+  const stockSeqRef = useRef(0)
 
   const loadMaterials = useCallback(async () => {
     setLoading(true)
     setError('')
-    const items = await fetchAllMaterials()
+    const res = await fetchMaterialsResult()
     setLoading(false)
-    setRows(Array.isArray(items) ? items : [])
+    if (!res.ok) {
+      setError(res.error?.message || 'Gagal memuat katalog material.')
+      setRows([])
+      return
+    }
+    setRows(res.items)
   }, [])
 
   useEffect(() => { loadMaterials() }, [loadMaterials])
@@ -60,14 +66,22 @@ export default function MaterialsPanel() {
   }
 
   const openStockHistory = async (row) => {
+    const seq = ++stockSeqRef.current
     setStockTarget(row)
     setMovements([])
     setStockError('')
     setStockLoading(true)
     const res = await apiFetch(`/api/v2/materials/${row.id}/stock-movements?limit=100`)
+    if (seq !== stockSeqRef.current) return
     setStockLoading(false)
     if (!res.ok) { setStockError(res.error?.message || 'Gagal memuat kartu stok material.'); return }
     setMovements(listFrom(res))
+  }
+
+  const closeStockHistory = () => {
+    stockSeqRef.current += 1
+    setStockLoading(false)
+    setStockTarget(null)
   }
 
   const setField = (k) => (e) => { idemRef.current = makeIdemKey(); setForm((p) => ({ ...p, [k]: e.target.value })) }
@@ -187,10 +201,10 @@ export default function MaterialsPanel() {
       </Modal>
 
       <Modal
-        open={Boolean(stockTarget)} onClose={() => setStockTarget(null)} size="lg"
+        open={Boolean(stockTarget)} onClose={closeStockHistory} size="lg"
         title={`Kartu Stok: ${stockTarget?.name || ''}`}
         description={`Stok saat ini: ${formatQty(stockTarget?.current_stock)} ${stockTarget?.unit || ''}`}
-        footer={<Button variant="secondary" onClick={() => setStockTarget(null)}>Tutup</Button>}
+        footer={<Button variant="secondary" onClick={closeStockHistory}>Tutup</Button>}
       >
         <DataTable
           ariaLabel="Riwayat kartu stok"

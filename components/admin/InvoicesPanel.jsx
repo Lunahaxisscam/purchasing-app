@@ -3,16 +3,26 @@ import { Badge, Button, Card, DataTable, FormField, Modal } from '../ui'
 import { apiFetch, getAccessToken, todayWib } from '../../lib/v2/clientAuth'
 import { gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import { formatRpFull, formatRpThousands } from '../../lib/format/currency'
+import { InvoiceCancelModal, InvoicePayModal } from './InvoiceModals'
 
 const emptyItem = () => ({ description: '', qty: '1', unit_price: '0' })
+
+function computePaid(row) {
+  if (Array.isArray(row?.sales_invoice_payments)) {
+    return row.sales_invoice_payments.reduce((s, p) => s + Number(p.amount || 0), 0)
+  }
+  if (row?.amount_paid !== undefined && row?.amount_paid !== null) return Number(row.amount_paid) || 0
+  if (row?.paid_amount !== undefined && row?.paid_amount !== null) return Number(row.paid_amount) || 0
+  if (row?.remaining_amount !== undefined && row?.remaining_amount !== null) {
+    return Math.max(0, Number(row?.total_amount || 0) - Number(row.remaining_amount || 0))
+  }
+  return 0
+}
 
 function computeRemaining(row) {
   if (row?.remaining_amount !== undefined && row?.remaining_amount !== null) return Math.max(0, Number(row.remaining_amount) || 0)
   if (row?.amount_due !== undefined && row?.amount_due !== null) return Math.max(0, Number(row.amount_due) || 0)
-  const paidFromList = Array.isArray(row?.sales_invoice_payments)
-    ? row.sales_invoice_payments.reduce((s, p) => s + Number(p.amount || 0), 0)
-    : Number(row?.paid_amount || 0)
-  return Math.max(0, Number(row?.total_amount || 0) - paidFromList)
+  return Math.max(0, Number(row?.total_amount || 0) - computePaid(row))
 }
 
 export default function InvoicesPanel() {
@@ -28,8 +38,11 @@ export default function InvoicesPanel() {
   const [payTarget, setPayTarget] = useState(null)
   const [payForm, setPayForm] = useState({ amount: '', paid_at: todayWib(), payment_ref: '', proof_path: '', notes: '' })
   const [payError, setPayError] = useState('')
+  const [cancelTarget, setCancelTarget] = useState(null)
+  const [cancelError, setCancelError] = useState('')
   const [busyId, setBusyId] = useState(null)
   const idemRef = useRef(makeIdemKey())
+  const paySeqRef = useRef(0)
 
   const loadData = useCallback(async () => {
     setLoading(true); setError('')
@@ -64,17 +77,28 @@ export default function InvoicesPanel() {
   }
 
   async function openPay(r) {
+    const seq = ++paySeqRef.current
     setBusyId(r.id); setError(''); setPayError(''); idemRef.current = makeIdemKey()
     let detail = r
-    if (r.remaining_amount === undefined && r.paid_amount === undefined) {
+    let detailFailed = false
+    let failMsg = ''
+    if (r.remaining_amount === undefined && r.paid_amount === undefined && r.amount_paid === undefined && !Array.isArray(r.sales_invoice_payments)) {
       const res = await apiFetch(`/api/v2/invoices/${r.id}`)
-      if (res.ok && res.data) detail = res.data
+      if (seq !== paySeqRef.current) return
+      if (!res.ok || !res.data) {
+        detailFailed = true
+        failMsg = res.error?.message || 'Gagal memuat detail sisa tagihan invoice.'
+      } else {
+        detail = res.data
+      }
     }
     setBusyId(null)
-    const remaining = computeRemaining(detail)
-    setPayTarget({ ...detail, remaining })
-    setPayForm({ amount: remaining > 0 ? String(remaining) : '', paid_at: todayWib(), payment_ref: '', proof_path: '', notes: '' })
+    const remaining = detailFailed ? null : computeRemaining(detail)
+    setPayError(failMsg)
+    setPayTarget({ ...detail, remaining, detailFailed })
+    setPayForm({ amount: !detailFailed && remaining > 0 ? String(remaining) : '', paid_at: todayWib(), payment_ref: '', proof_path: '', notes: '' })
   }
+  const closePay = () => { paySeqRef.current += 1; setBusyId(null); setPayTarget(null); setPayError('') }
 
   const updateForm = (k, v) => { idemRef.current = makeIdemKey(); setForm((p) => ({ ...p, [k]: v })) }
   const updateItem = (idx, k, v) => { idemRef.current = makeIdemKey(); setForm((p) => ({ ...p, items: p.items.map((it, i) => (i === idx ? { ...it, [k]: v } : it)) })) }
@@ -99,16 +123,27 @@ export default function InvoicesPanel() {
     setDraftOpen(false); await loadData()
   }
 
-  async function runAction(id, action, body = {}) {
+  async function runAction(id, action, body = {}, idempotencyKey = null) {
     setBusyId(id); setError('')
-    const res = await apiFetch(`/api/v2/invoices/${id}/${action}`, { method: 'POST', idempotencyKey: makeIdemKey(), body })
+    const res = await apiFetch(`/api/v2/invoices/${id}/${action}`, { method: 'POST', idempotencyKey: idempotencyKey || makeIdemKey(), body })
     setBusyId(null)
-    if (!res.ok) { setError(res.error?.message || `Gagal memproses aksi ${action}.`); return }
+    if (!res.ok) { const msg = res.error?.message || `Gagal memproses aksi ${action}.`; setError(msg); return { ok: false, error: msg } }
     await loadData()
+    return { ok: true, error: null }
+  }
+
+  async function confirmCancel() {
+    if (!cancelTarget) return
+    setCancelError('')
+    const res = await runAction(cancelTarget.id, 'cancel', {}, idemRef.current)
+    if (!res.ok) { setCancelError(res.error); return }
+    idemRef.current = makeIdemKey()
+    setCancelTarget(null)
   }
 
   async function handlePay(e) {
     e.preventDefault()
+    if (payTarget?.detailFailed) return
     const payment_ref = payForm.payment_ref.trim() || null
     const proof_path = payForm.proof_path.trim() || null
     if (Number(payForm.amount) <= 0 || (!payment_ref && !proof_path)) {
@@ -155,15 +190,19 @@ export default function InvoicesPanel() {
         ariaLabel="Tabel invoice penjualan" columns={columns} rows={visibleRows} loading={loading} error={error} onRetry={loadData} searchable
         filters={[{ key: 'all', label: 'Semua', count: rows.length }, { key: 'NOIR', label: 'Noir', count: rows.filter((r) => r.brand === 'NOIR').length }, { key: 'KABINEKU', label: 'Kabineku', count: rows.filter((r) => r.brand === 'KABINEKU').length }]}
         activeFilter={brandFilter} onFilterChange={setBrandFilter} onResetFilters={() => setBrandFilter('all')} emptyMessage="Belum ada invoice penjualan."
-        renderActions={(r) => (
-          <>
-            {r.status === 'DRAFT' && <Button variant="secondary" size="sm" loading={busyId === r.id} onClick={() => openEdit(r)}>Edit</Button>}
-            {r.status === 'DRAFT' && <Button variant="primary" size="sm" loading={busyId === r.id} onClick={() => runAction(r.id, 'issue')}>Terbitkan</Button>}
-            {r.status === 'TERBIT' && <Button variant="primary" size="sm" loading={busyId === r.id} onClick={() => openPay(r)}>Catat Bayar</Button>}
-            {(r.status === 'DRAFT' || r.status === 'TERBIT') && <Button variant="danger" size="sm" loading={busyId === r.id} onClick={() => runAction(r.id, 'cancel')}>Batal</Button>}
-            <Button variant="ghost" size="sm" loading={busyId === r.id} onClick={() => handlePdf(r)}>Unduh PDF</Button>
-          </>
-        )}
+        renderActions={(r) => {
+          const hasPartialPaid = computePaid(r) > 0
+          return (
+            <>
+              {r.status === 'DRAFT' && <Button variant="secondary" size="sm" loading={busyId === r.id} onClick={() => openEdit(r)}>Edit</Button>}
+              {r.status === 'DRAFT' && <Button variant="primary" size="sm" loading={busyId === r.id} onClick={() => runAction(r.id, 'issue')}>Terbitkan</Button>}
+              {r.status === 'TERBIT' && <Button variant="primary" size="sm" loading={busyId === r.id} onClick={() => openPay(r)}>Catat Bayar</Button>}
+              {r.status === 'DRAFT' && <Button variant="danger" size="sm" loading={busyId === r.id} onClick={() => runAction(r.id, 'cancel')}>Batal</Button>}
+              {r.status === 'TERBIT' && !hasPartialPaid && <Button variant="danger" size="sm" loading={busyId === r.id} onClick={() => { idemRef.current = makeIdemKey(); setCancelError(''); setCancelTarget(r) }}>Batal</Button>}
+              <Button variant="ghost" size="sm" loading={busyId === r.id} onClick={() => handlePdf(r)}>Unduh PDF</Button>
+            </>
+          )
+        }}
       />
 
       <Modal open={draftOpen} onClose={() => !saving && setDraftOpen(false)} size="lg" title={form.id ? `Edit Draf ${form.brand}` : `Buat Draf Invoice ${form.brand}`} footer={<><Button variant="ghost" onClick={() => setDraftOpen(false)} disabled={saving}>Tutup</Button><Button type="submit" form="inv-draft-form" variant="primary" loading={saving}>Simpan Draf</Button></>}>
@@ -193,16 +232,16 @@ export default function InvoicesPanel() {
         </form>
       </Modal>
 
-      <Modal open={Boolean(payTarget)} onClose={() => !saving && setPayTarget(null)} size="sm" title={`Catat Pembayaran ${payTarget?.invoice_number || ''}`} description={`Sisa tagihan: ${formatRpFull(payTarget?.remaining ?? 0)}. Isi nominal dan minimal salah satu referensi atau bukti.`} footer={<><Button variant="ghost" onClick={() => setPayTarget(null)} disabled={saving}>Batal</Button><Button type="submit" form="inv-pay-form" variant="primary" loading={saving}>Simpan Pembayaran</Button></>}>
-        <form id="inv-pay-form" onSubmit={handlePay} style={{ display: 'grid', gap: 'var(--space-3, 12px)' }}>
-          <FormField label="Nominal Bayar (Rp)" type="number" min="0.01" step="any" required value={payForm.amount} onChange={updatePay('amount')} />
-          <FormField label="Tanggal Bayar" type="date" required value={payForm.paid_at} onChange={updatePay('paid_at')} />
-          <FormField label="Referensi Pembayaran" value={payForm.payment_ref} onChange={updatePay('payment_ref')} placeholder="Contoh: TRF-BCA-202612" />
-          <FormField label="Bukti Transfer (URL / Path)" value={payForm.proof_path} onChange={updatePay('proof_path')} placeholder="Opsional jika referensi diisi" />
-          <FormField label="Catatan" value={payForm.notes} onChange={updatePay('notes')} />
-          {payError && <div role="alert" style={{ color: 'var(--danger-ink)', fontSize: 'var(--text-sm, 0.8125rem)', fontWeight: 500 }}>{payError}</div>}
-        </form>
-      </Modal>
+      <InvoicePayModal
+        target={payTarget} saving={saving} form={payForm} error={payError}
+        onClose={closePay} onRetryDetail={openPay} onUpdateField={updatePay} onSubmit={handlePay}
+      />
+
+      <InvoiceCancelModal
+        target={cancelTarget} busy={busyId === cancelTarget?.id}
+        customerName={customerMap.get(cancelTarget?.customer_id)} error={cancelError}
+        onClose={() => setCancelTarget(null)} onConfirm={confirmCancel}
+      />
     </Card>
   )
 }

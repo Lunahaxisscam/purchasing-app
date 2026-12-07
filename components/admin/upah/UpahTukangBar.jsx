@@ -1,7 +1,37 @@
 import React, { useState } from 'react'
 import { Button, FormField, Modal } from '../../ui'
 import { gridStyle } from '../../../lib/v2/uiHelpers'
+import { fmtRp } from './upahHelpers'
 import styles from './upah.module.css'
+
+export function UpahKpiCards({ kpi, workerStale, busy, onQuickKasbon, onQuickTotalan }) {
+  return (
+    <div className={`${styles.cards} ${styles.noPrint}`}>
+      <div className={`${styles.cardItem} ${styles.cardOk}`}>
+        <div className={styles.cardBody}>
+          <div className={styles.cardLbl}>Total Upah Berjalan</div>
+          <div className={styles.cardVal}>{workerStale ? '—' : fmtRp(kpi.totalAktif)}</div>
+          <div className={styles.cardNote}>{workerStale ? 'Memuat data tukang...' : `${kpi.jumlahAktif} proyek aktif${kpi.penyesuaian ? ` — penyesuaian ${fmtRp(kpi.penyesuaian)}` : ''}`}</div>
+        </div>
+      </div>
+      <div className={`${styles.cardItem} ${styles.cardDanger}`}>
+        <div className={styles.cardBody}>
+          <div className={styles.cardLbl}>Total Kasbon Berjalan</div>
+          <div className={styles.cardVal}>{workerStale ? '—' : fmtRp(kpi.kasbonBelum)}</div>
+          <div className={styles.cardNote}>{workerStale ? 'Memuat kasbon...' : (kpi.jumlahKasbon ? `${kpi.jumlahKasbon} belum terpotong` : 'Tidak ada kasbon berjalan')}</div>
+        </div>
+        <Button variant="secondary" size="xs" leftIcon="plus" disabled={workerStale || busy} onClick={onQuickKasbon}>Kasbon</Button>
+      </div>
+      <div className={`${styles.cardItem} ${styles.cardGold}`}>
+        <div className={styles.cardBody}>
+          <div className={styles.cardLbl}>Sisa Saldo Berjalan</div>
+          <div className={styles.cardVal}>{workerStale ? '—' : fmtRp(kpi.sisa)}</div>
+        </div>
+        <Button variant="secondary" size="xs" leftIcon="plus" disabled={workerStale || busy} className={styles.ctaGold} onClick={onQuickTotalan}>Totalan</Button>
+      </div>
+    </div>
+  )
+}
 
 export default function UpahTukangBar({
   workers, activeWorkerId, onSelectWorker, onCreateWorker, onUpdateWorker, onDeleteWorker, busy,

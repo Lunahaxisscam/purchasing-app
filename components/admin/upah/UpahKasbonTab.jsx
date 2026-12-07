@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import { Badge, Button, Modal } from '../../ui'
 import { todayWib } from '../../../lib/v2/clientAuth'
+import { makeIdemKey } from '../../../lib/v2/uiHelpers'
 import { filterByPeriod, fmtRp, fmtTgl, formatMoneyInput, parseMoney, rekapKasbonBulanan } from './upahHelpers'
 import styles from './upah.module.css'
 
@@ -19,6 +20,8 @@ export default function UpahKasbonTab({
   const [form, setForm] = useState(EMPTY)
   const [delTarget, setDelTarget] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const idemRef = useRef(makeIdemKey())
+  const delIdemRef = useRef(makeIdemKey())
 
   const decorated = useMemo(() => kasbons.map((k) => {
     const alloc = allocationMap.get(k.id)
@@ -42,10 +45,12 @@ export default function UpahKasbonTab({
   const rows = useMemo(() => (statusFilter === 'all' ? filteredItems : filteredItems.filter((k) => (statusFilter === 'done' ? k.terpotong : k.jenis === 'KASBON' && !k.terpotong))), [filteredItems, statusFilter])
   const rekap = useMemo(() => rekapKasbonBulanan(filteredItems), [filteredItems])
 
-  function resetForm() { setEditId(null); setForm(EMPTY()) }
+  const updateField = (k, val) => { idemRef.current = makeIdemKey(); setForm((p) => ({ ...p, [k]: val })) }
+
+  function resetForm() { idemRef.current = makeIdemKey(); setEditId(null); setForm(EMPTY()) }
 
   function startEdit(k) {
-    setEditId(k.id)
+    idemRef.current = makeIdemKey(); setEditId(k.id)
     setForm({ tanggal: k.tanggal || todayWib(), jenis: k.jenis || 'KASBON', uraian: k.uraian || '', metode: k.metode || '', nominal: k.nominal ? Math.round(k.nominal).toLocaleString('id-ID') : '', bukti: k.bukti || '' })
     onToggleForm(true)
   }
@@ -56,15 +61,15 @@ export default function UpahKasbonTab({
     if (!form.tanggal || nominal <= 0 || submitting) return
     setSubmitting(true)
     const payload = { tanggal: form.tanggal, jenis: form.jenis, uraian: form.uraian.trim() || (form.jenis === 'PELUNASAN' ? 'Pelunasan' : 'Kasbon'), metode: form.metode || null, nominal, bukti: form.bukti.trim() || null }
-    const ok = editId ? await onUpdateKasbon(editId, payload) : await onCreateKasbon(payload)
+    const ok = editId ? await onUpdateKasbon(editId, payload, idemRef.current) : await onCreateKasbon(payload, idemRef.current)
     setSubmitting(false)
     if (ok) { resetForm(); onToggleForm(false) }
   }
 
   async function confirmDelete() {
     if (!delTarget) return
-    setSubmitting(true); const ok = await onDeleteKasbon(delTarget.id); setSubmitting(false)
-    if (ok) setDelTarget(null)
+    setSubmitting(true); const ok = await onDeleteKasbon(delTarget.id, delIdemRef.current); setSubmitting(false)
+    if (ok) { delIdemRef.current = makeIdemKey(); setDelTarget(null) }
   }
 
   return (
@@ -75,7 +80,7 @@ export default function UpahKasbonTab({
             <button key={k} type="button" className={`${styles.chip} ${statusFilter === k ? styles.chipActive : ''}`} onClick={() => setStatusFilter(k)}>{lbl}</button>
           ))}
         </div>
-        <Button variant="primary" size="xs" leftIcon={formOpen ? 'close' : 'plus'} onClick={() => { if (formOpen) { resetForm(); onToggleForm(false) } else onToggleForm(true) }}>
+        <Button variant="primary" size="xs" leftIcon={formOpen ? 'close' : 'plus'} onClick={() => { if (formOpen) { resetForm(); onToggleForm(false) } else { idemRef.current = makeIdemKey(); onToggleForm(true) } }}>
           {formOpen ? 'Tutup Form' : 'Catat Kasbon'}
         </Button>
       </div>
@@ -84,32 +89,32 @@ export default function UpahKasbonTab({
         <form className={styles.formGrid} onSubmit={handleSubmit}>
           <label className={styles.field}>
             <span>Tanggal</span>
-            <input type="date" className={styles.input} required value={form.tanggal} onChange={(e) => setForm((p) => ({ ...p, tanggal: e.target.value }))} />
+            <input type="date" className={styles.input} required value={form.tanggal} onChange={(e) => updateField('tanggal', e.target.value)} />
           </label>
           <label className={styles.field}>
             <span>Jenis</span>
-            <select className={styles.select} value={form.jenis} onChange={(e) => setForm((p) => ({ ...p, jenis: e.target.value }))}>
+            <select className={styles.select} value={form.jenis} onChange={(e) => updateField('jenis', e.target.value)}>
               <option value="KASBON">Kasbon</option>
               <option value="PELUNASAN">Pelunasan</option>
             </select>
           </label>
           <label className={`${styles.field} ${styles.wide}`}>
             <span>Deskripsi</span>
-            <input className={styles.input} placeholder="cth: kasbon mingguan" value={form.uraian} onChange={(e) => setForm((p) => ({ ...p, uraian: e.target.value }))} />
+            <input className={styles.input} placeholder="cth: kasbon mingguan" value={form.uraian} onChange={(e) => updateField('uraian', e.target.value)} />
           </label>
           <label className={styles.field}>
             <span>Metode</span>
-            <select className={styles.select} value={form.metode} onChange={(e) => setForm((p) => ({ ...p, metode: e.target.value }))}>
+            <select className={styles.select} value={form.metode} onChange={(e) => updateField('metode', e.target.value)}>
               <option value="">—</option><option>Tunai</option><option>Transfer</option><option>Lainnya</option>
             </select>
           </label>
           <label className={styles.field}>
             <span>Nominal (Rp)</span>
-            <input className={`${styles.input} ${styles.inputNum}`} inputMode="numeric" required placeholder="500.000" value={form.nominal} onChange={(e) => setForm((p) => ({ ...p, nominal: formatMoneyInput(e.target.value) }))} />
+            <input className={`${styles.input} ${styles.inputNum}`} inputMode="numeric" required placeholder="500.000" value={form.nominal} onChange={(e) => updateField('nominal', formatMoneyInput(e.target.value))} />
           </label>
           <label className={`${styles.field} ${styles.wide}`}>
             <span>Bukti (link / keterangan)</span>
-            <input className={styles.input} placeholder="opsional — link foto / no. referensi transfer" value={form.bukti} onChange={(e) => setForm((p) => ({ ...p, bukti: e.target.value }))} />
+            <input className={styles.input} placeholder="opsional — link foto / no. referensi transfer" value={form.bukti} onChange={(e) => updateField('bukti', e.target.value)} />
           </label>
           <div className={styles.formBtns}>
             <Button type="submit" variant="primary" size="sm" loading={submitting}>{editId ? 'Simpan Perubahan' : 'Tambah Kasbon'}</Button>
@@ -170,7 +175,9 @@ export default function UpahKasbonTab({
             </thead>
             <tbody>
               {rows.map((k) => {
-                const locked = finalKasbonSet.has(k.id)
+                const isFinal = finalKasbonSet.has(k.id) || k.status === 'final'
+                const isReserved = Boolean(k.totalanId || k.totalan_id || k.status === 'reserved')
+                const isPosted = Boolean(k.kasbon_entry_id)
                 const isUrl = /^https?:\/\//i.test(k.bukti || '')
                 return (
                   <tr key={k.id}>
@@ -189,12 +196,14 @@ export default function UpahKasbonTab({
                       ) : <Badge status="DRAFT" label="Belum terpotong" />}
                     </td>
                     <td className={`${styles.td} ${styles.num}`}>
-                      {locked ? <Badge status="VOID" label={`Dikunci — ${k.totalanNo || 'final'}`} /> : (
-                        <div className={styles.rowActions}>
-                          <Button variant="secondary" size="xs" onClick={() => startEdit(k)}>Edit</Button>
-                          <Button variant="danger" size="xs" onClick={() => setDelTarget(k)}>Hapus</Button>
-                        </div>
-                      )}
+                      {isFinal ? <Badge status="VOID" label={`Dikunci — ${k.totalanNo || 'final'}`} />
+                        : isReserved ? <Badge status="DRAFT" label={`Di draf — ${k.totalanNo || 'totalan'}`} />
+                          : isPosted ? <Badge status="VOID" label="Tercatat di buku" /> : (
+                            <div className={styles.rowActions}>
+                              <Button variant="secondary" size="xs" onClick={() => startEdit(k)}>Edit</Button>
+                              <Button variant="danger" size="xs" onClick={() => { delIdemRef.current = makeIdemKey(); setDelTarget(k) }}>Hapus</Button>
+                            </div>
+                          )}
                     </td>
                   </tr>
                 )

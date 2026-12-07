@@ -45,7 +45,7 @@ export default function PurchaseFormModal({
         </div>
 
         <div style={gridStyle(170)}>
-          <FormField label="Purchase Request (Opsional)" as="select" value={form.purchase_request_id} onChange={(e) => onSelectPr(e.target.value)} options={[{ value: '', label: 'Tanpa PR (Pembelian Langsung)' }, ...requests.map((r) => ({ value: r.id, label: `${r.request_ref} (${r.status})` }))]} />
+          <FormField label="Purchase Request (Opsional)" as="select" disabled={prLoading} value={form.purchase_request_id} onChange={(e) => onSelectPr(e.target.value)} options={[{ value: '', label: 'Tanpa PR (Pembelian Langsung)' }, ...requests.map((r) => ({ value: r.id, label: `${r.request_ref} (${r.status})` }))]} />
           <FormField label="Alokasi" as="select" required disabled={Boolean(form.purchase_request_id)} value={form.allocation_type} onChange={(e) => onUpdateForm('allocation_type', e.target.value)} options={[{ value: 'project', label: 'Proyek' }, { value: 'warehouse_stock', label: 'Stok Gudang' }]} />
           {form.allocation_type === 'project' && (
             <FormField label="Proyek" as="select" required disabled={Boolean(form.purchase_request_id)} value={form.project_id} onChange={(e) => onUpdateForm('project_id', e.target.value)} options={[{ value: '', label: 'Pilih proyek aktif...' }, ...projects.map((p) => ({ value: p.id, label: p.code ? `[${p.code}] ${p.name}` : p.name }))]} />

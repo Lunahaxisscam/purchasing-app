@@ -3,9 +3,18 @@ import { fetchAllPages } from '../../lib/v2/clientAuth'
 import styles from './MaterialSelect.module.css'
 import { Icon } from './icons'
 
-export async function fetchAllMaterials() {
+export async function fetchMaterialsResult() {
   const res = await fetchAllPages('/api/v2/materials')
-  return res?.ok && Array.isArray(res.data?.items) ? res.data.items : []
+  return {
+    ok: Boolean(res?.ok),
+    items: res?.ok && Array.isArray(res.data?.items) ? res.data.items : [],
+    error: res?.ok ? null : (res?.error || { message: 'Gagal memuat daftar material.' })
+  }
+}
+
+export async function fetchAllMaterials() {
+  const { items } = await fetchMaterialsResult()
+  return items
 }
 
 function formatStock(val) {

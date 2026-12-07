@@ -8,7 +8,7 @@ import UpahSlipModal from './UpahSlipModal'
 import styles from './upah.module.css'
 
 export default function UpahTotalanTab({
-  workerName, projects, items, kasbons, computedTotalans, adjustments, allocationMap, lunasSet,
+  workerName, projects, items, kasbons, computedTotalans, adjustments, penyesuaianError = '', onRetryLoad, allocationMap, lunasSet,
   composerOpen, onToggleComposer, onCreateTotalan, onUpdatePayment, onDeleteTotalan, onFinalizeTotalan,
 }) {
   const [period, setPeriod] = useState('quarter')
@@ -81,7 +81,7 @@ export default function UpahTotalanTab({
 
   async function submitFinalize(e) {
     e.preventDefault()
-    if (!finalizeTarget || busy) return
+    if (!finalizeTarget || busy || penyesuaianError) return
     const cleanReason = reason.trim()
     const needReason = finalizeMeta.projectedSaldo !== 0
     if (needReason && cleanReason.length < 5) { setModalErr('Sisa totalan tidak nol — alasan pengalihan minimal 5 karakter.'); return }
@@ -140,6 +140,12 @@ export default function UpahTotalanTab({
           />
         )}
 
+        {penyesuaianError && (
+          <div role="alert" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', background: 'var(--danger-tint)', color: 'var(--danger-ink)', border: '1px solid var(--danger-border)', borderRadius: 'var(--r-sm, 8px)', padding: 'var(--space-2, 8px) var(--space-3, 12px)', fontSize: 'var(--text-sm)', marginBottom: 'var(--space-2)' }}>
+            <span>Penyesuaian hak gagal dimuat ({penyesuaianError}). Finalisasi dinonaktifkan sementara.</span>
+            {onRetryLoad && <Button variant="secondary" size="xs" onClick={onRetryLoad}>Muat Ulang</Button>}
+          </div>
+        )}
         <h3 style={{ margin: '0 0 var(--space-1)', fontSize: 'var(--text-base)' }}>
           {periodRes.items.length ? `Daftar Riwayat Totalan (${periodRes.items.length})` : 'Daftar Riwayat Totalan'}
         </h3>
@@ -148,7 +154,7 @@ export default function UpahTotalanTab({
         ) : periodRes.items.map((t) => (
           <UpahHistoryCard
             key={t.id} totalan={t} workerName={workerName} projects={projects} items={items}
-            loadingSlip={loadingSlipId === t.id}
+            loadingSlip={loadingSlipId === t.id} disableFinalize={Boolean(penyesuaianError)}
             onOpenSlip={openSlip} onOpenPay={openPay}
             onOpenFinalize={(row) => { setFinalizeTarget(row); setReason(''); setModalErr('') }}
             onDelete={setDelTarget}
@@ -191,7 +197,7 @@ export default function UpahTotalanTab({
         open={Boolean(finalizeTarget)} onClose={() => !busy && setFinalizeTarget(null)} size="sm"
         title={`Finalisasi & Kunci ${finalizeTarget?.no || ''}`}
         description="Totalan final mengunci proyek dan kasbon terpilih serta mencatat upah borongan ke Finance."
-        footer={<><Button variant="ghost" onClick={() => setFinalizeTarget(null)} disabled={busy}>Batal</Button><Button type="submit" form="upah-fin-form" variant="primary" loading={busy}>Finalisasi</Button></>}
+        footer={<><Button variant="ghost" onClick={() => setFinalizeTarget(null)} disabled={busy}>Batal</Button><Button type="submit" form="upah-fin-form" variant="primary" loading={busy} disabled={Boolean(penyesuaianError)}>Finalisasi</Button></>}
       >
         <form id="upah-fin-form" onSubmit={submitFinalize} style={{ display: 'grid', gap: 'var(--space-2)' }}>
           <div style={{ background: 'var(--sand-soft)', border: '1px solid var(--sand-border)', borderRadius: 'var(--r-sm, 8px)', padding: 'var(--space-3, 12px)', fontSize: 'var(--text-xs, 0.75rem)', display: 'grid', gap: '4px' }}>

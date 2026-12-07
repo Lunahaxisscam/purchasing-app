@@ -1,45 +1,23 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/router'
-import { Badge, Button, Card, DataTable, fetchAllMaterials } from '../ui'
+import { Badge, Button, Card, DataTable, fetchMaterialsResult } from '../ui'
 import { apiFetch, fetchAllPages, todayWib } from '../../lib/v2/clientAuth'
 import { listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import { formatRpFull } from '../../lib/format/currency'
 import PurchaseFormModal from './PurchaseFormModal'
 import PurchaseDetailModal from './PurchaseDetailModal'
 import PurchasePaymentModal from './PurchasePaymentModal'
-import { ItemPreviewCell, SelectionBar, fmtQty, makeSelectCol, useGroupSelection } from './opsShared'
+import { ItemPreviewCell, RefErrorBanner, SelectionBar, collectRefError, computePurchaseTotal, fmtQty, makeSelectCol, nextSeqRef, useGroupSelection, workshopSubtext } from './opsShared'
 
 const emptyLine = () => ({ purchase_request_item_id: null, material_id: '', qty: '1', unit_price: '' })
 const subStyle = { fontSize: 'var(--text-xs, 0.75rem)', color: 'var(--text-muted)' }
 const PAY_LABELS = { UNPAID: 'Belum Bayar', PARTIAL: 'Sebagian', PAID: 'Lunas' }
 const PAY_FILTERS = [{ key: 'all', label: 'Semua' }, { key: 'UNPAID', label: 'Belum Bayar' }, { key: 'PARTIAL', label: 'Sebagian' }, { key: 'PAID', label: 'Lunas' }]
-
-function nextPoRef(rows) {
-  let max = 0
-  for (const r of rows) { const m = String(r.purchase_ref || '').match(/^PO-(\d{1,5})$/i); if (m) max = Math.max(max, parseInt(m[1], 10)) }
-  return `PO-${String(max + 1).padStart(3, '0')}`
-}
-
 const initialForm = (rows = [], projects = []) => ({
-  purchase_ref: nextPoRef(rows), vendor_id: '', allocation_type: 'project',
+  purchase_ref: nextSeqRef(rows, 'purchase_ref', 'PO'), vendor_id: '', allocation_type: 'project',
   project_id: projects[0]?.id || '', purchase_request_id: '', purchase_date: todayWib(),
   shipping_cost: '0', extra_cost: '0', payment_status: 'UNPAID', receipt_path: '', notes: '', items: [emptyLine()]
 })
-
-function computeTotal(row) {
-  const direct = row?.total_amount ?? row?.grand_total ?? row?.total
-  if (direct !== undefined && direct !== null && direct !== '') return Number(direct) || 0
-  const lines = Array.isArray(row?.items) ? row.items : (Array.isArray(row?.purchase_items) ? row.purchase_items : [])
-  return lines.reduce((acc, it) => acc + (Number(it.qty || 0) * Number(it.unit_price || 0)), 0) + Number(row?.shipping_cost || 0) + Number(row?.extra_cost || 0)
-}
-
-function workshopSubtext(r) {
-  if (r.voided_at || r.allocation_type !== 'project') return null
-  if (r.handover_status === 'DONE') return 'Sudah di-HO'
-  if (r.handover_status === 'PARTIAL') return r.handover_remaining_items ? `Workshop: Sebagian di-HO (${r.handover_remaining_items} sisa)` : 'Workshop: Sebagian di-HO'
-  if (r.handover_status === 'NONE') return 'Workshop: Belum di-HO'
-  return null
-}
 
 export default function PurchasesPanel() {
   const router = useRouter()
@@ -49,6 +27,7 @@ export default function PurchasesPanel() {
   const [refs, setRefs] = useState({ vendors: [], projects: [], materials: [], requests: [] })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [refError, setRefError] = useState('')
   const [search, setSearch] = useState('')
   const [filterAlloc, setFilterAlloc] = useState('all')
   const [filterPay, setFilterPay] = useState('all')
@@ -62,22 +41,25 @@ export default function PurchasesPanel() {
   const [payTarget, setPayTarget] = useState(null)
   const idemRef = useRef(makeIdemKey())
   const handledPrRef = useRef('')
+  const prSeqRef = useRef(0)
+  const detailSeqRef = useRef(0)
 
   const sel = useGroupSelection(pendingItems, 'purchase_request_item_id', 'purchase_request_id')
 
   const loadData = useCallback(async () => {
-    setLoading(true); setError('')
-    const [qRes, pRes, vRes, prjRes, allMaterials, reqRes] = await Promise.all([
+    setLoading(true); setError(''); setRefError('')
+    const [qRes, pRes, vRes, prjRes, matRes, reqRes] = await Promise.all([
       fetchAllPages('/api/v2/purchase-requests/pending-items'), apiFetch('/api/v2/purchases?limit=200'),
       apiFetch('/api/v2/vendors?limit=200'), apiFetch('/api/v2/projects?status=ACTIVE&limit=200'),
-      fetchAllMaterials(), apiFetch('/api/v2/purchase-requests?limit=200')
+      fetchMaterialsResult(), apiFetch('/api/v2/purchase-requests?limit=200')
     ])
     setLoading(false)
     const hardErr = [!pRes.ok && pRes, !qRes.ok && qRes.status !== 404 && qRes].find(Boolean)
     if (hardErr) setError(hardErr.error?.message || 'Gagal memuat data pembelian.')
+    setRefError(collectRefError([['vendor', vRes], ['proyek', prjRes], ['material', matRes], ['daftar PR', reqRes]]))
     setPendingItems(listFrom(qRes)); setRows(listFrom(pRes))
     const openReqs = listFrom(reqRes).filter((r) => ['OPEN', 'PARTIAL'].includes(String(r.status || '').toUpperCase()))
-    setRefs({ vendors: listFrom(vRes), projects: listFrom(prjRes), materials: allMaterials, requests: openReqs })
+    setRefs({ vendors: listFrom(vRes), projects: listFrom(prjRes), materials: matRes.items, requests: openReqs })
   }, [])
 
   useEffect(() => { loadData() }, [loadData])
@@ -95,6 +77,7 @@ export default function PurchasesPanel() {
   function openFromPendingItems(list) {
     if (!list?.length) return
     const head = list[0]
+    prSeqRef.current += 1; setPrLoading(false)
     idemRef.current = makeIdemKey(); setFormError('')
     setForm({
       ...initialForm(rows, refs.projects),
@@ -110,10 +93,12 @@ export default function PurchasesPanel() {
   }
 
   const handleSelectPr = useCallback(async (prId, baseForm = null) => {
+    const seq = ++prSeqRef.current
     idemRef.current = makeIdemKey(); setFormError('')
-    if (!prId) { setForm((p) => ({ ...(baseForm || p), purchase_request_id: '', items: [emptyLine()] })); return }
+    if (!prId) { setPrLoading(false); setForm((p) => ({ ...(baseForm || p), purchase_request_id: '', items: [emptyLine()] })); return }
     setPrLoading(true); setForm((p) => ({ ...(baseForm || p), purchase_request_id: prId }))
     const res = await apiFetch(`/api/v2/purchase-requests/${prId}`)
+    if (seq !== prSeqRef.current) return
     setPrLoading(false)
     if (!res.ok) { setFormError(res.error?.message || 'Gagal memuat item Purchase Request.'); return }
     const pr = res.data || {}
@@ -137,12 +122,16 @@ export default function PurchasesPanel() {
   }, [router, router.isReady, prQuery, loading, rows, refs.projects, handleSelectPr])
 
   async function openDetail(row) {
+    const seq = ++detailSeqRef.current
     setDetailBusyId(row.id); setDetailState({ open: true, loading: true, error: '', data: row })
     const res = await apiFetch(`/api/v2/purchases/${row.id}`)
+    if (seq !== detailSeqRef.current) return
     setDetailBusyId(null)
     if (!res.ok) { setDetailState({ open: true, loading: false, error: res.error?.message || 'Gagal memuat rincian pembelian.', data: row }); return }
     setDetailState({ open: true, loading: false, error: '', data: res.data || row })
   }
+  const closeCreate = () => { prSeqRef.current += 1; setPrLoading(false); setCreateOpen(false) }
+  const closeDetail = () => { detailSeqRef.current += 1; setDetailBusyId(null); setDetailState({ open: false, loading: false, error: '', data: null }) }
 
   async function handleCreate(e) {
     e.preventDefault()
@@ -196,7 +185,7 @@ export default function PurchasesPanel() {
     { key: 'purchase_ref', label: 'No. Pembelian', primary: true, render: (r) => <div><div style={{ fontWeight: 600 }}>{r.purchase_ref}</div><div style={subStyle}>{r.purchase_date || '—'} - {r.vendor_name || maps.vendors.get(r.vendor_id) || 'Vendor'}</div></div> },
     { key: 'allocation_type', label: 'Alokasi', render: (r) => <div><div>{r.allocation_type === 'warehouse_stock' ? 'Stok Gudang' : (r.project_name || maps.projects.get(r.project_id) || 'Proyek')}</div><div style={subStyle}>{r.purchase_request_id ? 'Terkait PR' : 'Pembelian Langsung'}</div></div> },
     { key: 'items_preview', label: 'Item', mobileFull: true, render: (r) => <ItemPreviewCell row={r} /> },
-    { key: 'total', label: 'Total', numeric: true, render: (r) => formatRpFull(computeTotal(r)) },
+    { key: 'total', label: 'Total', numeric: true, render: (r) => formatRpFull(computePurchaseTotal(r)) },
     { key: 'status', label: 'Status', render: (r) => (r.voided_at ? <Badge status="BATAL" label="Void / Batal" /> : (<div><Badge status={r.payment_status || 'UNPAID'} label={PAY_LABELS[r.payment_status] || r.payment_status || 'Belum Bayar'} />{r.is_legacy_history && <div style={subStyle}>Histori V1</div>}{workshopSubtext(r) && <div style={subStyle}>{workshopSubtext(r)}</div>}</div>)) }
   ]), [maps])
 
@@ -206,11 +195,11 @@ export default function PurchasesPanel() {
         <Button role="tab" aria-selected={tab === 'queue'} variant={tab === 'queue' ? 'primary' : 'secondary'} size="sm" onClick={() => setTab('queue')}>Antrean PR ({pendingItems.length})</Button>
         <Button role="tab" aria-selected={tab === 'history'} variant={tab === 'history' ? 'primary' : 'secondary'} size="sm" onClick={() => setTab('history')}>Riwayat ({rows.length})</Button>
       </div>
-
+      <RefErrorBanner message={refError} onRetry={loadData} />
       <Card
         title={tab === 'queue' ? 'Antrean PR Belum Tuntas' : 'Riwayat Pembelian'}
         subtitle={tab === 'queue' ? 'Centang beberapa item dari PR yang sama atau klik Beli per baris.' : 'Daftar transaksi pembelian proyek dan stok gudang.'}
-        actions={<Button variant="primary" size="sm" leftIcon="plus" onClick={() => { setForm(initialForm(rows, refs.projects)); setFormError(''); idemRef.current = makeIdemKey(); setCreateOpen(true) }}>Catat Pembelian</Button>}
+        actions={<Button variant="primary" size="sm" leftIcon="plus" onClick={() => { prSeqRef.current += 1; setPrLoading(false); setForm(initialForm(rows, refs.projects)); setFormError(''); idemRef.current = makeIdemKey(); setCreateOpen(true) }}>Catat Pembelian</Button>}
       >
         {tab === 'queue' ? (
           <DataTable
@@ -239,8 +228,8 @@ export default function PurchasesPanel() {
         )}
       </Card>
 
-      <PurchaseFormModal open={createOpen} onClose={() => setCreateOpen(false)} onSubmit={handleCreate} saving={saving} prLoading={prLoading} form={form} setForm={setForm} formError={formError} vendors={refs.vendors} projects={refs.projects} materials={refs.materials} requests={refs.requests} matPrices={maps.matPrices} onUpdateForm={updateForm} onUpdateItem={updateItem} onSelectPr={handleSelectPr} />
-      <PurchaseDetailModal open={detailState.open} onClose={() => setDetailState({ open: false, loading: false, error: '', data: null })} loading={detailState.loading} error={detailState.error} detail={detailState.data} vendorMap={maps.vendors} projectMap={maps.projects} materialMap={maps.materials} onVoided={loadData} />
+      <PurchaseFormModal open={createOpen} onClose={closeCreate} onSubmit={handleCreate} saving={saving} prLoading={prLoading} form={form} setForm={setForm} formError={formError} vendors={refs.vendors} projects={refs.projects} materials={refs.materials} requests={refs.requests} matPrices={maps.matPrices} onUpdateForm={updateForm} onUpdateItem={updateItem} onSelectPr={handleSelectPr} />
+      <PurchaseDetailModal open={detailState.open} onClose={closeDetail} loading={detailState.loading} error={detailState.error} detail={detailState.data} vendorMap={maps.vendors} projectMap={maps.projects} materialMap={maps.materials} onVoided={loadData} />
       <PurchasePaymentModal target={payTarget} onClose={() => setPayTarget(null)} onSaved={loadData} vendorName={payTarget && (payTarget.vendor_name || maps.vendors.get(payTarget.vendor_id))} />
     </div>
   )

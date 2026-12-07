@@ -83,3 +83,46 @@ export function SelectionBar({ count, hint, ctaLabel, onConfirm, onClear }) {
     </div>
   )
 }
+
+export function nextSeqRef(rows, field, prefix) {
+  let max = 0
+  const re = new RegExp(`^${prefix}-(\\d{1,5})$`, 'i')
+  for (const r of rows) {
+    const m = String(r?.[field] || '').match(re)
+    if (m) max = Math.max(max, parseInt(m[1], 10))
+  }
+  return `${prefix}-${String(max + 1).padStart(3, '0')}`
+}
+
+export function collectRefError(entries) {
+  const failed = entries.filter(([, r]) => !r?.ok)
+  if (!failed.length) return ''
+  const labels = failed.map(([name]) => name).join(', ')
+  const firstMsg = failed[0][1]?.error?.message || 'Koneksi gagal.'
+  return `Gagal memuat referensi (${labels}): ${firstMsg}`
+}
+
+export function RefErrorBanner({ message, onRetry }) {
+  if (!message) return null
+  return (
+    <div role="alert" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', background: 'var(--danger-tint)', color: 'var(--danger-ink)', border: '1px solid var(--danger-border)', borderRadius: 'var(--r-sm, 8px)', padding: 'var(--space-2, 8px) var(--space-3, 12px)', fontSize: 'var(--text-sm, 0.8125rem)' }}>
+      <span>{message}</span>
+      {onRetry && <Button variant="secondary" size="xs" onClick={onRetry}>Muat Ulang</Button>}
+    </div>
+  )
+}
+
+export function computePurchaseTotal(row) {
+  const direct = row?.total_amount ?? row?.grand_total ?? row?.total
+  if (direct !== undefined && direct !== null && direct !== '') return Number(direct) || 0
+  const lines = Array.isArray(row?.items) ? row.items : (Array.isArray(row?.purchase_items) ? row.purchase_items : [])
+  return lines.reduce((acc, it) => acc + (Number(it.qty || 0) * Number(it.unit_price || 0)), 0) + Number(row?.shipping_cost || 0) + Number(row?.extra_cost || 0)
+}
+
+export function workshopSubtext(r) {
+  if (r.voided_at || r.allocation_type !== 'project') return null
+  if (r.handover_status === 'DONE') return 'Sudah di-HO'
+  if (r.handover_status === 'PARTIAL') return r.handover_remaining_items ? `Workshop: Sebagian di-HO (${r.handover_remaining_items} sisa)` : 'Workshop: Sebagian di-HO'
+  if (r.handover_status === 'NONE') return 'Workshop: Belum di-HO'
+  return null
+}
