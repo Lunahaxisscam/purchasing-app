@@ -78,9 +78,9 @@ function assertReplay(replay, original) {
   assert.deepEqual(replayBody, originalBody)
 }
 
-async function dispatch(path, { method = 'GET', role, stream, headers } = {}) {
+async function dispatch(path, { method = 'GET', role, stream, headers, query } = {}) {
   const req = Object.assign(stream ?? {}, {
-    method, url: `/api/v2/${path}`, query: { route: path.split('/') },
+    method, url: `/api/v2/${path}${query ? `?${new URLSearchParams(query)}` : ''}`, query: { ...query, route: path.split('/') },
     headers: { ...headersFor(role), ...(stream && { 'content-type': 'application/json' }), ...headers },
   })
   const res = responseFixture()
@@ -636,6 +636,136 @@ test('company Finance routes reject operators and serve admin and Bakpau', async
       assert.deepEqual(payload, expectedPayload)
     }
   }
+})
+
+test('petty cash list separates exact global totals, filtered period totals and statement pages', async t => {
+  const project = { code: 'P-01', name: 'Project 01' }
+  const rows = [
+    { id: '4', entry_date: '2026-02-01', entry_type: 'EXPENSE', allocation_type: 'PROJECT', amount: '100.00', voided_at: '2026-02-02', project },
+    { id: '3', entry_date: '2026-02-01', entry_type: 'EXPENSE', allocation_type: 'PROJECT', amount: '0.03', voided_at: null, project },
+    { id: '2', entry_date: '2026-02-01', entry_type: 'EXPENSE', allocation_type: 'OPERATING', amount: '0.02', voided_at: null, project: null },
+    { id: '1', entry_date: '2026-01-31', entry_type: 'TOPUP', allocation_type: null, amount: '999999999999.99', voided_at: null, project: null },
+    ...Array.from({ length: 200 }, (_, i) => ({ id: `0${String(i).padStart(3, '0')}`, entry_date: '2026-01-30',
+      entry_type: 'TOPUP', allocation_type: null, amount: '999999999999.99', voided_at: null, project: null })),
+  ]
+  let calls = 0
+  mockRouteDb(t, (url, init) => {
+    assert.equal(init.method, 'GET')
+    assert.equal(url.pathname, '/rest/v1/petty_cash_entries')
+    calls++
+    const q = url.searchParams
+    const ascending = q.get('order') === 'id.asc'
+    let items = rows.filter(row => (!q.has('voided_at') || row.voided_at === null) &&
+      (!q.has('entry_type') || q.get('entry_type') === `eq.${row.entry_type}`) &&
+      (!q.has('allocation_type') || q.get('allocation_type') === `eq.${row.allocation_type}`) &&
+      q.getAll('entry_date').every(value => value.startsWith('gte.')
+        ? row.entry_date >= value.slice(4) : row.entry_date <= value.slice(4)))
+    if (ascending) items = items.reverse()
+    const offset = Number(q.get('offset')), limit = Number(q.get('limit'))
+    return Response.json(items.slice(offset, offset + limit).map(row => {
+      const item = { ...row }
+      if (!q.get('select').includes('project:projects(code,name)')) delete item.project
+      if (!q.get('select').includes('amount::text')) item.amount = Number(item.amount)
+      return item
+    }))
+  })
+  const get = (role, query = {}) => dispatch('petty-cash', { role, query })
+  assertRejected(await get('operator'), 403, 'FORBIDDEN')
+  for (const query of [{ from: '2026-02-30' }, { from: '2026-02-02', to: '2026-02-01' }, { entry_type: 'VOID' },
+    { allocation_type: 'project' }, { include_voided: 'yes' }, { limit: '201' }, { cursor: '-1' }]) {
+    assertRejected(await get('admin', query), 400, 'INVALID_REQUEST')
+  }
+  assert.equal(calls, 0)
+
+  const totals = { balance: '200999999999997.94', total_topup: '200999999999997.99', total_expense: '0.05' }
+  const filters = { from: '2026-02-01', to: '2026-02-01', entry_type: 'EXPENSE', allocation_type: 'PROJECT', limit: '1' }
+  const period = { ...totals, period_topup: '0', period_expense: '0.03' }
+  for (const role of ['admin', 'bakpau_full']) {
+    const list = await get(role, filters)
+    assert.equal(list.status, 200)
+    assert.deepEqual(list.payload.data, { ...period, items: [rows[1]], next_cursor: null })
+  }
+  const history = await get('admin', { ...filters, include_voided: 'true' })
+  assert.equal(history.status, 200)
+  assert.deepEqual(history.payload.data, { ...period, items: [rows[0]], next_cursor: '1' })
+  const next = await get('admin', { ...filters, include_voided: 'true', cursor: '1' })
+  assert.deepEqual(next.payload.data, { ...period, items: [rows[1]], next_cursor: null })
+})
+
+test('petty cash writes validate allocations and restrict top-up, expenses and void to admin and Bakpau', async t => {
+  // This contract test should not consume the shared fixture's write quota.
+  const previousLimit = process.env.V2_WRITE_RATE_LIMIT
+  process.env.V2_WRITE_RATE_LIMIT = '0'
+  t.after(() => {
+    if (previousLimit === undefined) delete process.env.V2_WRITE_RATE_LIMIT
+    else process.env.V2_WRITE_RATE_LIMIT = previousLimit
+  })
+  const id = adminId
+  const voidPath = `petty-cash/${id}/void`
+  const topup = { entry_date: '2026-02-01', amount: '2500.25' }
+  const expense = { entry_date: topup.entry_date, description: 'Paralon', allocation_type: 'PROJECT',
+    project_id: id, cost_category: 'MATERIAL', qty: '2.5', unit_price: '40.01', receipt_path: 'nota/paralon.jpg' }
+  const operating = { entry_date: topup.entry_date, description: 'Token listrik', allocation_type: 'OPERATING',
+    cost_category: 'BEBAN_WS', project_id: null, amount: '50.10' }
+  const paths = ['petty-cash/topups', 'petty-cash/expenses', voidPath]
+  const post = (role, path, body, key = 'petty-cash-test') => dispatch(path, { role, method: 'POST',
+    stream: Readable.from([JSON.stringify(body)]), headers: key ? { 'idempotency-key': key } : {} })
+  const calls = []
+  mockRouteDb(t, (url, init) => {
+    const rpc = url.pathname.split('/').at(-1)
+    const args = JSON.parse(init.body)
+    calls.push({ rpc, args })
+    if (rpc === 'rpc_void_petty_cash_entry') {
+      if (args.p_payload.reason === 'Sudah batal') return Response.json({ code: '23514' }, { status: 400 })
+      if (args.p_payload.reason === 'Tidak ada') return Response.json({ code: 'P0002' }, { status: 400 })
+      return Response.json({ id, voided_at: '2026-02-02T00:00:00Z' })
+    }
+    return Response.json({ id })
+  })
+  for (const path of paths) {
+    assertRejected(await post('operator', path, {}), 403, 'FORBIDDEN')
+    assertRejected(await post('admin', path, {}, null), 400, 'INVALID_IDEMPOTENCY_KEY')
+  }
+  for (const [path, body] of [
+    [paths[0], { ...topup, amount: '0.00' }],
+    [paths[1], { ...expense, project_id: null }],
+    [paths[1], { ...expense, project_id: 'not-a-uuid' }],
+    [paths[1], { ...expense, cost_category: 'BEBAN_WS' }],
+    [paths[1], { ...operating, project_id: id }],
+    [paths[1], { ...operating, cost_category: 'EXTRA' }],
+    [paths[1], { ...operating, allocation_type: 'WAREHOUSE' }],
+    [paths[1], { ...expense, qty: 0 }],
+    [paths[1], { ...expense, unit_price: -1 }],
+    [paths[1], { ...expense, unit_price: null }],
+    [paths[1], { ...operating, amount: 0 }],
+    [voidPath, { reason: ' ' }],
+    ['petty-cash/not-a-uuid/void', { reason: 'Duplikat' }],
+  ]) assertRejected(await post('admin', path, body), 400, 'INVALID_REQUEST')
+  assert.deepEqual(calls, [])
+
+  for (const role of ['admin', 'bakpau_full']) {
+    for (const [path, body, rpc, expected, status = 201] of [
+      [paths[0], topup, 'rpc_post_petty_cash_topup', { ...topup, description: 'Top Up Kas Kecil', receipt_path: null, notes: null }],
+      [paths[1], expense, 'rpc_post_petty_cash_expense', { ...expense, notes: null }],
+      [paths[1], operating, 'rpc_post_petty_cash_expense', { ...operating, qty: 1, receipt_path: null, notes: null }],
+      [voidPath, { reason: ' Duplikat ' }, 'rpc_void_petty_cash_entry', { entry_id: id, reason: 'Duplikat' }, 200],
+    ]) {
+      const key = `${role}-${calls.length}`
+      const result = await post(role, path, { ...body, p_actor_type: 'operator' }, key)
+      assert.equal(result.status, status)
+      assert.equal(result.payload.data.id, id)
+      const { rpc: actual, args } = calls.at(-1)
+      assert.equal(actual, rpc)
+      assert.equal(args.p_actor_type, role === 'admin' ? 'human' : 'ai_agent')
+      assert.equal(args.p_actor_id, role === 'admin' ? adminId : 'b0000000-0000-4000-8000-000000000001')
+      assert.equal(args.p_request_key, key)
+      const { request_hash, ...payload } = args.p_payload
+      assert.match(request_hash, /^[a-f0-9]{64}$/)
+      assert.deepEqual(payload, expected)
+    }
+  }
+  assertRejected(await post('admin', voidPath, { reason: 'Sudah batal' }, 'already-void'), 409, 'INVALID_STATE')
+  assertRejected(await post('admin', voidPath, { reason: 'Tidak ada' }, 'missing-entry'), 404, 'NOT_FOUND')
 })
 
 async function invokeProcurement(role, method, module, segments, { body, query, key } = {}) {

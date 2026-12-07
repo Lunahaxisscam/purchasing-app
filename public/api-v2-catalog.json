@@ -53,6 +53,8 @@
     "kasbonRecordType": ["KASBON", "PELUNASAN"],
     "kasbonDeductionFilter": ["pending", "done", "reserved", "final", "repayment"],
     "operatingExpenseCategory": ["GAJI", "BEBAN_WS", "OPERASIONAL", "LAINNYA"],
+    "pettyCashEntryType": ["TOPUP", "EXPENSE"],
+    "pettyCashAllocationType": ["PROJECT", "OPERATING"],
     "boqStatus": ["DRAFT", "SENT", "APPROVED", "CANCELLED"],
     "invoiceBrand": ["NOIR", "KABINEKU"],
     "invoiceStatus": ["DRAFT", "TERBIT", "TERBAYAR", "BATAL"]
@@ -126,6 +128,12 @@
       {"method":"GET","path":"/finance/projects/{id}/closing","operationId":"getProjectClosing","success":200},
       {"method":"POST","path":"/finance/projects/{id}/closing","operationId":"closeProject","optional":["notes"],"success":201},
       {"method":"POST","path":"/finance/projects/{id}/close","operationId":"closeProjectAlias","aliasFor":"closeProject","optional":["notes"],"success":201}
+    ],
+    "petty-cash": [
+      {"method":"GET","path":"/petty-cash","operationId":"listPettyCash","filters":["from","to","entry_type","allocation_type","include_voided","limit","cursor"],"filterFormats":{"from":"inclusive YYYY-MM-DD","to":"inclusive YYYY-MM-DD","entry_type":"pettyCashEntryType","allocation_type":"pettyCashAllocationType","include_voided":["true","false"]},"filterDefaults":{"include_voided":"false"},"order":["entry_date DESC","id DESC"],"responseFields":["balance","total_topup","total_expense","period_topup","period_expense","items","next_cursor"],"description":"Global balance and totals include all active entries. Period totals apply date, entry type and allocation filters but always exclude voids. include_voided only affects items. Money is returned as decimal strings; each item has project (code and name) or null.","success":200},
+      {"method":"POST","path":"/petty-cash/topups","operationId":"createPettyCashTopup","required":["entry_date","amount"],"optional":["description","receipt_path","notes"],"defaults":{"description":"Top Up Kas Kecil"},"description":"entry_date is YYYY-MM-DD; amount must be positive. A top-up changes the wallet balance, not Finance costs.","success":201},
+      {"method":"POST","path":"/petty-cash/expenses","operationId":"createPettyCashExpense","required":["entry_date","allocation_type","cost_category","description"],"oneOfRequired":[["unit_price"],["amount"]],"optional":["project_id","qty","unit_price","amount","receipt_path","notes"],"defaults":{"qty":1},"description":"entry_date is YYYY-MM-DD. Supply unit_price for qty other than 1; amount alone is allowed at qty 1. If both are supplied, amount must equal qty × unit_price rounded to 2 decimals. The total must be positive; use decimal strings for exact values. Creates the wallet outflow and corresponding Finance cost atomically.","success":201},
+      {"method":"POST","path":"/petty-cash/{id}/void","operationId":"voidPettyCashEntry","required":["reason"],"description":"Requires a UUID and a nonblank reason. Preserves history, excludes the entry from wallet totals, and reverses the linked Finance cost when present.","success":200}
     ],
     "upah": [
       {"method":"GET","path":"/upah/workers","operationId":"listWorkers","filters":["full_name","is_active"],"order":["full_name ASC","id ASC"],"success":200},
@@ -203,6 +211,7 @@
     "projects.status": "projectStatus", "purchase-requests.status": "requestStatus",
     "purchases.allocation_type": "purchaseAllocation", "purchases.payment_status": "purchasePaymentStatus",
     "finance/operating-expenses.category": "operatingExpenseCategory",
+    "petty-cash.entry_type": "pettyCashEntryType", "petty-cash.allocation_type": "pettyCashAllocationType",
     "materials.stock-movements.movement_type": "stockMovementType", "upah.wage_type": "wageType",
     "kasbon.entry_type": "kasbonEntryType", "boqs.status": "boqStatus",
     "invoices.brand": "invoiceBrand", "invoices.status": "invoiceStatus"
@@ -215,6 +224,10 @@
     "stock": {"balanceField": "current_stock", "balanceWritable": false, "warehousePurchaseAddsStock": true, "warehouseHandoverConfirmationSubtractsStock": true, "negativeStockAllowed": false},
     "financeOpening": {"cutoffInclusive": true, "categories": {"material_cost":"MATERIAL", "labor_cost":"UPAH", "other_cost":"EXTRA"}},
     "financialClosing": {"from": "ACTIVE", "to": "DONE", "recomputeOnServer": true},
+    "pettyCashAllocation": {
+      "PROJECT": {"project_id":"required UUID","cost_category":{"MATERIAL":"Project materials","EXTRA":"Other project costs (including project delivery, fuel and parking)"}},
+      "OPERATING": {"project_id":null,"cost_category":{"BEBAN_WS":"Workshop expenses","OPERASIONAL":"General operations or transport","GAJI":"Payroll","LAINNYA":"Other operating expenses"}}
+    },
     "workshopUpahProject": {"projectCode":"WS-OPEX","appliesTo":"New workshop or service jobs (servisan).","description":"Bakpau: resolve the existing project with GET /projects?code=WS-OPEX and use its id as project_id on the Upah project. Leave historical Project Workshop records unchanged."},
     "invoiceTransitions": {"DRAFT": ["TERBIT", "BATAL"], "TERBIT": ["TERBAYAR", "BATAL"], "TERBAYAR": [], "BATAL": []},
     "invoiceInstallment": {"required": ["label", "amount"], "optional": ["due_date"]},
