@@ -16,7 +16,7 @@ const OPS_MODULES = [
   { id: 'projects', label: 'Project', icon: 'projects', summary: 'Daftar proyek operasional dengan pemisahan tab Aktif dan Past Project (DONE).' },
   { id: 'vendors', label: 'Vendor', icon: 'vendors', summary: 'Direktori pemasok material, kontak PIC, dan detail rekening.' },
   { id: 'materials', label: 'Material & Stok', icon: 'materials', summary: 'Katalog material, stok berjalan, harga acuan, dan kartu stok.' },
-  { id: 'requests', label: 'Purchase Request', icon: 'requests', summary: 'Pengajuan kebutuhan material per proyek atau stok gudang tanpa approval.' },
+  { id: 'requests', label: 'Purchase Request', icon: 'requests' },
   { id: 'receivings', label: 'Pembelian', icon: 'receivings', summary: 'Pencatatan pembelian langsung maupun terkait PR serta void transaksi.' },
   { id: 'handovers', label: 'Serah Terima', icon: 'handovers', summary: 'Pembuatan draf serah terima dan konfirmasi fisik penerimaan barang.' }
 ]

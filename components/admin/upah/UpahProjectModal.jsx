@@ -3,6 +3,8 @@ import { Button, FormField, Modal } from '../../ui'
 import { cleanProjectName, codeSortValue, gridStyle, sortRows } from '../../../lib/v2/uiHelpers'
 import { fmtRp } from './upahHelpers'
 
+const isWsOpex = (m) => /^ws(-?opex)?$/i.test(String(m?.code || '').trim()) || /operasional\s*ws/i.test(String(m?.name || ''))
+
 export default function UpahProjectModal({ open, onClose, target, masterProjects, submitting, onCreate, onUpdate }) {
   const isLocked = Boolean(target?.locked)
   const [form, setForm] = useState({ project_id: '', project_name: '', status: 'ON_GOING' })
@@ -11,10 +13,19 @@ export default function UpahProjectModal({ open, onClose, target, masterProjects
   const isBusy = saving || submitting
 
   const sortedMasters = useMemo(() => {
-    const activeFirst = [...masterProjects].sort((a, b) => Number(a.status === 'DONE') - Number(b.status === 'DONE'))
-    return sortRows(activeFirst, (m) => codeSortValue(m.code) || m.name, 'asc')
+    const byCode = sortRows(masterProjects, (m) => codeSortValue(m.code) || m.name, 'asc')
+    return [
+      ...byCode.filter((m) => isWsOpex(m) && m.status !== 'DONE'),
+      ...byCode.filter((m) => !isWsOpex(m) && m.status !== 'DONE'),
+      ...byCode.filter((m) => isWsOpex(m) && m.status === 'DONE'),
+      ...byCode.filter((m) => !isWsOpex(m) && m.status === 'DONE'),
+    ]
   }, [masterProjects])
 
+  const wsOpexProject = useMemo(
+    () => sortedMasters.find((m) => isWsOpex(m) && m.status !== 'DONE') || sortedMasters.find(isWsOpex) || null,
+    [sortedMasters]
+  )
   const masterMap = useMemo(() => new Map(masterProjects.map((m) => [m.id, m])), [masterProjects])
 
   useEffect(() => {
@@ -35,6 +46,14 @@ export default function UpahProjectModal({ open, onClose, target, masterProjects
       project_id: pid,
       project_name: (!target && !nameTouched && mp) ? cleanProjectName(mp.code, mp.name) : prev.project_name,
     }))
+  }
+
+  function handleNameChange(val) {
+    setNameTouched(true)
+    setForm((prev) => {
+      const autoWs = !target && !prev.project_id && wsOpexProject && /workshop|service|servis/i.test(val)
+      return { ...prev, project_name: val, ...(autoWs ? { project_id: wsOpexProject.id } : {}) }
+    })
   }
 
   async function handleSubmit(e) {
@@ -97,7 +116,7 @@ export default function UpahProjectModal({ open, onClose, target, masterProjects
             placeholder="cth: Cove 2 atau Service Park Serpong"
             hint={!target ? 'Terisi otomatis saat memilih proyek; bisa diedit untuk servisan spesifik.' : undefined}
             value={form.project_name}
-            onChange={(e) => { setNameTouched(true); setForm((p) => ({ ...p, project_name: e.target.value })) }}
+            onChange={(e) => handleNameChange(e.target.value)}
           />
           <FormField
             label="Status Pekerjaan" as="select" disabled={isLocked}

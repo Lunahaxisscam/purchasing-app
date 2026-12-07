@@ -30,6 +30,12 @@ function colClass(col) {
   ].filter(Boolean).join(' ')
 }
 
+function colBoxStyle(col) {
+  return (col.width || col.maxWidth)
+    ? { ...(col.width ? { width: col.width } : {}), ...(col.maxWidth ? { maxWidth: col.maxWidth } : {}) }
+    : undefined
+}
+
 /**
  * Responsive data display: desktop table with Sand header and Sage selection,
  * collapsing into scannable mobile cards with lightweight search, filters, and row actions.
@@ -41,11 +47,13 @@ export function DataTable({
   filterKey = 'status', localFilter = false, toolbarActions = null,
   loading = false, loadingMessage = 'Memuat data...', error = '', onRetry,
   emptyMessage = 'Belum ada data.', emptyFilterMessage = 'Tidak ada data yang cocok dengan filter atau pencarian.',
-  onResetFilters, ariaLabel = 'Tabel data', className = ''
+  onResetFilters, defaultSort = null, ariaLabel = 'Tabel data', className = ''
 }) {
   const [internalSearch, setInternalSearch] = useState('')
   const [internalFilter, setInternalFilter] = useState('all')
-  const [sort, setSort] = useState({ key: null, dir: 'asc' })
+  const [sort, setSort] = useState(() => (
+    defaultSort?.key ? { key: defaultSort.key, dir: defaultSort.dir === 'desc' ? 'desc' : 'asc' } : { key: null, dir: 'asc' }
+  ))
   const isSearchControlled = searchValue !== undefined
   const isFilterControlled = activeFilter !== undefined
   const query = isSearchControlled ? searchValue : internalSearch
@@ -160,7 +168,7 @@ export function DataTable({
                   {columns.map((col) => {
                     const isSorted = col.sortable && sort.key === col.key
                     return (
-                      <th key={col.key} scope="col" aria-sort={col.sortable ? (isSorted ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined} style={col.width ? { width: col.width } : undefined} className={[styles.th, colClass(col)].filter(Boolean).join(' ')}>
+                      <th key={col.key} scope="col" aria-sort={col.sortable ? (isSorted ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined} style={colBoxStyle(col)} className={[styles.th, colClass(col)].filter(Boolean).join(' ')}>
                         {col.sortable ? (
                           <button type="button" className={styles.sortBtn} onClick={() => toggleSort(col)}>
                             <span>{col.label}</span>
@@ -180,7 +188,7 @@ export function DataTable({
                   return (
                     <tr key={key} onClick={(e) => handleRowActivate(e, row)} className={rowCls}>
                       {columns.map((col) => (
-                        <td key={col.key} className={[styles.td, colClass(col)].filter(Boolean).join(' ')}>{renderCell(col, row, idx)}</td>
+                        <td key={col.key} style={colBoxStyle(col)} className={[styles.td, colClass(col)].filter(Boolean).join(' ')}>{renderCell(col, row, idx)}</td>
                       ))}
                       {renderActions && (
                         <td className={[styles.td, styles.alignRight, styles.actionsCol].join(' ')}><div className={styles.rowActions}>{renderActions(row, idx)}</div></td>

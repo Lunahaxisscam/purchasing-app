@@ -3,6 +3,18 @@ import { fetchAllPages } from '../../lib/v2/clientAuth'
 import styles from './MaterialSelect.module.css'
 import { Icon } from './icons'
 
+export const MATERIAL_CATEGORIES = [
+  'Plywood & Board', 'HPL & Edging', 'WPC & Panel', 'Hardware & Fitting',
+  'Kelistrikan & Lampu', 'Aluminium & Profil', 'Bahan Habis Pakai', 'Others',
+]
+const STANDARD_CAT_MAP = new Map(MATERIAL_CATEGORIES.map((c) => [c.toLowerCase(), c]))
+
+export function normalizeMaterialCategory(raw) {
+  const clean = String(raw || '').trim()
+  if (!clean) return 'Others'
+  return STANDARD_CAT_MAP.get(clean.toLowerCase()) || 'Others'
+}
+
 export async function fetchMaterialsResult() {
   const res = await fetchAllPages('/api/v2/materials')
   return {
@@ -50,19 +62,20 @@ export function MaterialSelect({
     const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
     const matched = tokens.length
       ? materials.filter((m) => {
-          const hay = `${m.name || ''} ${m.sku || ''} ${m.category || ''} ${m.unit || ''}`.toLowerCase()
+          const cat = normalizeMaterialCategory(m.category)
+          const hay = `${m.name || ''} ${m.sku || ''} ${cat} ${m.category || ''} ${m.unit || ''}`.toLowerCase()
           return tokens.every((t) => hay.includes(t))
         })
       : materials
     const byCat = new Map()
     for (const m of matched) {
-      const cat = String(m.category || '').trim() || 'Lainnya'
+      const cat = normalizeMaterialCategory(m.category)
       if (!byCat.has(cat)) byCat.set(cat, [])
       byCat.get(cat).push(m)
     }
     const sortedCats = [...byCat.keys()].sort((a, b) => {
-      if (a === 'Lainnya') return 1
-      if (b === 'Lainnya') return -1
+      if (a === 'Others') return 1
+      if (b === 'Others') return -1
       return a.localeCompare(b, 'id')
     })
     return {

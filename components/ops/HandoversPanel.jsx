@@ -192,7 +192,7 @@ export default function HandoversPanel() {
   const historyCols = useMemo(() => ([
     { key: 'handover_ref', label: 'No. Serah Terima', primary: true, render: (r) => <div><div style={{ fontWeight: 600 }}>{r.handover_ref}</div><div style={subStyle}>Penerima: {r.recipient_name || '—'}</div></div> },
     { key: 'project_id', label: 'Proyek', render: (r) => r.project_name || projectMap.get(r.project_id) || 'Proyek' },
-    { key: 'items_preview', label: 'Item', mobileFull: true, render: (r) => <ItemPreviewCell row={r} /> },
+    { key: 'items_preview', label: 'Item', width: '240px', maxWidth: '260px', mobileFull: true, render: (r) => <ItemPreviewCell row={r} /> },
     { key: 'confirmed_at', label: 'Waktu Konfirmasi', render: (r) => (r.confirmed_at ? new Date(r.confirmed_at).toLocaleString('id-ID') : 'Belum dikonfirmasi') },
     { key: 'status', label: 'Status', render: (r) => (r.confirmed_at ? <Badge status="DISERAHKAN" label="Sudah Diserahkan" /> : <Badge status="MENUNGGU" label="Menunggu Konfirmasi" />) }
   ]), [projectMap])

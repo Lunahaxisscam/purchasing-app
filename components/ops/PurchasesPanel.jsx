@@ -184,7 +184,7 @@ export default function PurchasesPanel() {
   const historyCols = useMemo(() => ([
     { key: 'purchase_ref', label: 'No. Pembelian', primary: true, render: (r) => <div><div style={{ fontWeight: 600 }}>{r.purchase_ref}</div><div style={subStyle}>{r.purchase_date || '—'} - {r.vendor_name || maps.vendors.get(r.vendor_id) || 'Vendor'}</div></div> },
     { key: 'allocation_type', label: 'Alokasi', render: (r) => <div><div>{r.allocation_type === 'warehouse_stock' ? 'Stok Gudang' : (r.project_name || maps.projects.get(r.project_id) || 'Proyek')}</div><div style={subStyle}>{r.purchase_request_id ? 'Terkait PR' : 'Pembelian Langsung'}</div></div> },
-    { key: 'items_preview', label: 'Item', mobileFull: true, render: (r) => <ItemPreviewCell row={r} /> },
+    { key: 'items_preview', label: 'Item', width: '240px', maxWidth: '260px', mobileFull: true, render: (r) => <ItemPreviewCell row={r} /> },
     { key: 'total', label: 'Total', numeric: true, render: (r) => formatRpFull(computePurchaseTotal(r)) },
     { key: 'status', label: 'Status', render: (r) => (r.voided_at ? <Badge status="BATAL" label="Void / Batal" /> : (<div><Badge status={r.payment_status || 'UNPAID'} label={PAY_LABELS[r.payment_status] || r.payment_status || 'Belum Bayar'} />{r.is_legacy_history && <div style={subStyle}>Histori V1</div>}{workshopSubtext(r) && <div style={subStyle}>{workshopSubtext(r)}</div>}</div>)) }
   ]), [maps])

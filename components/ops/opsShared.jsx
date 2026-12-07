@@ -8,7 +8,7 @@ export const fmtQty = (v) => (Number.isFinite(Number(v)) ? Number(v).toLocaleStr
 export const fmtItem = (it) => `${it?.material_name || 'Material'} (${fmtQty(it?.qty ?? it?.qty_requested)}${it?.unit ? ` ${it.unit}` : ''})`
 export const isHttpUrl = (v) => /^https?:\/\//i.test(String(v || '').trim())
 
-export function ItemPreviewCell({ row, showNotes = false }) {
+export function ItemPreviewCell({ row, showNotes = false, maxWidth = '240px' }) {
   const previews = Array.isArray(row?.items_preview) ? row.items_preview : []
   const count = Number(row?.item_count ?? previews.length)
   const first = previews[0] ? fmtItem(previews[0]) : (row?.items_text || '—')
@@ -16,7 +16,7 @@ export function ItemPreviewCell({ row, showNotes = false }) {
   const listTip = row?.items_text || previews.map(fmtItem).join(', ')
   const tip = [listTip, showNotes && row?.notes ? `Catatan: ${row.notes}` : ''].filter(Boolean).join('\n')
   return (
-    <div title={tip || undefined} style={{ maxWidth: 'min(100%, 260px)', minWidth: 0 }}>
+    <div title={tip || undefined} style={{ width: '100%', maxWidth, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', minWidth: 0 }}>
         <span style={ellipsis}>{first}</span>
         {extra > 0 && <span style={{ ...mutedXs, flexShrink: 0, fontWeight: 500 }}>+{extra} lainnya</span>}

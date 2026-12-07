@@ -1,15 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Badge, Button, Card, DataTable, FormField, Modal } from '../ui'
+import { Badge, Button, Card, DataTable, Modal } from '../ui'
 import { apiFetch } from '../../lib/v2/clientAuth'
-import { cleanProjectName, codeSortValue, formatProjectCode, gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
-import { formatRpFull } from '../../lib/format/currency'
+import { cleanProjectName, codeSortValue, formatProjectCode, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
+import ProjectFormModal from './ProjectFormModal'
 
-const EMPTY_FORM = { code: '', name: '', customer_id: '', contract_value: '0', notes: '' }
+const EMPTY_FORM = { code: '', name: '', customer_id: '', notes: '' }
 
 export default function ProjectsPanel({ projectTab = 'active', onProjectTabChange, role = 'operator' }) {
   const isAdmin = role === 'admin'
   const [rows, setRows] = useState([])
   const [customers, setCustomers] = useState([])
+  const [canAddCustomer, setCanAddCustomer] = useState(isAdmin)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
@@ -33,13 +34,18 @@ export default function ProjectsPanel({ projectTab = 'active', onProjectTabChang
     setLoading(false)
     if (!pRes.ok) { setError(pRes.error?.message || 'Gagal memuat daftar proyek.'); return }
     setRows(listFrom(pRes))
-    setCustomers(cRes ? listFrom(cRes) : [])
+    setCanAddCustomer(Boolean(isAdmin && cRes && cRes.status !== 403))
+    setCustomers(cRes && cRes.ok ? listFrom(cRes) : [])
   }, [isAdmin])
 
   useEffect(() => { loadData() }, [loadData])
 
   const customerMap = useMemo(() => new Map(customers.map((c) => [c.id, c.name])), [customers])
   const setField = (k) => (e) => { idemRef.current = makeIdemKey(); setForm((p) => ({ ...p, [k]: e.target.value })) }
+  const handleSelectCustomer = (cid) => { idemRef.current = makeIdemKey(); setForm((p) => ({ ...p, customer_id: cid })) }
+  const handleCustomerCreated = (created) => {
+    setCustomers((prev) => (prev.some((c) => c.id === created.id) ? prev : [created, ...prev]))
+  }
 
   const openCreate = () => {
     setEditing(null); setForm({ ...EMPTY_FORM }); setFormError(''); idemRef.current = makeIdemKey(); setModalOpen(true)
@@ -48,8 +54,7 @@ export default function ProjectsPanel({ projectTab = 'active', onProjectTabChang
   const openEdit = (row) => {
     setEditing(row)
     setForm({
-      code: row.code || '', name: row.name || '', customer_id: row.customer_id || '',
-      contract_value: row.contract_value != null ? String(row.contract_value) : '0', notes: row.notes || ''
+      code: row.code || '', name: row.name || '', customer_id: row.customer_id || '', notes: row.notes || ''
     })
     setFormError(''); idemRef.current = makeIdemKey(); setModalOpen(true)
   }
@@ -63,14 +68,12 @@ export default function ProjectsPanel({ projectTab = 'active', onProjectTabChang
       ? {
           name: form.name.trim(),
           ...(isAdmin ? { customer_id: form.customer_id || null } : {}),
-          contract_value: String(Number(form.contract_value || 0)),
           notes: form.notes.trim() || null
         }
       : {
           code: form.code.trim(),
           name: form.name.trim(),
           ...(isAdmin ? { customer_id: form.customer_id || null } : {}),
-          contract_value: String(Number(form.contract_value || 0)),
           notes: form.notes.trim() || null
         }
     const res = await apiFetch(editing ? `/api/v2/projects/${editing.id}` : '/api/v2/projects', {
@@ -131,7 +134,6 @@ export default function ProjectsPanel({ projectTab = 'active', onProjectTabChang
         </div>
       )
     },
-    { key: 'contract_value', label: 'Nilai Kontrak', numeric: true, sortable: true, sortValue: (r) => Number(r.contract_value || 0), render: (r) => formatRpFull(r.contract_value || 0) },
     { key: 'status', label: 'Status', sortable: true, sortValue: (r) => r.status || 'ACTIVE', render: (r) => <Badge status={r.status || 'ACTIVE'} /> }
   ]), [customerMap])
 
@@ -155,6 +157,7 @@ export default function ProjectsPanel({ projectTab = 'active', onProjectTabChang
       >
         <DataTable
           ariaLabel="Tabel proyek" columns={columns} rows={visibleRows} loading={loading} error={error} onRetry={loadData}
+          defaultSort={{ key: 'code', dir: 'desc' }}
           searchable searchValue={search} onSearchChange={setSearch} searchPlaceholder="Cari kode, nama proyek, customer..."
           onResetFilters={() => setSearch('')}
           emptyMessage={isPastTab ? 'Belum ada proyek selesai (DONE).' : 'Belum ada proyek aktif.'}
@@ -171,27 +174,12 @@ export default function ProjectsPanel({ projectTab = 'active', onProjectTabChang
         />
       </Card>
 
-      <Modal
-        open={modalOpen} onClose={() => !saving && setModalOpen(false)} size="md"
-        title={editing ? `Edit Project: ${editing.name}` : 'Tambah Project Baru'}
-        footer={<><Button variant="ghost" onClick={() => setModalOpen(false)} disabled={saving}>Batal</Button><Button type="submit" form="project-form" variant="primary" loading={saving}>{editing ? 'Simpan Perubahan' : 'Simpan Project'}</Button></>}
-      >
-        <form id="project-form" onSubmit={handleSubmit} style={{ display: 'grid', gap: 'var(--space-3, 12px)' }}>
-          <div style={gridStyle()}>
-            <FormField label="Kode Proyek" required={!editing} disabled={Boolean(editing)} value={form.code} onChange={setField('code')} placeholder="Contoh: 109" />
-            <FormField label="Nilai Kontrak (Rp)" type="number" min="0" value={form.contract_value} onChange={setField('contract_value')} />
-          </div>
-          <FormField label="Nama Proyek" required value={form.name} onChange={setField('name')} placeholder="Nama proyek interior / fit-out" />
-          {isAdmin && (
-            <FormField
-              label="Customer (Opsional)" as="select" value={form.customer_id} onChange={setField('customer_id')}
-              options={[{ value: '', label: 'Tanpa customer' }, ...customers.map((c) => ({ value: c.id, label: c.name }))]}
-            />
-          )}
-          <FormField label="Catatan" as="textarea" rows={2} value={form.notes} onChange={setField('notes')} />
-          {formError && <div role="alert" style={{ color: 'var(--danger-ink)', fontSize: 'var(--text-sm, 0.8125rem)', fontWeight: 500 }}>{formError}</div>}
-        </form>
-      </Modal>
+      <ProjectFormModal
+        open={modalOpen} onClose={() => setModalOpen(false)} editing={editing}
+        form={form} formError={formError} saving={saving} isAdmin={isAdmin} canAddCustomer={canAddCustomer}
+        customers={customers} onFieldChange={setField} onSelectCustomer={handleSelectCustomer}
+        onCustomerCreated={handleCustomerCreated} onSubmit={handleSubmit}
+      />
 
       <Modal
         open={Boolean(reopenTarget)} onClose={() => !reopening && setReopenTarget(null)} size="sm"

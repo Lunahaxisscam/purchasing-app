@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Badge, Button, Card, DataTable, FormField, Modal, fetchMaterialsResult } from '../ui'
+import { Badge, Button, Card, DataTable, FormField, MATERIAL_CATEGORIES, Modal, fetchMaterialsResult, normalizeMaterialCategory } from '../ui'
 import { apiFetch } from '../../lib/v2/clientAuth'
 import { gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import { formatRpFull } from '../../lib/format/currency'
 
 const EMPTY_FORM = { sku: '', name: '', unit: 'Lembar', category: '', reference_price: '' }
-const CATEGORIES = ['Plywood & Board', 'HPL & Edging', 'WPC & Panel', 'Hardware & Fitting', 'Kelistrikan & Lampu', 'Aluminium & Profil', 'Bahan Habis Pakai']
 
 function formatQty(v) {
   const n = Number(v)
@@ -60,7 +59,7 @@ export default function MaterialsPanel() {
     setEditing(row)
     setForm({
       sku: row.sku || '', name: row.name || '', unit: row.unit || 'Lembar',
-      category: row.category || '', reference_price: row.reference_price != null ? String(row.reference_price) : ''
+      category: row.category ? normalizeMaterialCategory(row.category) : '', reference_price: row.reference_price != null ? String(row.reference_price) : ''
     })
     setFormError(''); idemRef.current = makeIdemKey(); setModalOpen(true)
   }
@@ -116,19 +115,24 @@ export default function MaterialsPanel() {
   }
 
   const filterOptions = useMemo(() => {
-    const cats = Array.from(new Set(rows.map((r) => r.category).filter(Boolean))).slice(0, 5)
+    const counts = new Map()
+    for (const r of rows) {
+      const cat = normalizeMaterialCategory(r.category)
+      counts.set(cat, (counts.get(cat) || 0) + 1)
+    }
     return [
       { key: 'all', label: 'Semua', count: rows.length },
-      ...cats.map((c) => ({ key: c, label: c, count: rows.filter((r) => r.category === c).length }))
+      ...MATERIAL_CATEGORIES.filter((c) => counts.has(c)).map((c) => ({ key: c, label: c, count: counts.get(c) }))
     ]
   }, [rows])
 
   const visibleRows = useMemo(() => {
     const q = search.trim().toLowerCase()
     return rows.filter((r) => {
-      if (categoryFilter !== 'all' && r.category !== categoryFilter) return false
+      const cat = normalizeMaterialCategory(r.category)
+      if (categoryFilter !== 'all' && cat !== categoryFilter) return false
       if (!q) return true
-      return [r.sku, r.name, r.category, r.unit].some((v) => v && String(v).toLowerCase().includes(q))
+      return [r.sku, r.name, cat, r.category, r.unit].some((v) => v && String(v).toLowerCase().includes(q))
     })
   }, [rows, categoryFilter, search])
 
@@ -139,7 +143,7 @@ export default function MaterialsPanel() {
         <div>
           <div style={{ fontWeight: 600 }}>{r.name}</div>
           <div style={{ fontSize: 'var(--text-xs, 0.75rem)', color: 'var(--text-muted)' }}>
-            {r.sku || 'Tanpa SKU'} - {r.category || 'Umum'}
+            {r.sku || 'Tanpa SKU'} - {normalizeMaterialCategory(r.category)}
           </div>
         </div>
       )
@@ -192,7 +196,7 @@ export default function MaterialsPanel() {
           <div style={gridStyle()}>
             <FormField
               label="Kategori" as="select" value={form.category} onChange={setField('category')}
-              options={[{ value: '', label: 'Pilih kategori...' }, ...CATEGORIES.map((c) => ({ value: c, label: c }))]}
+              options={[{ value: '', label: 'Pilih kategori...' }, ...MATERIAL_CATEGORIES.map((c) => ({ value: c, label: c }))]}
             />
             <FormField label="Harga Acuan (Rp)" type="number" min="0" step="any" value={form.reference_price} onChange={setField('reference_price')} placeholder="Opsional" />
           </div>

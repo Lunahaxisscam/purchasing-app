@@ -11,7 +11,6 @@ export default function UpahItemsTab({
 }) {
   const [formOpen, setFormOpen] = useState(false)
   const [editId, setEditId] = useState(null)
-  const [dirtyNominal, setDirtyNominal] = useState(false)
   const [form, setForm] = useState({ pekerjaan: '', ukuran: '', satuan: '', harga: '', nominal: '', catatan: '' })
   const [manualInput, setManualInput] = useState('')
   const [delTarget, setDelTarget] = useState(null)
@@ -26,19 +25,18 @@ export default function UpahItemsTab({
 
   useEffect(() => {
     setManualInput(project?.totalManual !== null && project?.totalManual !== undefined ? Math.round(project.totalManual).toLocaleString('id-ID') : '')
-    setEditId(null); setDirtyNominal(false)
+    setEditId(null)
     setForm({ pekerjaan: '', ukuran: '', satuan: '', harga: '', nominal: '', catatan: '' })
     setFormOpen(false)
   }, [project?.id, project?.totalManual])
 
-  function recalc(nextUkuran, nextHarga, isDirty) {
-    if (isDirty) return
+  function recalc(nextUkuran, nextHarga) {
     const v = Math.round(parseUkuran(nextUkuran) * parseMoney(nextHarga))
-    setForm((p) => ({ ...p, nominal: v ? Math.abs(v).toLocaleString('id-ID') : '' }))
+    setForm((p) => ({ ...p, nominal: v ? formatMoneyInput(String(v)) : '' }))
   }
 
   function startEdit(it) {
-    setEditId(it.id); setDirtyNominal(true); setFormOpen(true)
+    setEditId(it.id); setFormOpen(true)
     setForm({
       pekerjaan: it.pekerjaan || '',
       ukuran: it.ukuran === '' || it.ukuran === null ? '' : String(it.ukuran).replace('.', ','),
@@ -65,7 +63,7 @@ export default function UpahItemsTab({
     const ok = editId ? await onUpdateItem(editId, payload) : await onCreateItem(payload)
     setSubmitting(false)
     if (ok) {
-      setEditId(null); setDirtyNominal(false)
+      setEditId(null)
       setForm({ pekerjaan: '', ukuran: '', satuan: '', harga: '', nominal: '', catatan: '' })
     }
   }
@@ -102,7 +100,7 @@ export default function UpahItemsTab({
         </label>
         <div className={styles.wsGroup}>
           {project && !locked && (
-            <Button variant="primary" size="xs" leftIcon={formOpen ? 'close' : 'plus'} onClick={() => { if (formOpen) { setEditId(null); setFormOpen(false) } else setFormOpen(true) }}>
+            <Button variant="primary" size="xs" leftIcon={formOpen ? 'close' : 'plus'} onClick={() => { if (formOpen) { setEditId(null); setForm({ pekerjaan: '', ukuran: '', satuan: '', harga: '', nominal: '', catatan: '' }); setFormOpen(false) } else setFormOpen(true) }}>
               {formOpen ? 'Tutup Form' : 'Tambah Baris'}
             </Button>
           )}
@@ -130,7 +128,7 @@ export default function UpahItemsTab({
               </label>
               <label className={styles.field}>
                 <span>Ukuran</span>
-                <input className={styles.input} inputMode="decimal" placeholder="cth: 3,2" value={form.ukuran} onChange={(e) => { const v = e.target.value; setForm((p) => ({ ...p, ukuran: v })); recalc(v, form.harga, dirtyNominal) }} />
+                <input className={styles.input} inputMode="decimal" placeholder="cth: 3,2" value={form.ukuran} onChange={(e) => { const v = e.target.value; setForm((p) => ({ ...p, ukuran: v })); recalc(v, form.harga) }} />
               </label>
               <label className={styles.field}>
                 <span>Satuan Ukuran</span>
@@ -140,11 +138,11 @@ export default function UpahItemsTab({
               </label>
               <label className={styles.field}>
                 <span>Harga Satuan (Rp)</span>
-                <input className={`${styles.input} ${styles.inputNum}`} inputMode="numeric" placeholder="450.000" value={form.harga} onChange={(e) => { const v = formatMoneyInput(e.target.value); setForm((p) => ({ ...p, harga: v })); recalc(form.ukuran, v, dirtyNominal) }} />
+                <input className={`${styles.input} ${styles.inputNum}`} inputMode="numeric" placeholder="450.000" value={form.harga} onChange={(e) => { const v = formatMoneyInput(e.target.value); setForm((p) => ({ ...p, harga: v })); recalc(form.ukuran, v) }} />
               </label>
               <label className={styles.field}>
                 <span>Upah Rincian (Rp)</span>
-                <input className={`${styles.input} ${styles.inputNum}`} inputMode="numeric" required placeholder="otomatis, bisa diubah" value={form.nominal} onChange={(e) => { setDirtyNominal(true); setForm((p) => ({ ...p, nominal: formatMoneyInput(e.target.value) })) }} />
+                <input className={`${styles.input} ${styles.inputNum}`} inputMode="numeric" required placeholder="otomatis, bisa diubah" value={form.nominal} onChange={(e) => setForm((p) => ({ ...p, nominal: formatMoneyInput(e.target.value) }))} />
               </label>
               <label className={`${styles.field} ${styles.wide}`}>
                 <span>Catatan</span>
@@ -152,7 +150,7 @@ export default function UpahItemsTab({
               </label>
               <div className={styles.formBtns}>
                 <Button type="submit" variant="primary" size="sm" loading={submitting}>{editId ? 'Simpan Perubahan' : 'Tambah Baris'}</Button>
-                {editId && <Button variant="ghost" size="sm" onClick={() => { setEditId(null); setFormOpen(false) }}>Batal Edit</Button>}
+                {editId && <Button variant="ghost" size="sm" onClick={() => { setEditId(null); setForm({ pekerjaan: '', ukuran: '', satuan: '', harga: '', nominal: '', catatan: '' }); setFormOpen(false) }}>Batal Edit</Button>}
               </div>
             </form>
           )}

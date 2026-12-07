@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, DataTable, FormField, Modal } from '../ui'
-import { apiFetch, todayWib } from '../../lib/v2/clientAuth'
+import { apiFetch, fetchAllPages, todayWib } from '../../lib/v2/clientAuth'
 import { cleanProjectName, codeSortValue, formatProjectCode, gridStyle, listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import { formatRpFull } from '../../lib/format/currency'
+import ProjectFinanceDetailModal from './ProjectFinanceDetailModal'
 
 export default function FinancePanel() {
   const [rows, setRows] = useState([])
+  const [workers, setWorkers] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
@@ -17,24 +19,43 @@ export default function FinancePanel() {
   })
   const [entryError, setEntryError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [detailState, setDetailState] = useState({ open: false, loading: false, error: '', data: null })
   const [closeTarget, setCloseTarget] = useState(null)
   const [closeNotes, setCloseNotes] = useState('')
   const [closeError, setCloseError] = useState('')
   const [closing, setClosing] = useState(false)
   const idemRef = useRef(makeIdemKey())
+  const detailSeqRef = useRef(0)
 
   const loadFinance = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    const res = await apiFetch('/api/v2/finance/summary?limit=200')
+    setLoading(true); setError('')
+    const [res, wRes] = await Promise.all([
+      apiFetch('/api/v2/finance/summary?limit=200'),
+      fetchAllPages('/api/v2/upah/workers')
+    ])
     setLoading(false)
+    if (wRes.ok) setWorkers(listFrom(wRes))
     if (!res.ok) { setError(res.error?.message || 'Gagal memuat ringkasan finance proyek.'); return }
     setRows(listFrom(res))
   }, [])
 
   useEffect(() => { loadFinance() }, [loadFinance])
 
+  const workerMap = useMemo(() => new Map(workers.map((w) => [w.id, w.full_name])), [workers])
   const activeProjects = useMemo(() => rows.filter((r) => r.status !== 'DONE'), [rows])
+
+  const openDetail = useCallback(async (row) => {
+    const pid = typeof row === 'string' ? row : row?.project_id
+    if (!pid) return
+    const seq = ++detailSeqRef.current
+    const fallback = typeof row === 'object' ? row : (rows.find((r) => r.project_id === pid) || { project_id: pid })
+    setDetailState({ open: true, loading: true, error: '', data: fallback })
+    const res = await apiFetch(`/api/v2/finance/projects/${encodeURIComponent(pid)}`)
+    if (seq !== detailSeqRef.current) return
+    if (!res.ok) { setDetailState({ open: true, loading: false, error: res.error?.message || 'Gagal memuat rincian finance proyek.', data: fallback }); return }
+    setDetailState({ open: true, loading: false, error: '', data: res.data || fallback })
+  }, [rows])
+  const closeDetail = () => { detailSeqRef.current += 1; setDetailState({ open: false, loading: false, error: '', data: null }) }
 
   const openEntry = (mode, project) => {
     idemRef.current = makeIdemKey()
@@ -132,31 +153,17 @@ export default function FinancePanel() {
     <div style={{ display: 'grid', gap: 'var(--space-4, 16px)' }}>
       <Card
         title="Project Finance (Per Proyek)"
-        actions={(
-          <>
-            <Button variant="secondary" size="sm" leftIcon="plus" onClick={() => openEntry('opening')}>Saldo Awal</Button>
-            <Button variant="primary" size="sm" leftIcon="plus" onClick={() => openEntry('extra')}>Biaya Tambahan</Button>
-          </>
-        )}
+        actions={<><Button variant="secondary" size="sm" leftIcon="plus" onClick={() => openEntry('opening')}>Saldo Awal</Button><Button variant="primary" size="sm" leftIcon="plus" onClick={() => openEntry('extra')}>Biaya Tambahan</Button></>}
       >
         <DataTable
           ariaLabel="Tabel finance per proyek" columns={columns} rows={visibleRows} rowKey="project_id"
-          loading={loading} error={error} onRetry={loadFinance}
+          defaultSort={{ key: 'code', dir: 'desc' }}
+          loading={loading} error={error} onRetry={loadFinance} onRowClick={openDetail}
           searchable searchValue={search} onSearchChange={setSearch} searchPlaceholder="Cari kode atau nama proyek..."
-          filters={[
-            { key: 'all', label: 'Semua', count: rows.length },
-            { key: 'ACTIVE', label: 'Aktif', count: activeProjects.length },
-            { key: 'DONE', label: 'Selesai', count: rows.length - activeProjects.length }
-          ]}
+          filters={[{ key: 'all', label: 'Semua', count: rows.length }, { key: 'ACTIVE', label: 'Aktif', count: activeProjects.length }, { key: 'DONE', label: 'Selesai', count: rows.length - activeProjects.length }]}
           activeFilter={statusFilter} onFilterChange={setStatusFilter} onResetFilters={() => { setSearch(''); setStatusFilter('all') }}
           emptyMessage="Belum ada data finance proyek."
-          renderActions={(r) => (r.status !== 'DONE' ? (
-            <>
-              <Button variant="ghost" size="xs" onClick={() => openEntry('extra', r)}>+ Biaya</Button>
-              <Button variant="secondary" size="xs" onClick={() => openEntry('opening', r)}>Saldo Awal</Button>
-              <Button variant="danger" size="xs" onClick={() => { idemRef.current = makeIdemKey(); setCloseNotes(''); setCloseError(''); setCloseTarget(r) }}>Closing</Button>
-            </>
-          ) : null)}
+          renderActions={(r) => (r.status !== 'DONE' ? <><Button variant="ghost" size="xs" onClick={() => openEntry('extra', r)}>+ Biaya</Button><Button variant="secondary" size="xs" onClick={() => openEntry('opening', r)}>Saldo Awal</Button><Button variant="danger" size="xs" onClick={() => { idemRef.current = makeIdemKey(); setCloseNotes(''); setCloseError(''); setCloseTarget(r) }}>Closing</Button></> : null)}
         />
       </Card>
 
@@ -166,10 +173,7 @@ export default function FinancePanel() {
         footer={<><Button variant="ghost" onClick={() => setEntryModal(null)} disabled={saving}>Batal</Button><Button type="submit" form="finance-entry-form" variant="primary" loading={saving}>Simpan</Button></>}
       >
         <form id="finance-entry-form" onSubmit={handleEntrySubmit} style={{ display: 'grid', gap: 'var(--space-3, 12px)' }}>
-          <FormField
-            label="Proyek Aktif" as="select" required value={entryForm.project_id} onChange={updateField('project_id')}
-            options={[{ value: '', label: 'Pilih proyek aktif...' }, ...activeProjects.map((p) => ({ value: p.project_id, label: p.code ? `[${p.code}] ${p.name}` : p.name }))]}
-          />
+          <FormField label="Proyek Aktif" as="select" required value={entryForm.project_id} onChange={updateField('project_id')} options={[{ value: '', label: 'Pilih proyek aktif...' }, ...activeProjects.map((p) => ({ value: p.project_id, label: p.code ? `[${p.code}] ${p.name}` : p.name }))]} />
           {entryModal === 'opening' ? (
             <>
               <FormField label="Tanggal Cutoff" type="date" required value={entryForm.cutoff_date} onChange={updateField('cutoff_date')} />
@@ -182,17 +186,7 @@ export default function FinancePanel() {
             </>
           ) : (
             <>
-              <FormField
-                label="Kategori Biaya"
-                as="select"
-                required
-                value={entryForm.cost_category || 'MATERIAL'}
-                onChange={updateField('cost_category')}
-                options={[
-                  { value: 'MATERIAL', label: 'Biaya Material' },
-                  { value: 'OTHER', label: 'Biaya Lainnya' }
-                ]}
-              />
+              <FormField label="Kategori Biaya" as="select" required value={entryForm.cost_category || 'MATERIAL'} onChange={updateField('cost_category')} options={[{ value: 'MATERIAL', label: 'Biaya Material' }, { value: 'OTHER', label: 'Biaya Lainnya' }]} />
               <div style={gridStyle(160)}>
                 <FormField label="Tanggal Biaya" type="date" required value={entryForm.cost_date} onChange={updateField('cost_date')} />
                 <FormField label="Nominal (Rp)" type="number" min="1" required value={entryForm.amount} onChange={updateField('amount')} />
@@ -232,6 +226,12 @@ export default function FinancePanel() {
           {closeError && <div role="alert" style={{ color: 'var(--danger-ink)', fontSize: 'var(--text-sm, 0.8125rem)', fontWeight: 500 }}>{closeError}</div>}
         </form>
       </Modal>
+
+      <ProjectFinanceDetailModal
+        open={detailState.open} loading={detailState.loading} error={detailState.error}
+        detail={detailState.data} workerMap={workerMap} onClose={closeDetail}
+        onRetry={openDetail} onContractUpdated={async (pid) => { await loadFinance(); await openDetail(pid) }}
+      />
     </div>
   )
 }

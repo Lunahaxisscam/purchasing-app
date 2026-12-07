@@ -149,7 +149,7 @@ export default function RequestsPanel() {
       )
     },
     { key: 'project_id', label: 'Proyek', truncate: true, maxWidth: '180px', render: (r) => getProjectLabel(r, projectMap) },
-    { key: 'items_preview', label: 'Item', mobileFull: true, render: (r) => <ItemPreviewCell row={r} showNotes /> },
+    { key: 'items_preview', label: 'Item', width: '260px', maxWidth: '280px', mobileFull: true, render: (r) => <ItemPreviewCell row={r} showNotes maxWidth="260px" /> },
     { key: 'supplier_names', label: 'Supplier', truncate: true, maxWidth: '160px', render: getSupplierText },
     { key: 'estimated_total', label: 'Estimasi', numeric: true, noWrap: true, render: (r) => (Number(r.estimated_total) > 0 ? formatRpFull(r.estimated_total) : '—') },
     { key: 'status', label: 'Status', noWrap: true, render: (r) => <Badge status={r.status || 'OPEN'} /> }
@@ -165,7 +165,6 @@ export default function RequestsPanel() {
   return (
     <Card
       title="Daftar Purchase Request"
-      subtitle="Ajukan kebutuhan material proyek atau stok gudang langsung ke antrean Pembelian (tanpa Approval)."
       actions={<Button variant="primary" size="sm" leftIcon="plus" onClick={openCreate}>Buat PR</Button>}
     >
       <DataTable
