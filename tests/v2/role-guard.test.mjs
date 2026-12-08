@@ -500,6 +500,7 @@ test('RPC business conflicts include stable reasons without disclosing database 
   for (const [message, reason, localized] of [
     [`Project ${adminId} does not exist or is DONE`, 'PROJECT_DONE', /Proyek tidak aktif/],
     ['Only an active project can receive costs', 'PROJECT_DONE', /Proyek tidak aktif/],
+    ['Nilai kontrak proyek DONE tidak dapat diubah', 'PROJECT_DONE', /Proyek tidak aktif/],
     ['Beban operasional yang berasal dari Petty Cash harus di-void melalui modul Petty Cash', 'OPEX_LINKED_TO_PETTY_CASH', /modul Kas Kecil/],
     ['Payment must be positive and within the outstanding invoice balance', 'INVOICE_NOT_PAYABLE', /sisa tagihan/],
     ['Negative gross wages cannot be posted to Finance', 'NEGATIVE_GROSS_WAGES', /upah bruto negatif/],
@@ -617,8 +618,38 @@ test('GET /finance/projects/:id returns worker names on wage entries', async t =
   for (const role of ['admin', 'bakpau_full']) {
     const result = await dispatch(path, { role })
     assert.equal(result.status, 200)
-    assert.deepEqual(result.payload.data.upah_entries, [{ ...wage, worker_name: 'Tukang A' }])
+    assert.deepEqual(result.payload.data.upah_entries, [{ ...wage, worker_name: 'Tukang A', counted_in_summary: true }])
+    assert.deepEqual(result.payload.data.cutoffs, { MATERIAL: null, UPAH: null, EXTRA: null })
   }
+})
+
+test('GET /finance/projects/:id retains rows and marks inclusion using each category cutoff', async t => {
+  const cutoffs = { MATERIAL: '2026-01-10', UPAH: '2026-01-20', EXTRA: '2026-01-30' }
+  const opening = Object.entries(cutoffs).map(([category, cutoff_date]) => ({ category, cutoff_date, amount: '100' }))
+  const dateCases = ['2026-01-09', '2026-01-10', '2026-01-11', '2026-01-19', '2026-01-20', '2026-01-21',
+    '2026-01-29', '2026-01-30', '2026-01-31']
+  const wages = dateCases.map(work_date => ({ id: `w-${work_date}`, work_date, workers: null }))
+  const costs = ['MATERIAL', 'OTHER'].flatMap(cost_category => dateCases.map(cost_date => ({
+    id: `${cost_category}-${cost_date}`, cost_category, cost_date,
+  })))
+  const project = { project_id: adminId, total_cost: '303' }
+  const closing = { id: adminId, project_id: adminId, total_cost: '303' }
+  const fixtures = {
+    v_project_finance_summary: [project], finance_opening_balances: opening, project_closings: [closing],
+    upah_entries: wages, project_extra_costs: costs,
+  }
+  mockRouteDb(t, url => Response.json(fixtures[url.pathname.slice('/rest/v1/'.length)]))
+  const response = await dispatch(`finance/projects/${adminId}`, { role: 'admin' })
+  assert.equal(response.status, 200)
+  const { cutoffs: actual, opening_balances, closing: snapshot, upah_entries, extra_costs, ...summary } = response.payload.data
+  assert.deepEqual([actual, opening_balances, snapshot, summary], [cutoffs, opening, closing, project])
+  assert.deepEqual(upah_entries.filter(row => row.counted_in_summary).map(row => row.work_date), dateCases.slice(5))
+  assert.deepEqual(extra_costs.filter(row => row.counted_in_summary).map(row => row.id), [
+    ...dateCases.slice(2).map(date => `MATERIAL-${date}`), 'OTHER-2026-01-31',
+  ])
+  assert.deepEqual(upah_entries.map(row => row.id), wages.map(row => row.id))
+  assert.deepEqual(extra_costs.map(row => row.id), costs.map(row => row.id))
+  assert.ok([...upah_entries, ...extra_costs].every(row => typeof row.counted_in_summary === 'boolean'))
 })
 
 test('GET /projects list and detail expose contract_value only to admin and Bakpau', async t => {
@@ -706,7 +737,12 @@ test('company Finance routes reject operators and serve admin and Bakpau', async
     const resource = url.pathname.slice('/rest/v1/'.length)
     calls.push({ resource, query: url.searchParams, body: init.body ? JSON.parse(init.body) : null })
     if (resource === 'v_company_finance_summary') return Response.json({ net_margin: '749.50', operating_expenses_by_category: breakdown })
-    if (resource === 'company_operating_expenses') return Response.json([{ id: expenseId }, { id: adminId }])
+    if (resource === 'company_operating_expenses') {
+      const items = url.searchParams.get('select') === 'category,amount::text'
+        ? [{ category: 'GAJI', amount: '125.50' }]
+        : [{ id: expenseId }, { id: adminId }]
+      return Response.json(items)
+    }
     if (resource === 'rpc/rpc_post_operating_expense') return Response.json({ id: expenseId })
     if (resource === 'rpc/rpc_void_operating_expense') return Response.json({ id: expenseId, voided_at: '2026-02-01T00:00:00Z' })
     throw new Error(`Unexpected Finance request: ${resource}`)
@@ -735,14 +771,15 @@ test('company Finance routes reject operators and serve admin and Bakpau', async
     assert.deepEqual(summary.payload.data.operating_expenses_by_category, breakdown)
     const list = await invoke(role, 'GET', collection, { query: { category: 'GAJI', from: '2026-01-01', to: '2026-01-31', limit: '1' } })
     assert.equal(list.status, 200)
-    assert.deepEqual(list.payload.data, { items: [{ id: expenseId }], next_cursor: '1' })
-    const params = calls.at(-1).query
+    assert.deepEqual(list.payload.data, { items: [{ id: expenseId }], next_cursor: '1', period_total: '125.5',
+      period_by_category: { ...breakdown, GAJI: '125.5' } })
+    const params = calls.at(-2).query
     assert.equal(params.get('category'), 'eq.GAJI')
     assert.deepEqual(params.getAll('expense_date'), ['gte.2026-01-01', 'lte.2026-01-31'])
     assert.equal(params.get('voided_at'), 'is.null')
     const history = await invoke(role, 'GET', collection, { query: { include_voided: 'true' } })
     assert.equal(history.status, 200)
-    assert.equal(calls.at(-1).query.has('voided_at'), false)
+    assert.equal(calls.at(-2).query.has('voided_at'), false)
 
     const expense = { expense_date: '2026-01-31', category: 'GAJI', description: 'Gaji', amount: '125.50' }
     const reason = { reason: 'Duplikat' }
@@ -762,6 +799,48 @@ test('company Finance routes reject operators and serve admin and Bakpau', async
       assert.match(request_hash, /^[a-f0-9]{64}$/)
       assert.deepEqual(payload, expectedPayload)
     }
+  }
+})
+
+test('operating expense period totals are exact, inclusive and independent of the page and void history', async t => {
+  const rows = [
+    { id: '999', category: 'GAJI', expense_date: '2026-02-01', amount: '900', voided_at: null },
+    { id: '998', category: 'OPERASIONAL', expense_date: '2026-01-31', amount: '800', voided_at: '2026-02-01' },
+    { id: '997', category: 'BEBAN_WS', expense_date: '2026-01-31', amount: '9007199254740992.03', voided_at: null },
+    { id: '996', category: 'GAJI', expense_date: '2026-01-01', amount: '0.02', voided_at: null },
+    { id: '995', category: 'LAINNYA', expense_date: '2026-01-01', amount: '2.55', voided_at: null },
+    { id: '994', category: 'GAJI', expense_date: '2025-12-31', amount: '700', voided_at: null },
+    ...Array.from({ length: 201 }, (_, i) => ({ id: String(i).padStart(3, '0'), category: 'GAJI',
+      expense_date: '2026-01-10', amount: '0.01', voided_at: null })),
+  ]
+  mockRouteDb(t, url => {
+    assert.equal(url.pathname, '/rest/v1/company_operating_expenses')
+    const q = url.searchParams
+    const [from, to] = ['gte.', 'lte.'].map(op => q.getAll('expense_date').find(value => value.startsWith(op))?.slice(4))
+    const category = q.get('category')?.slice(3)
+    const selected = rows.filter(row => (!from || row.expense_date >= from) && (!to || row.expense_date <= to) &&
+      (!category || row.category === category) && (!q.has('voided_at') || row.voided_at === null))
+    const byDate = q.get('order').startsWith('expense_date.desc')
+    selected.sort((a, b) => byDate ? b.expense_date.localeCompare(a.expense_date) || b.id.localeCompare(a.id) : a.id.localeCompare(b.id))
+    const offset = Number(q.get('offset')), limit = Number(q.get('limit'))
+    return Response.json(selected.slice(offset, offset + limit))
+  })
+  const list = query => dispatch('finance/operating-expenses', { role: 'admin', query })
+  const range = { from: '2026-01-01', to: '2026-01-31', limit: '1' }
+  const period = { period_total: '9007199254740996.61',
+    period_by_category: { GAJI: '2.03', BEBAN_WS: '9007199254740992.03', OPERASIONAL: '0', LAINNYA: '2.55' } }
+  const first = await list(range)
+  assert.equal(first.status, 200)
+  assert.deepEqual(first.payload.data, { items: [rows[2]], next_cursor: '1', ...period })
+  const history = await list({ ...range, include_voided: 'true' })
+  assert.equal(history.status, 200)
+  assert.deepEqual(history.payload.data, { items: [rows[1]], next_cursor: '1', ...period })
+  const last = await list({ ...range, category: 'GAJI', cursor: '201', include_voided: 'true' })
+  assert.equal(last.status, 200)
+  assert.deepEqual(last.payload.data, { items: [rows[3]], next_cursor: null, period_total: '2.03',
+    period_by_category: { GAJI: '2.03', BEBAN_WS: '0', OPERASIONAL: '0', LAINNYA: '0' } })
+  for (const query of [{ from: '2026-02-30' }, { to: '01-31-2026' }, { from: '2026-02-01', to: '2026-01-31' }]) {
+    assertRejected(await list(query), 400, 'INVALID_REQUEST')
   }
 })
 
