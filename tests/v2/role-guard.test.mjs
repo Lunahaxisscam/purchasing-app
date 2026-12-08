@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { Readable } from 'node:stream'
 import { test } from 'node:test'
@@ -516,6 +517,19 @@ test('RPC business conflicts include stable reasons without disclosing database 
   }
 })
 
+test('a cold API registry import leaves the BOQ and invoice PDF dependency unloaded', () => {
+  execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import assert from 'node:assert/strict'
+    import { createRequire } from 'node:module'
+    const require = createRequire(import.meta.url)
+    const pdf = require.resolve('pdf-lib')
+    await import('./lib/v2/routes/registry.js')
+    assert.equal(require.cache[pdf], undefined, 'registry import eagerly loaded pdf-lib')
+    await import('pdf-lib')
+    assert.ok(require.cache[pdf], 'pdf-lib must be observable in the cache when loaded')
+  `], { cwd: new URL('../../', import.meta.url), stdio: 'pipe', timeout: 15_000 })
+})
+
 test('invoice PDFs show the exact balance after several large decimal payments', async t => {
   let brand
   mockRouteDb(t, url => {
@@ -680,6 +694,65 @@ test('posting Finance extra costs forwards an optional boolean cutoff override',
   assert.deepEqual(calls.map(({ request_hash, ...payload }) => payload), [true, false].map(bypass_cutoff => ({
     ...expense, kind: 'extra_cost', project_id: adminId, cost_category: 'OTHER', receipt_path: null, bypass_cutoff,
   })))
+})
+
+test('GET /ops/summary serves the same operational counts and recent purchases to all three roles', async t => {
+  const previous = process.env.DATABASE_URL
+  delete process.env.DATABASE_URL
+  t.after(() => { if (previous !== undefined) process.env.DATABASE_URL = previous })
+  const warehouse = { id: 'purchase-3', purchase_ref: 'NB-003', purchase_date: '2026-01-03', payment_status: 'PAID',
+    shipping_cost: '0.02', extra_cost: '0', vendor: { name: 'Supplier A' }, project: null }
+  const project = { id: 'purchase-1', purchase_ref: 'NB-001', purchase_date: '2026-01-01', payment_status: 'UNPAID',
+    shipping_cost: '0.05', extra_cost: '0.10', vendor: { name: 'Supplier B' }, project: { code: 'P-01', name: 'Workshop' } }
+  const projectItems = [
+    { id: 'line-1', purchase_id: project.id, qty: '2.5', unit_price: '40.01' },
+    { id: 'line-2', purchase_id: project.id, qty: '1', unit_price: '0.01' },
+  ]
+  mockRouteDb(t, url => {
+    const q = url.searchParams
+    switch (url.pathname) {
+      case '/rest/v1/purchase_requests':
+        assert.equal(q.get('status'), 'in.(OPEN,PARTIAL)')
+        return Response.json([{ id: 'pr-1' }, { id: 'pr-2' }])
+      case '/rest/v1/projects':
+        assert.equal(q.get('status'), 'eq.ACTIVE')
+        return Response.json([{ id: 'p-1' }])
+      case '/rest/v1/purchases':
+        assert.equal(q.get('voided_at'), 'is.null')
+        if (q.has('finalized_at')) {
+          assert.equal(q.get('finalized_at'), 'not.is.null')
+          assert.equal(q.get('allocation_type'), 'eq.project')
+          return Response.json([{ id: project.id }, { id: 'purchase-2' }])
+        }
+        assert.equal(q.get('order'), 'created_at.desc,id.desc')
+        assert.equal(q.get('limit'), '5')
+        return Response.json([warehouse, project])
+      case '/rest/v1/purchase_items':
+        if (q.get('purchase_id').includes('purchase-2')) {
+          return Response.json([...projectItems, { id: 'line-3', purchase_id: 'purchase-2', qty: '2' }])
+        }
+        return Response.json([...projectItems, { purchase_id: warehouse.id, qty: '1', unit_price: '9007199254740992.03' }])
+      case '/rest/v1/handover_items':
+        assert.equal(q.get('handover.confirmed_at'), 'not.is.null')
+        return Response.json([{ project_purchase_item_id: 'line-1', qty: '1' },
+          { project_purchase_item_id: 'line-3', qty: '2' }])
+      default: assert.fail(`Unexpected resource: ${url.pathname}`)
+    }
+  })
+  assertRejected(await dispatch('ops/summary'), 401, 'AUTH_REQUIRED')
+  const expected = { open_pr_count: 2, ready_handover_count: 1, active_project_count: 1, recent_purchases: [
+    { id: warehouse.id, purchase_no: 'NB-003', purchase_date: '2026-01-03', vendor_name: 'Supplier A',
+      project_code: null, project_name: null, total_amount: '9007199254740992.05', payment_status: 'PAID' },
+    { id: project.id, purchase_no: 'NB-001', purchase_date: '2026-01-01', vendor_name: 'Supplier B',
+      project_code: 'P-01', project_name: 'Workshop', total_amount: '100.185', payment_status: 'UNPAID' },
+  ] }
+  for (const role of ['operator', 'admin', 'bakpau_full']) {
+    const response = await dispatch('ops/summary', { role })
+    assert.equal(response.status, 200, role)
+    assertRequestId(response.payload, response.headers)
+    const { request_id, ...body } = response.payload
+    assert.deepEqual(body, { ok: true, data: expected, error: null }, role)
+  }
 })
 
 test('GET /projects list and detail expose contract_value only to admin and Bakpau', async t => {

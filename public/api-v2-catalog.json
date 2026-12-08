@@ -4,7 +4,7 @@
   "basePath": "/api/v2",
   "auth": {
     "business": ["admin", "bakpau"],
-    "operator": {"modules": ["projects", "vendors", "materials", "purchase-requests", "purchases", "handovers"], "projectMethods": ["GET", "POST", "PATCH"], "projectWritesRequireStatus": "ACTIVE"},
+    "operator": {"modules": ["projects", "vendors", "materials", "purchase-requests", "purchases", "handovers", "ops"], "projectMethods": ["GET", "POST", "PATCH"], "projectWritesRequireStatus": "ACTIVE"},
     "tokenManagement": ["admin"],
     "userManagement": ["admin"],
     "adminHealth": ["admin", "bakpau"],
@@ -111,6 +111,11 @@
       {"method":"GET","path":"/handovers/pending-items","operationId":"listPendingHandoverItems","description":"Finalized, non-voided project purchase items with a positive balance after confirmed handovers.","order":["purchases.created_at DESC","project_purchase_item_id DESC"],"itemFields":["project_purchase_item_id","purchase_id","purchase_ref","project_id","project_code","project_name","material_id","material_name","unit","qty_purchased","qty_handed_over","qty_remaining"],"success":200},
       {"method":"GET","path":"/handovers/{id}","operationId":"getHandover","success":200},
       {"method":"POST","path":"/handovers/{id}/confirm","operationId":"confirmHandover","required":["proof_path"],"success":200}
+    ],
+    "ops": [
+      {"method":"GET","path":"/ops/summary","operationId":"getOpsSummary","roles":["operator","admin","bakpau"],"responseFields":["open_pr_count","ready_handover_count","active_project_count","recent_purchases"],
+       "description":"The first three fields are integer counts: OPEN or PARTIAL purchase requests; distinct finalized, non-voided project purchases with quantity remaining after confirmed handovers; and ACTIVE projects. recent_purchases contains up to five non-voided purchases. purchase_no is the purchase_ref, total_amount is a decimal string in IDR, and project_code and project_name are null for warehouse purchases.",
+       "order":["created_at DESC","id DESC"],"itemFields":["id","purchase_no","purchase_date","vendor_name","project_code","project_name","total_amount","payment_status"],"success":200}
     ],
     "finance": [
       {"method":"GET","path":"/finance","operationId":"listProjectFinance","filters":["status","project_id"],"order":["project_id ASC"],"success":200},
