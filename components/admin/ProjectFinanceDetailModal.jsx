@@ -10,6 +10,19 @@ const thStyle = { textAlign: 'left', padding: '6px 8px', borderBottom: '1px soli
 const tdStyle = { padding: '6px 8px', borderBottom: '1px solid var(--border-soft)', verticalAlign: 'top' }
 const fmtDate = (v) => (v ? String(v).slice(0, 10) : '—')
 
+function splitByCutoff(rows, opening, dateField) {
+  const cutoff = opening?.cutoff_date ? String(opening.cutoff_date).slice(0, 10) : ''
+  const active = [], preCutoff = []
+  for (const r of rows) {
+    const counted = r.counted_in_summary !== undefined
+      ? r.counted_in_summary !== false
+      : (r.bypass_cutoff === true || !cutoff || !r[dateField] || String(r[dateField]).slice(0, 10) > cutoff)
+    if (counted) active.push(r)
+    else preCutoff.push(r)
+  }
+  return { active, preCutoff }
+}
+
 function ReceiptValue({ path }) {
   const val = String(path || '').trim()
   if (!val) return <span style={{ color: 'var(--text-muted)' }}>—</span>
@@ -19,7 +32,22 @@ function ReceiptValue({ path }) {
   return <span>{val}</span>
 }
 
-function CostDetailSection({ title, opening, rows, emptyText }) {
+function PreCutoffList({ rows, renderRow }) {
+  if (!rows.length) return null
+  return (
+    <div style={{ padding: '6px 8px', background: 'var(--bg-app)', border: '1px dashed var(--border-subtle)', borderRadius: 'var(--r-sm, 8px)', fontSize: 'var(--text-xs, 0.75rem)', color: 'var(--text-muted)', display: 'grid', gap: '4px' }}>
+      <div style={{ fontWeight: 600 }}>Sudah tercakup dalam Saldo Awal (tidak dihitung ulang) — {rows.length} baris</div>
+      {rows.map((r) => (
+        <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+          <span>{renderRow(r)}</span>
+          <span style={{ whiteSpace: 'nowrap' }}>{formatRpFull(r.amount)}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function CostDetailSection({ title, opening, rows, preCutoff = [], emptyText }) {
   const hasRows = Boolean(opening) || rows.length > 0
   return (
     <section style={{ display: 'grid', gap: '6px' }}>
@@ -49,7 +77,7 @@ function CostDetailSection({ title, opening, rows, emptyText }) {
               {rows.map((c) => (
                 <tr key={c.id}>
                   <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>{fmtDate(c.cost_date)}</td>
-                  <td style={tdStyle}>{c.description || '—'}</td>
+                  <td style={tdStyle}>{c.description || '—'}{c.bypass_cutoff && <span style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}> (koreksi pra-cutoff)</span>}</td>
                   <td style={tdStyle}><ReceiptValue path={c.receipt_path} /></td>
                   <td style={{ ...tdStyle, textAlign: 'right', whiteSpace: 'nowrap' }}>{formatRpFull(c.amount)}</td>
                 </tr>
@@ -58,6 +86,7 @@ function CostDetailSection({ title, opening, rows, emptyText }) {
           </table>
         </div>
       )}
+      <PreCutoffList rows={preCutoff} renderRow={(c) => `${fmtDate(c.cost_date)} · ${c.description || '—'}`} />
     </section>
   )
 }
@@ -99,8 +128,9 @@ export default function ProjectFinanceDetailModal({
   const extraCosts = Array.isArray(d.extra_costs) ? d.extra_costs : []
   const upahEntries = Array.isArray(d.upah_entries) ? d.upah_entries : []
   const opMap = new Map(openings.map((o) => [String(o.category || '').toUpperCase(), o]))
-  const matExtras = extraCosts.filter((c) => String(c.cost_category || '').toUpperCase() === 'MATERIAL')
-  const otherExtras = extraCosts.filter((c) => String(c.cost_category || '').toUpperCase() !== 'MATERIAL')
+  const matSplit = splitByCutoff(extraCosts.filter((c) => String(c.cost_category || '').toUpperCase() === 'MATERIAL'), opMap.get('MATERIAL'), 'cost_date')
+  const otherSplit = splitByCutoff(extraCosts.filter((c) => String(c.cost_category || '').toUpperCase() !== 'MATERIAL'), opMap.get('EXTRA'), 'cost_date')
+  const upahSplit = splitByCutoff(upahEntries, opMap.get('UPAH'), 'work_date')
   const totalCost = Number(d.total_cost ?? (Number(d.material_cost || 0) + Number(d.labor_cost || 0) + Number(d.other_cost || 0)))
   const margin = Number(d.gross_profit ?? (Number(d.contract_value || 0) - totalCost))
   const codeLabel = formatProjectCode(d.code)
@@ -164,11 +194,11 @@ export default function ProjectFinanceDetailModal({
           </div>
         </div>
 
-        <CostDetailSection title="Rincian Biaya Material" opening={opMap.get('MATERIAL')} rows={matExtras} emptyText="Belum ada rincian biaya material." />
+        <CostDetailSection title="Rincian Biaya Material" opening={opMap.get('MATERIAL')} rows={matSplit.active} preCutoff={matSplit.preCutoff} emptyText="Belum ada rincian biaya material." />
 
         <section style={{ display: 'grid', gap: '6px' }}>
           <h4 style={{ margin: 0, fontSize: 'var(--text-sm, 0.875rem)', color: 'var(--charcoal-ink)' }}>Rincian Upah Tukang</h4>
-          {!opMap.get('UPAH') && upahEntries.length === 0 ? (
+          {!opMap.get('UPAH') && upahSplit.active.length === 0 ? (
             <div style={{ fontSize: 'var(--text-xs, 0.75rem)', color: 'var(--text-muted)' }}>Belum ada rincian upah tukang.</div>
           ) : (
             <div style={{ overflowX: 'auto', border: '1px solid var(--border-soft)', borderRadius: 'var(--r-sm, 8px)' }}>
@@ -192,7 +222,7 @@ export default function ProjectFinanceDetailModal({
                       <td style={{ ...tdStyle, textAlign: 'right', whiteSpace: 'nowrap' }}><strong>{formatRpFull(opMap.get('UPAH').amount)}</strong></td>
                     </tr>
                   )}
-                  {upahEntries.map((u) => (
+                  {upahSplit.active.map((u) => (
                     <tr key={u.id}>
                       <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>{fmtDate(u.work_date)}</td>
                       <td style={tdStyle}>{u.worker_name || workerMap?.get(u.worker_id) || 'Tukang'}</td>
@@ -205,10 +235,11 @@ export default function ProjectFinanceDetailModal({
               </table>
             </div>
           )}
+          <PreCutoffList rows={upahSplit.preCutoff} renderRow={(u) => `${fmtDate(u.work_date)} · ${u.worker_name || workerMap?.get(u.worker_id) || 'Tukang'} (${u.wage_type || 'Upah'})`} />
         </section>
 
-        {(opMap.get('EXTRA') || otherExtras.length > 0) && (
-          <CostDetailSection title="Rincian Biaya Lain" opening={opMap.get('EXTRA')} rows={otherExtras} emptyText="Belum ada biaya lain." />
+        {(opMap.get('EXTRA') || otherSplit.active.length > 0 || otherSplit.preCutoff.length > 0) && (
+          <CostDetailSection title="Rincian Biaya Lain" opening={opMap.get('EXTRA')} rows={otherSplit.active} preCutoff={otherSplit.preCutoff} emptyText="Belum ada biaya lain." />
         )}
       </div>
     </Modal>

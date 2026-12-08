@@ -1,15 +1,25 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { AppShell, Button, Card, Icon } from '../components/ui'
 import { getSessionContext, signOut, subscribeAuthChange } from '../lib/v2/clientAuth'
 import DashboardPanel from '../components/ops/DashboardPanel'
-import ProjectsPanel from '../components/ops/ProjectsPanel'
-import VendorsPanel from '../components/ops/VendorsPanel'
-import MaterialsPanel from '../components/ops/MaterialsPanel'
-import RequestsPanel from '../components/ops/RequestsPanel'
-import PurchasesPanel from '../components/ops/PurchasesPanel'
-import HandoversPanel from '../components/ops/HandoversPanel'
+
+const PanelLoading = () => (
+  <Card padding="lg">
+    <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2, 8px)', color: 'var(--text-muted)' }}>
+      <Icon name="loader" size={16} /><span>Memuat modul...</span>
+    </div>
+  </Card>
+)
+
+const ProjectsPanel = dynamic(() => import('../components/ops/ProjectsPanel'), { loading: PanelLoading, ssr: false })
+const VendorsPanel = dynamic(() => import('../components/ops/VendorsPanel'), { loading: PanelLoading, ssr: false })
+const MaterialsPanel = dynamic(() => import('../components/ops/MaterialsPanel'), { loading: PanelLoading, ssr: false })
+const RequestsPanel = dynamic(() => import('../components/ops/RequestsPanel'), { loading: PanelLoading, ssr: false })
+const PurchasesPanel = dynamic(() => import('../components/ops/PurchasesPanel'), { loading: PanelLoading, ssr: false })
+const HandoversPanel = dynamic(() => import('../components/ops/HandoversPanel'), { loading: PanelLoading, ssr: false })
 
 const OPS_MODULES = [
   { id: 'dashboard', label: 'Dashboard', icon: 'dashboard', summary: 'Ringkasan pengadaan, PR terbuka, pembelian terbaru, dan antrean serah terima.' },

@@ -15,7 +15,7 @@ export default function FinancePanel() {
   const [entryModal, setEntryModal] = useState(null)
   const [entryForm, setEntryForm] = useState({
     project_id: '', cutoff_date: todayWib(), material_cost: '0', labor_cost: '0', other_cost: '0',
-    cost_category: 'MATERIAL', cost_date: todayWib(), amount: '', description: '', receipt_path: '', notes: ''
+    cost_category: 'MATERIAL', cost_date: todayWib(), amount: '', description: '', receipt_path: '', notes: '', bypass_cutoff: false
   })
   const [entryError, setEntryError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -63,7 +63,7 @@ export default function FinancePanel() {
     setEntryForm({
       project_id: project?.project_id || activeProjects[0]?.project_id || '',
       cutoff_date: todayWib(), material_cost: '0', labor_cost: '0', other_cost: '0',
-      cost_category: 'MATERIAL', cost_date: todayWib(), amount: '', description: '', receipt_path: '', notes: ''
+      cost_category: 'MATERIAL', cost_date: todayWib(), amount: '', description: '', receipt_path: '', notes: '', bypass_cutoff: false
     })
     setEntryModal(mode)
   }
@@ -80,7 +80,8 @@ export default function FinancePanel() {
       cost_date: entryForm.cost_date,
       amount: String(Number(entryForm.amount || 0)),
       description: entryForm.description.trim(),
-      receipt_path: entryForm.receipt_path.trim() || null
+      receipt_path: entryForm.receipt_path.trim() || null,
+      bypass_cutoff: Boolean(entryForm.bypass_cutoff)
     }
     if (entryModal === 'opening') {
       url = `/api/v2/finance/projects/${pid}/opening-balance`
@@ -193,6 +194,10 @@ export default function FinancePanel() {
               </div>
               <FormField label="Deskripsi Biaya" required value={entryForm.description} onChange={updateField('description')} placeholder="Contoh: Sewa scaffolding / lembur pasang" />
               <FormField label="Bukti / Referensi (Opsional)" value={entryForm.receipt_path} onChange={updateField('receipt_path')} />
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: 'var(--text-xs, 0.75rem)', color: 'var(--text-body)', cursor: 'pointer' }}>
+                <input type="checkbox" checked={Boolean(entryForm.bypass_cutoff)} onChange={(e) => { idemRef.current = makeIdemKey(); setEntryForm((p) => ({ ...p, bypass_cutoff: e.target.checked })) }} />
+                <span>Hitung walau &lt;= tanggal saldo awal (koreksi biaya pra-cutoff yang belum masuk Saldo Awal)</span>
+              </label>
             </>
           )}
           {entryError && <div role="alert" style={{ color: 'var(--danger-ink)', fontSize: 'var(--text-sm, 0.8125rem)', fontWeight: 500 }}>{entryError}</div>}

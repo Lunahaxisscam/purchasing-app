@@ -1,86 +1,62 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Badge, Button, Card, DataTable } from '../ui'
 import { apiFetch } from '../../lib/v2/clientAuth'
-import { gridStyle, listFrom } from '../../lib/v2/uiHelpers'
+import { gridStyle } from '../../lib/v2/uiHelpers'
 import { formatRpFull } from '../../lib/format/currency'
-
-function computeTotal(row) {
-  const direct = row?.total_amount ?? row?.grand_total ?? row?.total
-  if (direct !== undefined && direct !== null && direct !== '') return Number(direct) || 0
-  const lines = Array.isArray(row?.items) ? row.items : (Array.isArray(row?.purchase_items) ? row.purchase_items : [])
-  const itemsSum = lines.reduce((acc, it) => acc + (Number(it.qty || 0) * Number(it.unit_price || 0)), 0)
-  return itemsSum + Number(row?.shipping_cost || 0) + Number(row?.extra_cost || 0)
-}
 
 export default function DashboardPanel({ onNavigate }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [data, setData] = useState({ projects: null, requests: null, purchases: null, handovers: null })
+  const [summary, setSummary] = useState({ openRequests: null, pendingHandovers: null, activeProjects: null, purchases: [] })
 
   const loadSummary = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    const [prjRes, reqRes, purRes, hndRes] = await Promise.all([
-      apiFetch('/api/v2/projects?status=ACTIVE&limit=200'),
-      apiFetch('/api/v2/purchase-requests?limit=200'),
-      apiFetch('/api/v2/purchases?limit=10'),
-      apiFetch('/api/v2/handovers?limit=100')
-    ])
+    setLoading(true); setError('')
+    const res = await apiFetch('/api/v2/ops/summary')
     setLoading(false)
-    const hardError = [prjRes, reqRes, purRes, hndRes].find((r) => !r.ok && r.status !== 501 && r.status !== 404)
-    if (hardError) setError(hardError.error?.message || 'Sebagian ringkasan gagal dimuat.')
-    setData({
-      projects: prjRes.ok ? listFrom(prjRes) : null,
-      requests: reqRes.ok ? listFrom(reqRes) : null,
-      purchases: purRes.ok ? listFrom(purRes) : null,
-      handovers: hndRes.ok ? listFrom(hndRes) : null
+    if (!res.ok) { setError(res.error?.message || 'Ringkasan operasional gagal dimuat.'); return }
+    const d = res.data || {}
+    setSummary({
+      openRequests: d.open_pr_count ?? 0,
+      pendingHandovers: d.ready_handover_count ?? 0,
+      activeProjects: d.active_project_count ?? 0,
+      purchases: Array.isArray(d.recent_purchases) ? d.recent_purchases : [],
     })
   }, [])
 
   useEffect(() => { loadSummary() }, [loadSummary])
 
-  const metrics = useMemo(() => {
-    const activeProjects = data.projects ? data.projects.filter((p) => p.status !== 'DONE').length : null
-    const openRequests = data.requests ? data.requests.filter((r) => ['OPEN', 'PARTIAL'].includes(String(r.status || '').toUpperCase())).length : null
-    const livePurchases = data.purchases ? data.purchases.filter((p) => !p.voided_at) : null
-    const pendingHandovers = data.handovers ? data.handovers.filter((h) => !h.confirmed_at).length : null
-    return { activeProjects, openRequests, livePurchases, pendingHandovers }
-  }, [data])
-
   const purchaseCols = useMemo(() => ([
     {
-      key: 'purchase_ref', label: 'No. Pembelian', primary: true,
+      key: 'purchase_no', label: 'No. Pembelian', primary: true,
       render: (r) => (
         <div>
-          <div style={{ fontWeight: 600 }}>{r.purchase_ref}</div>
-          <div style={{ fontSize: 'var(--text-xs, 0.75rem)', color: 'var(--text-muted)' }}>{r.purchase_date || '—'}</div>
+          <div style={{ fontWeight: 600 }}>{r.purchase_no || '—'}</div>
+          <div style={{ fontSize: 'var(--text-xs, 0.75rem)', color: 'var(--text-muted)' }}>
+            {[r.purchase_date, r.vendor_name].filter(Boolean).join(' · ') || '—'}
+          </div>
         </div>
       )
     },
-    { key: 'allocation_type', label: 'Alokasi', render: (r) => (r.allocation_type === 'warehouse_stock' ? 'Stok Gudang' : 'Proyek') },
-    { key: 'total', label: 'Total', numeric: true, render: (r) => formatRpFull(computeTotal(r)) },
     {
-      key: 'status', label: 'Status',
-      render: (r) => (r.voided_at ? <Badge status="BATAL" label="Void" /> : <Badge status={r.payment_status || 'DRAFT'} />)
-    }
+      key: 'project_name', label: 'Alokasi',
+      render: (r) => (r.project_name ? (r.project_code ? `[${r.project_code}] ${r.project_name}` : r.project_name) : 'Stok Gudang')
+    },
+    { key: 'total_amount', label: 'Total', numeric: true, render: (r) => formatRpFull(Number(r.total_amount || 0)) },
+    { key: 'payment_status', label: 'Status', render: (r) => <Badge status={r.payment_status || 'DRAFT'} /> }
   ]), [])
 
   const kpis = [
-    { key: 'projects', title: 'Proyek Aktif', value: metrics.activeProjects, note: 'Berstatus ACTIVE', target: 'projects', btn: 'Buka Project' },
-    { key: 'requests', title: 'PR Terbuka', value: metrics.openRequests, note: 'Status OPEN / PARTIAL', target: 'requests', btn: 'Buka PR' },
-    { key: 'receivings', title: 'Pembelian Terbaru', value: metrics.livePurchases ? metrics.livePurchases.length : null, note: 'Transaksi aktif terakhir', target: 'receivings', btn: 'Buka Pembelian' },
-    { key: 'handovers', title: 'Antrean Serah Terima', value: metrics.pendingHandovers, note: 'Belum konfirmasi fisik', target: 'handovers', btn: 'Buka Serah Terima' }
+    { key: 'requests', title: 'PR Terbuka', value: summary.openRequests, note: 'Status OPEN / PARTIAL', target: 'requests', btn: 'Buka PR' },
+    { key: 'handovers', title: 'Siap Serah Terima', value: summary.pendingHandovers, note: 'Belum konfirmasi fisik', target: 'handovers', btn: 'Buka Serah Terima' },
+    { key: 'projects', title: 'Proyek Aktif', value: summary.activeProjects, note: 'Berstatus ACTIVE', target: 'projects', btn: 'Buka Project' },
   ]
 
   return (
     <div style={{ display: 'grid', gap: 'var(--space-4, 16px)' }}>
-      <div style={gridStyle(190)}>
+      <div style={gridStyle(210)}>
         {kpis.map((k) => (
           <Card
-            key={k.key}
-            title={k.title}
-            subtitle={k.note}
-            titleAs="h3"
+            key={k.key} title={k.title} subtitle={k.note} titleAs="h3"
             footer={<Button variant="ghost" size="sm" onClick={() => onNavigate?.(k.target)}>{k.btn}</Button>}
           >
             <div style={{ fontFamily: 'var(--font-heading)', fontSize: '1.75rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
@@ -107,13 +83,8 @@ export default function DashboardPanel({ onNavigate }) {
 
       <Card title="Pembelian Terbaru" subtitle="Lima pencatatan pembelian terakhir pada sistem V2.">
         <DataTable
-          ariaLabel="Pembelian terbaru"
-          columns={purchaseCols}
-          rows={(data.purchases || []).slice(0, 5)}
-          loading={loading}
-          error={error}
-          onRetry={loadSummary}
-          emptyMessage="Belum ada data pembelian terbaru."
+          ariaLabel="Pembelian terbaru" columns={purchaseCols} rows={summary.purchases.slice(0, 5)}
+          loading={loading} error={error} onRetry={loadSummary} emptyMessage="Belum ada data pembelian terbaru."
         />
       </Card>
     </div>

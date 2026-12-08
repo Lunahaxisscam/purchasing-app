@@ -39,28 +39,29 @@ export default function HandoversPanel() {
   const [proofPath, setProofPath] = useState('')
   const [confirmError, setConfirmError] = useState('')
   const [confirming, setConfirming] = useState(false)
-  const idemRef = useRef(makeIdemKey())
-  const handledPurchaseRef = useRef('')
-  const detailSeqRef = useRef(0)
+  const idemRef = useRef(makeIdemKey()), handledPurchaseRef = useRef(''), detailSeqRef = useRef(0)
 
   const sel = useGroupSelection(pendingItems, 'project_purchase_item_id', 'project_id')
 
+  const loadMaterials = useCallback(async () => {
+    const matRes = await fetchMaterialsResult()
+    if (!matRes.ok) setRefError((prev) => [prev, collectRefError([['material', matRes]])].filter(Boolean).join(' '))
+    else setRefs((prev) => ({ ...prev, materials: matRes.items }))
+  }, [])
+
   const loadData = useCallback(async () => {
     setLoading(true); setError(''); setRefError('')
-    const [qRes, hRes, pRes, matRes] = await Promise.all([
-      fetchAllPages('/api/v2/handovers/pending-items'), apiFetch('/api/v2/handovers?limit=200'),
-      apiFetch('/api/v2/projects?status=ACTIVE&limit=200'), fetchMaterialsResult()
-    ])
+    const [qRes, hRes, pRes] = await Promise.all([fetchAllPages('/api/v2/handovers/pending-items'), apiFetch('/api/v2/handovers?limit=200'), apiFetch('/api/v2/projects?status=ACTIVE&limit=200')])
     setLoading(false)
     const hardErr = [!hRes.ok && hRes, !qRes.ok && qRes.status !== 404 && qRes].find(Boolean)
     if (hardErr) setError(hardErr.error?.message || 'Gagal memuat data serah terima.')
-    setRefError(collectRefError([['proyek', pRes], ['material', matRes]]))
+    setRefError(collectRefError([['proyek', pRes]]))
     const hRows = listFrom(hRes), pRows = listFrom(pRes)
-    setPendingItems(listFrom(qRes)); setRows(hRows); setRefs({ projects: pRows, materials: matRes.items })
+    setPendingItems(listFrom(qRes)); setRows(hRows); setRefs((prev) => ({ ...prev, projects: pRows }))
     setWhForm((prev) => ({ ...prev, handover_ref: prev.handover_ref || nextSeqRef(hRows, 'handover_ref', 'HO'), project_id: prev.project_id || pRows[0]?.id || '' }))
   }, [])
 
-  useEffect(() => { loadData() }, [loadData])
+  useEffect(() => { loadData(); loadMaterials() }, [loadData, loadMaterials])
 
   const projectMap = useMemo(() => new Map(refs.projects.map((p) => [p.id, p.code ? `[${p.code}] ${p.name}` : p.name])), [refs.projects])
   const materialMap = useMemo(() => new Map(refs.materials.map((m) => [m.id, m])), [refs.materials])

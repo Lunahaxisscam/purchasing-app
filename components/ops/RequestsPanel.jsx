@@ -47,20 +47,24 @@ export default function RequestsPanel() {
   const [cancelling, setCancelling] = useState(false)
   const idemRef = useRef(makeIdemKey())
 
+  const loadMaterials = useCallback(async () => {
+    const allMaterials = await fetchAllMaterials()
+    setRefs((prev) => ({ ...prev, materials: allMaterials }))
+  }, [])
+
   const loadData = useCallback(async () => {
     setLoading(true); setError('')
-    const [rRes, pRes, allMaterials] = await Promise.all([
+    const [rRes, pRes] = await Promise.all([
       apiFetch('/api/v2/purchase-requests?limit=200'),
       apiFetch('/api/v2/projects?status=ACTIVE&limit=200'),
-      fetchAllMaterials()
     ])
     setLoading(false)
     if (!rRes.ok) { setError(rRes.error?.message || 'Gagal memuat daftar Purchase Request.'); return }
     setRows(listFrom(rRes))
-    setRefs({ projects: listFrom(pRes), materials: allMaterials })
+    setRefs((prev) => ({ ...prev, projects: listFrom(pRes) }))
   }, [])
 
-  useEffect(() => { loadData() }, [loadData])
+  useEffect(() => { loadData(); loadMaterials() }, [loadData, loadMaterials])
 
   const projectMap = useMemo(() => new Map(refs.projects.map((p) => [p.id, p.code ? `[${p.code}] ${p.name}` : p.name])), [refs.projects])
   const materialMap = useMemo(() => new Map(refs.materials.map((m) => [m.id, m])), [refs.materials])

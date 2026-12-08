@@ -30,11 +30,13 @@ Panggil dengan `p_actor_type`, `p_actor_id`, `p_actor_label`, `p_request_key`, d
 | `rpc_void_purchase` | `{purchase_id, reason}`; alasan wajib, disimpan sebagai `void_reason` pada nota dan audit, serta pada catatan pembalikan stok gudang jika ada. |
 | `rpc_confirm_handover` | `{handover_id, proof_path?}`; bukti wajib ada saat konfirmasi. |
 | `rpc_post_upah_kasbon` | `{kind: "upah", worker_id, project_id, wage_type, amount, work_date?, notes?}` atau `{kind: "kasbon", worker_id, entry_type, amount, project_id?, upah_entry_id?, entry_date?, notes?}`. |
-| `rpc_post_project_cost` | `{kind: "opening_balance", project_id, balances: [{category, cutoff_date, amount, notes?}]}` mengembalikan array; `{kind: "extra_cost", project_id, description, amount, cost_date?, receipt_path?}` mengembalikan baris biaya. Keduanya hanya untuk proyek `ACTIVE`. |
+| `rpc_post_project_cost` | `{kind: "opening_balance", project_id, balances: [{category, cutoff_date, amount, notes?}]}` mengembalikan array; `{kind: "extra_cost", project_id, description, amount, cost_date?, receipt_path?, cost_category?, bypass_cutoff?}` mengembalikan baris biaya. Keduanya hanya untuk proyek `ACTIVE`. |
 | `rpc_close_project` | `{project_id, notes?}`; nilai snapshot dihitung DB. |
 | `rpc_issue_or_pay_invoice` | `{invoice_id, action: "issue" \| "pay" \| "cancel"}`; `pay` membutuhkan `amount` dan setidaknya satu dari `payment_ref` atau `proof_path`, serta menerima `paid_at` dan `notes`. Jika keduanya dikirim, keduanya disimpan. |
 | `rpc_rotate_api_token` | `{name}`; respons pertama bertambah `token`; replay hanya metadata. |
 | `rpc_revoke_api_token` | `{token_id}`; respons hanya metadata. Token yang sudah dicabut mempertahankan waktu pencabutan awal. |
+
+`bypass_cutoff` juga diterima oleh `rpc_post_petty_cash_expense` untuk `allocation_type: "PROJECT"`. Jika dikirim, nilainya harus boolean JSON (`true` atau `false`); jika tidak dikirim, default `false`. Biaya pada atau sebelum cutoff kategori hanya masuk ringkasan proyek dan perusahaan jika nilainya `true`. Gunakan `true` hanya untuk biaya yang belum tercakup dalam saldo awal. Petty Cash `EXTRA` disimpan sebagai `OTHER` di Finance.
 
 ## Hak akses
 

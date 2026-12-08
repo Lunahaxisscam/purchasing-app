@@ -1,15 +1,25 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { AppShell, Button, Card, Icon } from '../components/ui'
 import { getSessionContext, signOut, subscribeAuthChange } from '../lib/v2/clientAuth'
 import CompanyFinancePanel from '../components/admin/CompanyFinancePanel'
-import FinancePanel from '../components/admin/FinancePanel'
-import UpahKasbonPanel from '../components/admin/UpahKasbonPanel'
-import BoqPanel from '../components/admin/BoqPanel'
-import InvoicesPanel from '../components/admin/InvoicesPanel'
-import CrmPanel from '../components/admin/CrmPanel'
-import SettingsPanel from '../components/admin/SettingsPanel'
+
+const PanelLoading = () => (
+  <Card padding="lg">
+    <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2, 8px)', color: 'var(--text-muted)' }}>
+      <Icon name="loader" size={16} /><span>Memuat modul...</span>
+    </div>
+  </Card>
+)
+
+const FinancePanel = dynamic(() => import('../components/admin/FinancePanel'), { loading: PanelLoading, ssr: false })
+const UpahKasbonPanel = dynamic(() => import('../components/admin/UpahKasbonPanel'), { loading: PanelLoading, ssr: false })
+const BoqPanel = dynamic(() => import('../components/admin/BoqPanel'), { loading: PanelLoading, ssr: false })
+const InvoicesPanel = dynamic(() => import('../components/admin/InvoicesPanel'), { loading: PanelLoading, ssr: false })
+const CrmPanel = dynamic(() => import('../components/admin/CrmPanel'), { loading: PanelLoading, ssr: false })
+const SettingsPanel = dynamic(() => import('../components/admin/SettingsPanel'), { loading: PanelLoading, ssr: false })
 
 const ADMIN_MODULES = [
   { id: 'finance', label: 'Finance Keseluruhan', icon: 'finance', summary: 'Total Sales, Gross Margin proyek, Beban Operasional (Gaji, Beban WS, Operasional, Lainnya), dan Net Margin perusahaan.' },
