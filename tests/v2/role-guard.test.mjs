@@ -631,6 +631,7 @@ test('GET /finance/projects/:id retains rows and marks inclusion using each cate
   const wages = dateCases.map(work_date => ({ id: `w-${work_date}`, work_date, workers: null }))
   const costs = ['MATERIAL', 'OTHER'].flatMap(cost_category => dateCases.map(cost_date => ({
     id: `${cost_category}-${cost_date}`, cost_category, cost_date,
+    bypass_cutoff: cost_date === (cost_category === 'MATERIAL' ? '2026-01-09' : '2026-01-29'),
   })))
   const project = { project_id: adminId, total_cost: '303' }
   const closing = { id: adminId, project_id: adminId, total_cost: '303' }
@@ -638,18 +639,47 @@ test('GET /finance/projects/:id retains rows and marks inclusion using each cate
     v_project_finance_summary: [project], finance_opening_balances: opening, project_closings: [closing],
     upah_entries: wages, project_extra_costs: costs,
   }
-  mockRouteDb(t, url => Response.json(fixtures[url.pathname.slice('/rest/v1/'.length)]))
+  mockRouteDb(t, url => {
+    const rows = fixtures[url.pathname.slice('/rest/v1/'.length)]
+    if (rows === costs && !url.searchParams.get('select').split(',').includes('bypass_cutoff')) {
+      return Response.json(costs.map(({ bypass_cutoff, ...row }) => row))
+    }
+    return Response.json(rows)
+  })
   const response = await dispatch(`finance/projects/${adminId}`, { role: 'admin' })
   assert.equal(response.status, 200)
   const { cutoffs: actual, opening_balances, closing: snapshot, upah_entries, extra_costs, ...summary } = response.payload.data
   assert.deepEqual([actual, opening_balances, snapshot, summary], [cutoffs, opening, closing, project])
   assert.deepEqual(upah_entries.filter(row => row.counted_in_summary).map(row => row.work_date), dateCases.slice(5))
   assert.deepEqual(extra_costs.filter(row => row.counted_in_summary).map(row => row.id), [
-    ...dateCases.slice(2).map(date => `MATERIAL-${date}`), 'OTHER-2026-01-31',
+    'MATERIAL-2026-01-09', ...dateCases.slice(2).map(date => `MATERIAL-${date}`),
+    'OTHER-2026-01-29', 'OTHER-2026-01-31',
   ])
   assert.deepEqual(upah_entries.map(row => row.id), wages.map(row => row.id))
   assert.deepEqual(extra_costs.map(row => row.id), costs.map(row => row.id))
   assert.ok([...upah_entries, ...extra_costs].every(row => typeof row.counted_in_summary === 'boolean'))
+})
+
+test('posting Finance extra costs forwards an optional boolean cutoff override', async t => {
+  const calls = []
+  mockRouteDb(t, (url, init) => {
+    assert.equal(url.pathname, '/rest/v1/rpc/rpc_post_project_cost')
+    calls.push(JSON.parse(init.body).p_payload)
+    return Response.json({ id: adminId })
+  })
+  const post = (path, body, key) => dispatch(path, { role: 'admin', method: 'POST',
+    stream: Readable.from([JSON.stringify(body)]), headers: { 'idempotency-key': key } })
+  const path = `finance/projects/${adminId}/extra-costs`
+  const expense = { cost_date: '2026-01-09', amount: '12.50', description: 'Biaya belum masuk saldo awal' }
+  for (const bypass_cutoff of ['true', 1, null]) {
+    assertRejected(await post(path, { ...expense, bypass_cutoff }, 'invalid-cutoff'), 400, 'INVALID_REQUEST')
+  }
+  assert.deepEqual(calls, [])
+  assert.equal((await post(path, { ...expense, bypass_cutoff: true }, 'bypass-cutoff')).status, 201)
+  assert.equal((await post('finance/extra-costs', { ...expense, project_id: adminId }, 'default-cutoff')).status, 201)
+  assert.deepEqual(calls.map(({ request_hash, ...payload }) => payload), [true, false].map(bypass_cutoff => ({
+    ...expense, kind: 'extra_cost', project_id: adminId, cost_category: 'OTHER', receipt_path: null, bypass_cutoff,
+  })))
 })
 
 test('GET /projects list and detail expose contract_value only to admin and Bakpau', async t => {
@@ -944,6 +974,8 @@ test('petty cash writes validate allocations and restrict top-up, expenses and v
     [paths[1], { ...expense, unit_price: -1 }],
     [paths[1], { ...expense, unit_price: null }],
     [paths[1], { ...operating, amount: 0 }],
+    [paths[1], { ...expense, bypass_cutoff: 'true' }],
+    [paths[1], { ...expense, bypass_cutoff: null }],
     [voidPath, { reason: ' ' }],
     ['petty-cash/not-a-uuid/void', { reason: 'Duplikat' }],
   ]) assertRejected(await post('admin', path, body), 400, 'INVALID_REQUEST')
@@ -952,8 +984,8 @@ test('petty cash writes validate allocations and restrict top-up, expenses and v
   for (const role of ['admin', 'bakpau_full']) {
     for (const [path, body, rpc, expected, status = 201] of [
       [paths[0], topup, 'rpc_post_petty_cash_topup', { ...topup, description: 'Top Up Kas Kecil', receipt_path: null, notes: null }],
-      [paths[1], expense, 'rpc_post_petty_cash_expense', { ...expense, notes: null }],
-      [paths[1], operating, 'rpc_post_petty_cash_expense', { ...operating, qty: 1, receipt_path: null, notes: null }],
+      [paths[1], { ...expense, bypass_cutoff: true }, 'rpc_post_petty_cash_expense', { ...expense, bypass_cutoff: true, notes: null }],
+      [paths[1], operating, 'rpc_post_petty_cash_expense', { ...operating, bypass_cutoff: false, qty: 1, receipt_path: null, notes: null }],
       [voidPath, { reason: ' Duplikat ' }, 'rpc_void_petty_cash_entry', { entry_id: id, reason: 'Duplikat' }, 200],
     ]) {
       const key = `${role}-${calls.length}`
