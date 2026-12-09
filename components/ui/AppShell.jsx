@@ -64,7 +64,7 @@ export function AppShell({
     const init = {}
     normalizedSections.forEach((sec, idx) => {
       const key = sec.id || sec.label || String(idx)
-      if (sec.defaultOpen || entryHasActiveId(sec.items, activeId)) init[key] = true
+      if (sec.defaultOpen || sec.targetId === activeId || entryHasActiveId(sec.items, activeId)) init[key] = true
     })
     return init
   })
@@ -87,7 +87,7 @@ export function AppShell({
       let changed = false
       normalizedSections.forEach((sec, idx) => {
         const key = sec.id || sec.label || String(idx)
-        if (sec.collapsible && entryHasActiveId(sec.items, activeId) && !next[key]) {
+        if (sec.collapsible && (sec.targetId === activeId || entryHasActiveId(sec.items, activeId)) && !next[key]) {
           next[key] = true
           changed = true
         }
@@ -236,16 +236,29 @@ export function AppShell({
                 {sec.collapsible ? (
                   <>
                     <button
-                      type="button" className={styles.navToggle} aria-expanded={isOpen} aria-controls={panelId}
-                      onClick={() => setOpenSections((prev) => ({ ...prev, [secKey]: !prev[secKey] }))}
+                      type="button"
+                      className={[styles.navToggle, sec.targetId && activeId === sec.targetId ? styles.navBtnActive : ''].filter(Boolean).join(' ')}
+                      aria-expanded={isOpen} aria-controls={panelId}
+                      aria-current={sec.targetId && activeId === sec.targetId ? 'page' : undefined}
+                      onClick={() => {
+                        if (sec.targetId && activeId !== sec.targetId) {
+                          setOpenSections((prev) => ({ ...prev, [secKey]: true }))
+                          handleSelect({ id: sec.targetId, label: sec.label })
+                        } else {
+                          setOpenSections((prev) => ({ ...prev, [secKey]: !prev[secKey] }))
+                        }
+                      }}
                     >
-                      <span>{sec.label}</span>
+                      <span className={styles.navBtnMain}>
+                        {sec.icon && <Icon name={sec.icon} size={17} strokeWidth={1.8} />}
+                        <span className={styles.railLabel}>{sec.label}</span>
+                      </span>
                       <span className={styles.navToggleMeta}>
                         <span>{count}</span>
                         <Icon name={isOpen ? 'chevronDown' : 'chevronRight'} size={14} />
                       </span>
                     </button>
-                    {isOpen && <div id={panelId} className={styles.navSection}>{renderEntries(sec.items)}</div>}
+                    {isOpen && <div id={panelId} className={styles.navSubgroup}>{renderEntries(sec.items)}</div>}
                   </>
                 ) : (
                   <>

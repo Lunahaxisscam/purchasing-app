@@ -22,16 +22,25 @@ const PurchasesPanel = dynamic(() => import('../components/ops/PurchasesPanel'),
 const HandoversPanel = dynamic(() => import('../components/ops/HandoversPanel'), { loading: PanelLoading, ssr: false })
 const MaterialRecapPanel = dynamic(() => import('../components/ops/MaterialRecapPanel'), { loading: PanelLoading, ssr: false })
 
-const OPS_MODULES = [
+const OPS_TOP_MODULES = [
   { id: 'dashboard', label: 'Dashboard', icon: 'dashboard', summary: 'Ringkasan pengadaan, PR terbuka, pembelian terbaru, dan antrean serah terima.' },
   { id: 'projects', label: 'Project', icon: 'projects', summary: 'Daftar proyek operasional dengan pemisahan tab Aktif dan Past Project (DONE).' },
   { id: 'vendors', label: 'Vendor', icon: 'vendors', summary: 'Direktori pemasok material, kontak PIC, dan detail rekening.' },
   { id: 'materials', label: 'Material & Stok', icon: 'materials', summary: 'Katalog material, stok berjalan, harga acuan, dan kartu stok.' },
   { id: 'requests', label: 'Purchase Request', icon: 'requests' },
+]
+
+const PURCHASING_SUBMODULES = [
   { id: 'receivings', label: 'Pembelian', icon: 'receivings', summary: 'Pencatatan pembelian langsung maupun terkait PR serta void transaksi.' },
   { id: 'handovers', label: 'Serah Terima', icon: 'handovers', summary: 'Pembuatan draf serah terima dan konfirmasi fisik penerimaan barang.' },
-  { id: 'material-recap', label: 'Rekap Material Proyek', icon: 'projects', summary: 'Riwayat permintaan, pembelian, dan serah terima per proyek.' },
 ]
+
+const PURCHASING_MAIN = {
+  id: 'material-recap', label: 'Purchasing — Rekap Material Proyek', icon: 'receivings',
+  summary: 'Riwayat permintaan, pembelian, dan serah terima per proyek.',
+}
+
+const OPS_MODULES = [...OPS_TOP_MODULES, PURCHASING_MAIN, ...PURCHASING_SUBMODULES]
 
 const LogPanel = dynamic(() => import('../components/ops/LogPanel'), { loading: PanelLoading, ssr: false })
 const CHANGE_LOG = { id: 'change-log', label: 'Log Perubahan', icon: 'clock', summary: 'Riwayat perubahan dokumen di modul Operasional yang dapat Anda akses.' }
@@ -100,7 +109,10 @@ export default function OpsPage() {
   }, [])
 
   const activeModule = useMemo(() => [...OPS_MODULES, ...OPS_FOOTER_ITEMS].find((m) => m.id === activeId) || OPS_MODULES[0], [activeId])
-  const navSections = useMemo(() => ([{ id: 'ops', label: 'Operasional', items: OPS_MODULES }]), [])
+  const navSections = useMemo(() => ([
+    { id: 'ops', label: 'Operasional', items: OPS_TOP_MODULES },
+    { id: 'purchasing', label: 'Purchasing', icon: 'receivings', collapsible: true, targetId: 'material-recap', items: PURCHASING_SUBMODULES },
+  ]), [])
   const ActivePanel = OPS_VIEW_SLOTS[activeModule.id]
 
   async function handleLogout() {
