@@ -63,7 +63,7 @@ export default function BoqProjectHeader({
           <input id="boq-pname" className={styles.fieldInput} placeholder="Project name" disabled={readOnly} value={meta.projectName} onChange={(e) => setMetaField('projectName', e.target.value)} />
         </div>
         <div className={styles.fieldCell}>
-          <label htmlFor="boq-prjreff" className={styles.fieldLbl}>Project Ref.</label>
+          <label htmlFor="boq-prjreff" className={styles.fieldLbl}>Project Ref.{!readOnly && ' (opsional untuk draf)'}</label>
           <input
             id="boq-prjreff" readOnly
             placeholder="Pilih proyek aktif"

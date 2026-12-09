@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, DataTable } from '../ui'
-import { apiFetch, getAccessToken, todayWib } from '../../lib/v2/clientAuth'
+import { apiFetch, todayWib } from '../../lib/v2/clientAuth'
 import { listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import { formatRpFull, formatRpThousands } from '../../lib/format/currency'
 import { InvoiceCancelModal, InvoicePayModal } from './InvoiceModals'
@@ -46,10 +46,10 @@ export default function InvoicesPanel() {
   const loadData = useCallback(async () => {
     setLoading(true); setError('')
     const [iRes, cRes, pRes, bRes] = await Promise.all([
-      apiFetch('/api/v2/invoices?limit=200'),
-      apiFetch('/api/v2/customers?limit=200'),
-      apiFetch('/api/v2/projects?limit=200'),
-      apiFetch('/api/v2/boqs?limit=200'),
+      apiFetch('/api/v2/invoices?limit=200', { retryInvalidSession: true }),
+      apiFetch('/api/v2/customers?limit=200', { retryInvalidSession: true }),
+      apiFetch('/api/v2/projects?limit=200', { retryInvalidSession: true }),
+      apiFetch('/api/v2/boqs?limit=200', { retryInvalidSession: true }),
     ])
     setLoading(false)
     if (!iRes.ok) setError(iRes.error?.message || 'Gagal memuat daftar invoice.')
@@ -64,7 +64,7 @@ export default function InvoicesPanel() {
 
   async function openEdit(r) {
     setBusyId(r.id); setError('')
-    const res = await apiFetch(`/api/v2/invoices/${r.id}`)
+    const res = await apiFetch(`/api/v2/invoices/${r.id}`, { retryInvalidSession: true })
     setBusyId(null)
     if (!res.ok) { setError(res.error?.message || 'Gagal memuat detail draf invoice.'); return }
     setEditDraft(res.data || r); setDraftOpen(true)
@@ -77,7 +77,7 @@ export default function InvoicesPanel() {
     let detailFailed = false
     let failMsg = ''
     if (r.remaining_amount === undefined && r.paid_amount === undefined && r.amount_paid === undefined && !Array.isArray(r.sales_invoice_payments)) {
-      const res = await apiFetch(`/api/v2/invoices/${r.id}`)
+      const res = await apiFetch(`/api/v2/invoices/${r.id}`, { retryInvalidSession: true })
       if (seq !== paySeqRef.current) return
       if (!res.ok || !res.data) {
         detailFailed = true
@@ -134,11 +134,9 @@ export default function InvoicesPanel() {
   async function handlePdf(row) {
     setBusyId(row.id); setError('')
     try {
-      const token = await getAccessToken()
-      const res = await fetch(`/api/v2/invoices/${row.id}/pdf`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
-      if (!res.ok) throw new Error('Unduh PDF invoice belum tersedia.')
-      const blob = await res.blob()
-      const url = URL.createObjectURL(blob)
+      const res = await apiFetch(`/api/v2/invoices/${row.id}/pdf`, { retryInvalidSession: true, binary: true })
+      if (!res.ok) throw new Error(res.error?.message || 'Unduh PDF invoice belum tersedia.')
+      const url = URL.createObjectURL(res.data)
       const a = document.createElement('a'); a.href = url; a.download = `${row.invoice_number || 'DRAFT'}.pdf`; a.click()
       URL.revokeObjectURL(url)
     } catch (err) { setError(err?.message || 'Gagal mengunduh PDF.') } finally { setBusyId(null) }
@@ -154,7 +152,7 @@ export default function InvoicesPanel() {
 
   return (
     <Card
-      title="Invoice Penjualan" subtitle="Buat draf langsung per brand, terbitkan nomor resmi, catat bayar, atau unduh PDF."
+      title="Invoice Penjualan"
       actions={<><Button variant="primary" size="sm" leftIcon="plus" onClick={() => openCreate('NOIR')}>Invoice Noir</Button><Button variant="secondary" size="sm" leftIcon="plus" onClick={() => openCreate('KABINEKU')}>Invoice Kabineku</Button></>}
     >
       <DataTable

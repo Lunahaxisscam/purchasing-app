@@ -1,3 +1,5 @@
+import { DESIGN_FEE_MODE, designFeeAmount } from '../../../lib/boq/designFee.js'
+
 // Pure calculation helpers for BOQ V1 parity (in thousand IDR '000' for line items).
 
 export const PERCENT_CAP = 99
@@ -35,7 +37,7 @@ export function calcTotals(opts) {
   const base = (opts.items || []).reduce((sum, item) => sum + calcItem(item), 0)
   const adjustmentValue = Math.max(0, num(opts.marginRate))
   const mode = opts.marginMode || 'markup'
-  const adjustmentType = opts.discountType === 'nominal' ? 'nominal' : 'percent'
+  const adjustmentType = mode !== DESIGN_FEE_MODE && opts.discountType === 'nominal' ? 'nominal' : 'percent'
   const adjustmentEnabled = opts.adjustmentEnabled !== false
   const percentageRate = Math.min(adjustmentValue, PERCENT_CAP) / 100
   const nominalAdjustmentK = adjustmentType === 'nominal' ? adjustmentValue / 1000 : 0
@@ -44,6 +46,7 @@ export function calcTotals(opts) {
     if (mode === 'gross') appliedAdjustmentK = percentageRate >= 1 ? 0 : base / (1 - percentageRate) - base
     if (mode === 'markup') appliedAdjustmentK = adjustmentType === 'nominal' ? nominalAdjustmentK : base * percentageRate
     if (mode === 'discount') appliedAdjustmentK = adjustmentType === 'nominal' ? -Math.min(base, nominalAdjustmentK) : -base * percentageRate
+    if (mode === DESIGN_FEE_MODE) appliedAdjustmentK = designFeeAmount(base, opts)
   }
   const sellBeforeTax = Math.max(0, base + appliedAdjustmentK)
   const taxRate = opts.taxEnabled ? Math.max(0, num(opts.taxRate)) / 100 : 0

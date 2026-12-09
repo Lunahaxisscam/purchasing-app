@@ -56,6 +56,7 @@
     "pettyCashEntryType": ["TOPUP", "EXPENSE"],
     "pettyCashAllocationType": ["PROJECT", "OPERATING"],
     "boqStatus": ["DRAFT", "SENT", "APPROVED", "CANCELLED"],
+    "boqMarginMode": ["markup", "gross", "discount", "design_fee"],
     "invoiceBrand": ["NOIR", "KABINEKU"],
     "invoiceStatus": ["DRAFT", "TERBIT", "TERBAYAR", "BATAL"]
   },
@@ -92,10 +93,10 @@
     ],
     "purchase-requests": [
       {"method":"GET","path":"/purchase-requests","operationId":"listPurchaseRequests","filters":["project_id","status","request_ref"],"success":200},
-      {"method":"POST","path":"/purchase-requests","operationId":"createPurchaseRequest","required":["request_ref","items"],"optional":["project_id","notes"],"itemsSchema":"requestItem","success":201},
+      {"method":"POST","path":"/purchase-requests","operationId":"createPurchaseRequest","required":["request_ref","items"],"optional":["project_id","vendor_id","notes"],"description":"vendor_id is an optional active vendor UUID; omitted or null means no nominated supplier.","itemsSchema":"requestItem","success":201},
       {"method":"GET","path":"/purchase-requests/pending-items","operationId":"listPendingPurchaseRequestItems","description":"OPEN/PARTIAL request items with a positive balance after finalized, non-voided purchases. Project fields are null for warehouse requests.","order":["purchase_requests.created_at DESC","purchase_request_item_id DESC"],"itemFields":["purchase_request_item_id","purchase_request_id","request_ref","project_id","project_code","project_name","material_id","material_name","unit","reference_price","qty_requested","qty_purchased","qty_remaining"],"success":200},
       {"method":"GET","path":"/purchase-requests/{id}","operationId":"getPurchaseRequest","success":200},
-      {"method":"PATCH","path":"/purchase-requests/{id}","operationId":"updateOpenPurchaseRequest","optional":["notes","items","status","reason"],"enum":{"status":["CANCELLED"]},"itemsSchema":"requestItem","success":200},
+      {"method":"PATCH","path":"/purchase-requests/{id}","operationId":"updateOpenPurchaseRequest","optional":["notes","vendor_id","items","status","reason"],"description":"For an editable PR, omit vendor_id to keep the supplier, send null to clear it, or send an active vendor UUID. Do not send vendor_id with cancellation.","enum":{"status":["CANCELLED"]},"itemsSchema":"requestItem","success":200},
       {"method":"POST","path":"/purchase-requests/{id}/cancel","operationId":"cancelPurchaseRequest","required":["reason"],"success":200}
     ],
     "purchases": [
@@ -115,7 +116,12 @@
     "ops": [
       {"method":"GET","path":"/ops/summary","operationId":"getOpsSummary","roles":["operator","admin","bakpau"],"responseFields":["open_pr_count","ready_handover_count","active_project_count","recent_purchases"],
        "description":"The first three fields are integer counts: OPEN or PARTIAL purchase requests; distinct finalized, non-voided project purchases with quantity remaining after confirmed handovers; and ACTIVE projects. recent_purchases contains up to five non-voided purchases. purchase_no is the purchase_ref, total_amount is a decimal string in IDR, and project_code and project_name are null for warehouse purchases.",
-       "order":["created_at DESC","id DESC"],"itemFields":["id","purchase_no","purchase_date","vendor_name","project_code","project_name","total_amount","payment_status"],"success":200}
+       "order":["created_at DESC","id DESC"],"itemFields":["id","purchase_no","purchase_date","vendor_name","project_code","project_name","total_amount","payment_status"],"success":200},
+      {"method":"GET","path":"/ops/material-recap","operationId":"listMaterialRecapProjects","roles":["operator","admin","bakpau"],"filters":["limit","cursor"],"order":["ACTIVE first","name ASC","id ASC"],"itemFields":["id","code","name","status","pr_item_count","purchase_count","handover_count"],"success":200},
+      {"method":"GET","path":"/ops/material-recap/{projectId}","operationId":"getProjectMaterialRecap","roles":["operator","admin","bakpau"],"responseFields":["id","code","name","status","requests","purchases","handovers"],"description":"Read-only project history, including completed projects, void purchases, and draft handovers. Each document has items. Request progress counts finalized, non-void purchases. Purchase receipt balances count confirmed handovers only; a handover detail shows cumulative receipt as of that document. Quantities and monetary amounts are decimal strings; unlinked warehouse handover items have null purchase quantities and balances.","success":200},
+      {"method":"GET","path":"/ops/change-log","operationId":"listOpsChangeLog","roles":["admin","operator"],"filters":["module","actor_id","from","to","limit","cursor"],
+       "filterFormats":{"module":["projects","vendors","materials","requests","receivings","handovers"],"actor_id":"UUID","from":"inclusive YYYY-MM-DD WIB","to":"inclusive YYYY-MM-DD WIB","limit":"integer 1–100","cursor":"opaque next_cursor from the previous page"},"filterDefaults":{"limit":50},"order":["created_at DESC","id DESC"],
+       "responseFields":["items","next_cursor","accounts"],"itemFields":["id","created_at","module","action","actor","document","changes"],"description":"Human sessions only. Actor and account entries contain id, label and type. Changes contain allowlisted field, before and after values as text or null; qty changes also identify the material. Operators cannot see contract values or contract-only updates. Audit history is not backfilled.","success":200}
     ],
     "finance": [
       {"method":"GET","path":"/finance","operationId":"listProjectFinance","filters":["status","project_id"],"order":["project_id ASC"],"success":200},
@@ -177,9 +183,9 @@
     ],
     "boqs": [
       {"method":"GET","path":"/boqs","operationId":"listBoqs","filters":["project_id","status"],"success":200},
-      {"method":"POST","path":"/boqs","operationId":"createBoq","required":["boq_ref","project_id","title","items"],"optional":["notes"],"itemsSchema":"boqItem","success":201},
+      {"method":"POST","path":"/boqs","operationId":"createBoq","required":["boq_ref","title"],"optional":["project_id","items","notes","metadata"],"description":"Creates a DRAFT. project_id may be omitted or null; a non-null UUID must identify an ACTIVE project.","itemsSchema":"boqItem","metadataRule":"boqDesignFee","success":201},
       {"method":"GET","path":"/boqs/{id}","operationId":"getBoq","success":200},
-      {"method":"PATCH","path":"/boqs/{id}","operationId":"updateBoq","optional":["title","items","notes"],"itemsSchema":"boqItem","success":200},
+      {"method":"PATCH","path":"/boqs/{id}","operationId":"updateBoq","optional":["project_id","title","items","notes","metadata","status"],"description":"Send status alone, or fields of a DRAFT. Omit project_id to keep the current link, or send null to clear it subject to project rules. SENT requires an ACTIVE project. metadata replaces the previous object when sent.","itemsSchema":"boqItem","metadataRule":"boqDesignFee","success":200},
       {"method":"GET","path":"/boqs/{id}/pdf","operationId":"exportBoqPdf","success":200,"mediaType":"application/pdf"}
     ],
     "invoices": [
@@ -219,10 +225,21 @@
     "petty-cash.entry_type": "pettyCashEntryType", "petty-cash.allocation_type": "pettyCashAllocationType",
     "materials.stock-movements.movement_type": "stockMovementType", "upah.wage_type": "wageType",
     "kasbon.entry_type": "kasbonEntryType", "boqs.status": "boqStatus",
+    "boqs.metadata.marginMode": "boqMarginMode",
     "invoices.brand": "invoiceBrand", "invoices.status": "invoiceStatus"
   },
   "rules": {
     "directPurchase": {"purchase_request_id": null, "purchase_request_item_id": null},
+    "boqDesignFee": {
+      "when": {"metadata.marginMode": "design_fee"},
+      "required": ["metadata.marginRate"],
+      "marginRate": {"type": ["number", "decimal string"], "minimum": 0, "maximum": 100, "unit": "percent", "invalidStatus": 400, "invalidCode": "INVALID_REQUEST"},
+      "baseCost": {"field":"total_amount","calculation":"sum(qty * unit_price)","unit":"IDR"},
+      "formula": "baseCost * marginRate / 100; zero when adjustmentEnabled is false; discountType is ignored",
+      "ppn": {"enabledWhen": {"metadata.taxEnabled": true}, "base": "baseCost + designFee", "rateField": "metadata.taxRate", "defaultRate": 0},
+      "totalField": "quotation_total",
+      "pdf": {"separateLine": "Design Fee", "changesUnitPrice": false, "unit": "IDR thousands"}
+    },
     "projectPurchase": {"allocation_type": "project", "project_id": "required"},
     "warehousePurchase": {"allocation_type": "warehouse_stock", "project_id": null},
     "linkedPurchase": {"requires_matching_allocation": true, "requires_linked_request_items": true},

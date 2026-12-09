@@ -9,7 +9,7 @@
   color: var(--charcoal-ink);
 }
 
-.mobileHeader, .backdrop, .drawerCloseBtn { display: none; }
+.mobileHeader, .backdrop, .drawerCloseBtn, .desktopToggle, .workspaceIcon { display: none; }
 
 .sidebar {
   position: sticky;
@@ -81,7 +81,7 @@
   transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease, border-color var(--motion-fast) ease;
 }
 .navBtnMain { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
-.navBtnLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.navBtnMain .railLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .navBtn:hover:not(:disabled) { background: var(--nav-hover-bg); color: var(--on-primary); }
 .navBtn:disabled { opacity: 0.48; cursor: not-allowed; }
 .navBtnActive {
@@ -119,6 +119,49 @@
 .pageHeaderText { min-width: 0; flex: 1 1 240px; }
 .pageSubtitle { margin-top: var(--space-1); font-size: var(--text-base); color: var(--text-body); }
 .pageActions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+
+@media (width > 1024px) {
+  .desktopToggle {
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+    width: var(--touch-min); height: var(--touch-min); padding: 0;
+    border: 1px solid transparent; border-radius: var(--r-sm);
+    background: transparent; color: var(--nav-text); cursor: pointer;
+  }
+  .desktopToggle:hover { background: var(--nav-hover-bg); color: var(--on-primary); }
+
+  .compactShell { --rail-width: 72px; grid-template-columns: var(--rail-width) minmax(0, 1fr); }
+  .compactShell .sidebar { z-index: var(--z-header); padding-inline: var(--space-2); }
+  .compactShell .brandRow { flex-direction: column; gap: var(--space-1); padding-inline: 0; }
+  .compactShell .navSubgroup { padding-left: 0; border-left: 0; }
+  .compactShell .navBtn, .compactShell .logoutBtn, .compactShell .sidebar .workspaceButton {
+    justify-content: center; min-height: var(--touch-min); padding-inline: 0;
+  }
+  .compactShell .sidebar .workspaceButton {
+    border-color: var(--nav-active-border); background: transparent; color: var(--nav-text);
+  }
+  .compactShell .sidebar .workspaceButton:hover {
+    background: var(--nav-hover-bg); color: var(--on-primary);
+  }
+  .compactShell .workspaceIcon { display: block; }
+  .compactShell .accountCard { justify-content: center; }
+
+  .compactShell .sidebar :is(.brandMeta, .navGroupLabel, .navCountBadge, .accountMeta, .railLabel) {
+    position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+  /* Fixed so labels can extend beyond the scrollable sidebar; flex keeps them vertically centered. */
+  .compactShell .sidebar:not([data-rail-label-dismissed]) button:hover .railLabel,
+  .compactShell .sidebar:not([data-rail-label-dismissed]):not(:has(button:hover .railLabel)) button:focus-visible .railLabel {
+    position: fixed; left: var(--rail-width); z-index: 1;
+    width: max-content; height: auto; clip-path: none; overflow: visible;
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--nav-active-border); border-radius: var(--r-sm);
+    background: var(--mark-bg); color: var(--on-primary); box-shadow: var(--shadow-modal);
+  }
+  .compactShell .railLabel::before {
+    content: ''; position: absolute; inset: 0 100% 0 calc(-1 * var(--space-2) - 1px);
+  }
+}
 
 @media (max-width: 1024px) {
   .shell { display: block; }

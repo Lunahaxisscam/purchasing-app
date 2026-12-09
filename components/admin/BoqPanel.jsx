@@ -3,6 +3,7 @@ import { Badge, Button, Card, DataTable } from '../ui'
 import { apiFetch, getAccessToken, todayWib } from '../../lib/v2/clientAuth'
 import { listFrom, makeIdemKey } from '../../lib/v2/uiHelpers'
 import { formatRpThousands } from '../../lib/format/currency'
+import { DESIGN_FEE_MODE, DESIGN_FEE_RATE_ERROR, isDesignFeeRate } from '../../lib/boq/designFee.js'
 import { effectivePrice, normalizeItem, num } from './boq/boqCalc'
 import { blankItem, buildTemplateChoiceSeed, masterProjectReff, sampleBoqItems, standardNoteSeed } from './boq/boqSeeds'
 import BoqEditor from './boq/BoqEditor'
@@ -44,7 +45,10 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
   const [projectId, setProjectId] = useState(null)
   const [status, setStatus] = useState('DRAFT')
   const [meta, setMeta] = useState(() => defaultMeta())
-  const [items, setItems] = useState(() => [normalizeItem(blankItem())])
+  // Editor identity lives beside each item, never inside the saved BOQ data.
+  const [itemRows, setItemRows] = useState(() => [{ key: 0, item: normalizeItem(blankItem()) }])
+  const nextRowKey = useRef(1)
+  const items = useMemo(() => itemRows.map(({ item }) => item), [itemRows])
   const [selectedTemplate, setSelectedTemplate] = useState('Preliminary')
   const [templateChoices, setTemplateChoices] = useState(buildTemplateChoiceSeed)
   const [noteOptions, setNoteOptions] = useState(() => standardNoteSeed.slice())
@@ -56,6 +60,9 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
   const idemRef = useRef(makeIdemKey())
 
   const switchTab = (next) => { setTab(next); onBoqTabChange?.(next === 'form' ? 'create' : 'list') }
+
+  const makeItemRow = (item) => ({ key: nextRowKey.current++, item })
+  const replaceItems = (nextItems) => setItemRows(nextItems.map(makeItemRow))
 
   const loadData = useCallback(async () => {
     setLoading(true); setError('')
@@ -74,7 +81,7 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
   function startNew() {
     setBoqId(null); setProjectId(null); setStatus('DRAFT')
     setMeta(defaultMeta(nextBoqRef(rows)))
-    setItems([normalizeItem(blankItem())])
+    replaceItems([normalizeItem(blankItem())])
     setSelectedTemplate('Preliminary'); setTemplateChoices(buildTemplateChoiceSeed())
     setNoteOptions(standardNoteSeed.slice()); setActiveNotes([])
     setFormError(''); setToastMsg(''); setListNotice('')
@@ -90,8 +97,14 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
     const d = res.data || r
     const m = d.metadata || {}
     const prj = projectMap.get(d.project_id) || d.project
-    const rawItems = Array.isArray(d.boq_items) && d.boq_items.length
+    const isDesignFee = m.marginMode === DESIGN_FEE_MODE
+    const rawItems = Array.isArray(d.boq_items) && (d.boq_items.length || isDesignFee)
       ? d.boq_items.slice().sort((a, b) => Number(a.position || 0) - Number(b.position || 0)).map((it, idx) => {
+          const itemMeta = it.metadata || {}
+          if (isDesignFee) {
+            // The DB rows own the base values; a legacy UI snapshot can be stale after API edits.
+            return normalizeItem({ ...itemMeta, item: it.description, qty: it.qty, unit: it.unit, unit_price: it.unit_price, price: undefined })
+          }
           const fallbackMeta = Array.isArray(m.items) ? m.items[idx] : null
           return normalizeItem({ ...(fallbackMeta || {}), ...it, metadata: { ...(fallbackMeta || {}), ...(it.metadata || {}) } })
         })
@@ -102,11 +115,12 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
     setMeta({
       ...defaultMeta(d.boq_ref || m.boqReff),
       ...m,
+      ...(isDesignFee && { taxEnabled: m.taxEnabled === true, taxRate: m.taxRate ?? 0 }),
       boqReff: d.boq_ref || m.boqReff || '',
       projectName: m.projectName || d.title || '',
       projectReffNo: m.projectReffNo || masterProjectReff(prj),
     })
-    setItems(rawItems)
+    replaceItems(rawItems)
     setSelectedTemplate(m.selectedTemplate || 'Preliminary')
     if (m.templateChoices) setTemplateChoices(m.templateChoices)
     setNoteOptions(Array.isArray(m.noteOptions) && m.noteOptions.length ? m.noteOptions : standardNoteSeed.slice())
@@ -117,7 +131,7 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
   async function saveBoq(keepOpen = false) {
     if (boqId && status !== 'DRAFT') { setFormError('Hanya BOQ DRAFT yang dapat diubah.'); return null }
     if (!meta.boqReff.trim()) { setFormError('BOQ Ref. wajib diisi.'); return null }
-    if (!boqId && !projectId) { setFormError('Pilih Master Project aktif pada kolom Project Ref.'); return null }
+    if (meta.marginMode === DESIGN_FEE_MODE && !isDesignFeeRate(meta.marginRate)) { setFormError(DESIGN_FEE_RATE_ERROR); return null }
     const valid = items.filter((it) => it.item.trim() && num(it.qty) > 0)
     if (!valid.length) { setFormError('Minimal 1 item pekerjaan dengan Vol > 0 wajib diisi.'); return null }
     setSaving(true); setFormError(''); setToastMsg('')
@@ -226,7 +240,7 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
       ) : (
         <BoqEditor
           boqId={boqId} meta={meta} setMeta={setMeta} projectId={projectId}
-          items={items} setItems={setItems} status={status}
+          items={items} itemRows={itemRows} setItemRows={setItemRows} makeItemRow={makeItemRow} status={status}
           selectedTemplate={selectedTemplate} setSelectedTemplate={setSelectedTemplate}
           templateChoices={templateChoices} noteOptions={noteOptions} setNoteOptions={setNoteOptions}
           activeNotes={activeNotes} setActiveNotes={setActiveNotes} projects={projects}
@@ -234,8 +248,8 @@ export default function BoqPanel({ boqTab = 'list', onBoqTabChange }) {
           onSave={() => saveBoq(false)} onTransitionStatus={transitionStatus} onExportPdf={handleEditorExportPdf} onBackToList={() => switchTab('list')}
           onPickProject={(p) => { setProjectId(p.id); setMeta((m) => ({ ...m, projectReffNo: masterProjectReff(p), projectName: p.name || m.projectName })); setToastMsg(`Terhubung ke Master ${p.code || ''} - ${p.name}`) }}
           onClearProject={() => { setProjectId(null); setMeta((m) => ({ ...m, projectReffNo: '' })) }}
-          onSample={() => { setSelectedTemplate('Plain'); setActiveNotes(standardNoteSeed.slice(2, 5)); setItems(sampleBoqItems().map(normalizeItem)); setToastMsg('Contoh data BOQ dimuat.') }}
-          onReset={() => { setItems([normalizeItem(blankItem())]); setActiveNotes([]); setToastMsg('Rincian BOQ dikosongkan.') }}
+          onSample={() => { setSelectedTemplate('Plain'); setActiveNotes(standardNoteSeed.slice(2, 5)); replaceItems(sampleBoqItems().map(normalizeItem)); setToastMsg('Contoh data BOQ dimuat.') }}
+          onReset={() => { replaceItems([normalizeItem(blankItem())]); setActiveNotes([]); setToastMsg('Rincian BOQ dikosongkan.') }}
         />
       )}
     </div>

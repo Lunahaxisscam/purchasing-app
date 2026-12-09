@@ -20,6 +20,7 @@ const MaterialsPanel = dynamic(() => import('../components/ops/MaterialsPanel'),
 const RequestsPanel = dynamic(() => import('../components/ops/RequestsPanel'), { loading: PanelLoading, ssr: false })
 const PurchasesPanel = dynamic(() => import('../components/ops/PurchasesPanel'), { loading: PanelLoading, ssr: false })
 const HandoversPanel = dynamic(() => import('../components/ops/HandoversPanel'), { loading: PanelLoading, ssr: false })
+const MaterialRecapPanel = dynamic(() => import('../components/ops/MaterialRecapPanel'), { loading: PanelLoading, ssr: false })
 
 const OPS_MODULES = [
   { id: 'dashboard', label: 'Dashboard', icon: 'dashboard', summary: 'Ringkasan pengadaan, PR terbuka, pembelian terbaru, dan antrean serah terima.' },
@@ -28,10 +29,14 @@ const OPS_MODULES = [
   { id: 'materials', label: 'Material & Stok', icon: 'materials', summary: 'Katalog material, stok berjalan, harga acuan, dan kartu stok.' },
   { id: 'requests', label: 'Purchase Request', icon: 'requests' },
   { id: 'receivings', label: 'Pembelian', icon: 'receivings', summary: 'Pencatatan pembelian langsung maupun terkait PR serta void transaksi.' },
-  { id: 'handovers', label: 'Serah Terima', icon: 'handovers', summary: 'Pembuatan draf serah terima dan konfirmasi fisik penerimaan barang.' }
+  { id: 'handovers', label: 'Serah Terima', icon: 'handovers', summary: 'Pembuatan draf serah terima dan konfirmasi fisik penerimaan barang.' },
+  { id: 'material-recap', label: 'Rekap Material Proyek', icon: 'projects', summary: 'Riwayat permintaan, pembelian, dan serah terima per proyek.' },
 ]
 
-const OPS_MODULE_IDS = new Set(OPS_MODULES.map((m) => m.id))
+const LogPanel = dynamic(() => import('../components/ops/LogPanel'), { loading: PanelLoading, ssr: false })
+const CHANGE_LOG = { id: 'change-log', label: 'Log Perubahan', icon: 'clock', summary: 'Riwayat perubahan dokumen di modul Operasional yang dapat Anda akses.' }
+const OPS_FOOTER_ITEMS = [CHANGE_LOG]
+const OPS_MODULE_IDS = new Set([...OPS_MODULES, ...OPS_FOOTER_ITEMS].map((m) => m.id))
 
 const OPS_VIEW_SLOTS = {
   dashboard: DashboardPanel,
@@ -40,7 +45,9 @@ const OPS_VIEW_SLOTS = {
   materials: MaterialsPanel,
   requests: RequestsPanel,
   receivings: PurchasesPanel,
-  handovers: HandoversPanel
+  handovers: HandoversPanel,
+  'material-recap': MaterialRecapPanel,
+  'change-log': LogPanel,
 }
 
 export default function OpsPage() {
@@ -92,7 +99,7 @@ export default function OpsPage() {
     return () => { active = false; unsubscribe() }
   }, [])
 
-  const activeModule = useMemo(() => OPS_MODULES.find((m) => m.id === activeId) || OPS_MODULES[0], [activeId])
+  const activeModule = useMemo(() => [...OPS_MODULES, ...OPS_FOOTER_ITEMS].find((m) => m.id === activeId) || OPS_MODULES[0], [activeId])
   const navSections = useMemo(() => ([{ id: 'ops', label: 'Operasional', items: OPS_MODULES }]), [])
   const ActivePanel = OPS_VIEW_SLOTS[activeModule.id]
 
@@ -153,6 +160,7 @@ export default function OpsPage() {
         pageActions={isAdmin ? (
           <Button variant="secondary" size="sm" onClick={() => router.push('/admin')}>Workspace Admin</Button>
         ) : null}
+        sidebarFooterItems={OPS_FOOTER_ITEMS}
         sidebarFooter={isAdmin ? (
           <Button variant="secondary" size="sm" fullWidth onClick={() => router.push('/admin')}>Buka Admin (/admin)</Button>
         ) : null}

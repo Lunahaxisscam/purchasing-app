@@ -1,0 +1,45 @@
+.stack, .projectCard, .itemFields {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.projectGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.projectCard {
+  height: 100%;
+  grid-template-rows: auto auto 1fr auto;
+}
+.heading, .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.heading { justify-content: space-between; }
+.heading h2, .projectCard h3, .stack p { margin: 0; }
+.heading h2, .projectCard h3, .meta dd { overflow-wrap: anywhere; }
+.muted { color: var(--text-muted); }
+.error { color: var(--danger-ink); }
+.notice { color: var(--text-body); }
+.meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+}
+.meta dt { color: var(--text-muted); font-size: var(--text-xs); }
+.meta dd { margin: var(--space-1) 0 0; }
+.itemFields {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-sm);
+}
+.itemFields legend { padding-inline: var(--space-1); font-weight: 600; }
+.docButton { text-align: start; white-space: normal; overflow-wrap: anywhere; }

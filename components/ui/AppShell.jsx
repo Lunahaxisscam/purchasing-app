@@ -47,14 +47,19 @@ export function AppShell({
   brand = { mark: 'NL', name: 'NOIR LIVING', product: 'Purchasing' },
   sections = [], items = [], activeId = '', onNavigate,
   account = null, onLogout, logoutLabel = 'Keluar',
-  pageTitle = '', pageSubtitle = '', pageActions = null, sidebarFooter = null,
-  className = '', children
+  pageTitle = '', pageSubtitle = '', pageActions = null, sidebarFooter = null, sidebarFooterItems = [],
+  desktopSidebar = 'fixed', className = '', children
 }) {
   const normalizedSections = useMemo(() => (
     sections.length > 0 ? sections : (items.length > 0 ? [{ id: 'menu', label: '', items }] : [])
   ), [sections, items])
 
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [desktopCollapsed, setDesktopCollapsed] = useState(false)
+  const [railLabelDismissed, setRailLabelDismissed] = useState(false)
+  const canCollapse = desktopSidebar === 'collapsible'
+  const isRail = canCollapse && desktopCollapsed
+  const desktopToggleLabel = isRail ? 'Lebarkan sidebar' : 'Ciutkan sidebar'
   const [openSections, setOpenSections] = useState(() => {
     const init = {}
     normalizedSections.forEach((sec, idx) => {
@@ -154,14 +159,14 @@ export function AppShell({
     const isActive = entry.id === activeId
     return (
       <button
-        key={entry.id} type="button" disabled={entry.disabled} title={entry.label}
+        key={entry.id} type="button" disabled={entry.disabled} title={isRail ? undefined : entry.label}
         aria-current={isActive ? 'page' : undefined}
         onClick={() => handleSelect(entry)}
         className={[styles.navBtn, isActive ? styles.navBtnActive : ''].filter(Boolean).join(' ')}
       >
         <span className={styles.navBtnMain}>
           <Icon name={entry.icon || entry.id} size={17} strokeWidth={1.8} />
-          <span className={styles.navBtnLabel}>{entry.label}</span>
+          <span className={styles.railLabel}>{entry.label}</span>
         </span>
         {entry.badge !== undefined && entry.badge !== null && entry.badge !== '' && (
           <span className={styles.navCountBadge}>{entry.badge}</span>
@@ -171,7 +176,7 @@ export function AppShell({
   })
 
   return (
-    <div className={[styles.shell, className].filter(Boolean).join(' ')}>
+    <div className={[styles.shell, isRail ? styles.compactShell : '', className].filter(Boolean).join(' ')}>
       <a href="#ui-main-content" className="ui-skip-link">Langsung ke konten utama</a>
 
       <header className={styles.mobileHeader}>
@@ -191,9 +196,30 @@ export function AppShell({
       <aside
         id="ui-app-sidebar" ref={drawerRef} aria-label="Navigasi utama"
         className={[styles.sidebar, mobileOpen ? styles.sidebarOpen : ''].filter(Boolean).join(' ')}
+        data-rail-label-dismissed={isRail && railLabelDismissed ? '' : undefined}
+        onKeyDown={isRail ? (event) => {
+          if (event.key === 'Escape') setRailLabelDismissed(true)
+        } : undefined}
+        onFocus={isRail ? () => setRailLabelDismissed(false) : undefined}
+        onPointerOver={isRail ? (event) => {
+          if (!event.target.closest('button')?.contains(event.relatedTarget)) setRailLabelDismissed(false)
+        } : undefined}
       >
         <div className={styles.brandRow}>
           <BrandLockup brand={brand} subtitle={brand.product || 'Purchasing'} />
+          {canCollapse && (
+            <button
+              type="button" className={styles.desktopToggle}
+              aria-label={desktopToggleLabel} title={desktopToggleLabel}
+              aria-expanded={!isRail} aria-controls="ui-app-sidebar"
+              onClick={() => {
+                setDesktopCollapsed((prev) => !prev)
+                setRailLabelDismissed(false)
+              }}
+            >
+              <Icon name={isRail ? 'sidebarExpand' : 'sidebarCollapse'} size={16} />
+            </button>
+          )}
           <button type="button" className={styles.drawerCloseBtn} onClick={() => closeDrawer(true)} aria-label="Tutup menu navigasi">
             <Icon name="close" size={18} />
           </button>
@@ -232,8 +258,9 @@ export function AppShell({
           })}
         </nav>
 
-        {(account || onLogout || sidebarFooter) && (
+        {(account || onLogout || sidebarFooter || sidebarFooterItems.length > 0) && (
           <div className={styles.sidebarFooter}>
+            {renderEntries(sidebarFooterItems)}
             {sidebarFooter}
             {account && (
               <div className={styles.accountCard}>
@@ -246,7 +273,7 @@ export function AppShell({
             )}
             {onLogout && (
               <button type="button" className={styles.logoutBtn} onClick={onLogout}>
-                <Icon name="logout" size={16} /><span>{logoutLabel}</span>
+                <Icon name="logout" size={16} /><span className={styles.railLabel}>{logoutLabel}</span>
               </button>
             )}
           </div>

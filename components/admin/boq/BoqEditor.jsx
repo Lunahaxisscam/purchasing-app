@@ -9,7 +9,7 @@ import BoqSidebar from './BoqSidebar'
 import styles from './boq.module.css'
 
 export default function BoqEditor({
-  boqId, meta, setMeta, projectId, items, setItems, status,
+  boqId, meta, setMeta, projectId, items, itemRows, setItemRows, makeItemRow, status,
   selectedTemplate, setSelectedTemplate, templateChoices, noteOptions, setNoteOptions,
   activeNotes, setActiveNotes, projects, saving, busyPdf, errorMsg, toastMsg,
   onSave, onTransitionStatus, onExportPdf, onBackToList, onPickProject, onClearProject, onReset, onSample,
@@ -17,6 +17,17 @@ export default function BoqEditor({
   const isEdit = Boolean(boqId)
   const isReadOnly = status !== 'DRAFT'
   const setMetaField = (k, v) => setMeta((m) => ({ ...m, [k]: v }))
+
+  function addItem(item) {
+    const row = makeItemRow(item)
+    setItemRows((prev) => [...prev, row])
+  }
+
+  function updateItem(idx, edit) {
+    setItemRows((prev) => prev.map((row, i) => (i === idx
+      ? { ...row, item: { ...row.item, ...edit(row.item) } }
+      : row)))
+  }
 
   const totals = useMemo(() => calcTotals({
     items,
@@ -33,26 +44,22 @@ export default function BoqEditor({
   const plainPanelVisible = selectedTemplate && selectedTemplate !== 'Plain' && selectedTemplate !== 'Interior'
 
   function updateItemField(idx, k, v) {
-    setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, [k]: k === 'qty' || k === 'price' ? num(v) : v } : it)))
+    updateItem(idx, () => ({ [k]: k === 'qty' || k === 'price' ? num(v) : v }))
   }
 
   function updateCostField(idx, pIdx, k, v) {
-    setItems((prev) => prev.map((it, i) => {
-      if (i !== idx) return it
-      const breakdown = it.breakdown.map((p, j) => (j === pIdx ? { ...p, [k]: k === 'name' ? v : num(v) } : p))
-      return { ...it, breakdown }
+    updateItem(idx, (it) => ({
+      breakdown: it.breakdown.map((p, j) => (j === pIdx ? { ...p, [k]: k === 'name' ? v : num(v) } : p)),
     }))
   }
 
   function onItemSelect(idx, val) {
     if (val === '__manual__') {
-      setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, manualItem: true, item: '' } : it)))
+      updateItem(idx, () => ({ manualItem: true, item: '' }))
       return
     }
     const tplHit = (templates[selectedTemplate] || []).find((e) => e.item === val) || plainChoices.find((c) => c.name === val)
-    setItems((prev) => prev.map((it, i) => (i === idx
-      ? { ...it, manualItem: false, item: val, unit: tplHit?.unit || it.unit, specs: it.specs || tplHit?.specs || '' }
-      : it)))
+    updateItem(idx, (it) => ({ manualItem: false, item: val, unit: tplHit?.unit || it.unit, specs: it.specs || tplHit?.specs || '' }))
   }
 
   function togglePlainChoice(choiceId, checked) {
@@ -60,9 +67,9 @@ export default function BoqEditor({
     const choice = plainChoices.find((c) => c.id === choiceId)
     if (!choice) return
     if (checked) {
-      setItems((prev) => [...prev, normalizeItem({ item: choice.name, area: selectedTemplate, specs: choice.specs || '', qty: 1, unit: choice.unit || 'ls', price: 0, choiceId: choice.id })])
+      addItem(normalizeItem({ item: choice.name, area: selectedTemplate, specs: choice.specs || '', qty: 1, unit: choice.unit || 'ls', price: 0, choiceId: choice.id }))
     } else {
-      setItems((prev) => prev.filter((it) => it.choiceId !== choiceId))
+      setItemRows((prev) => prev.filter(({ item }) => item.choiceId !== choiceId))
     }
   }
 
@@ -72,7 +79,7 @@ export default function BoqEditor({
     delete last.choiceId
     last.item = last.item ? `${last.item} (copy)` : 'Item copy'
     last.breakdownOpen = false
-    setItems((prev) => [...prev, last])
+    addItem(last)
   }
 
   function onDiscountTypeChange(value) {
@@ -178,25 +185,31 @@ export default function BoqEditor({
                       No items yet. Add the first row to start building the BOQ.
                     </td>
                   </tr>
-                ) : items.map((item, idx) => (
+                ) : itemRows.map(({ key, item }, idx) => (
                   <BoqItemRow
-                    key={item.choiceId || `row-${idx}`} item={item} index={idx}
+                    key={key} item={item} index={idx}
                     availableItems={availableItems} readOnly={isReadOnly} totals={totals}
                     onField={updateItemField} onSelect={onItemSelect} onCostField={updateCostField}
-                    onToggleBreakdown={(i) => setItems((p) => p.map((it, j) => (j === i ? { ...it, breakdownOpen: !it.breakdownOpen } : it)))}
-                    onAddCost={(i) => setItems((p) => p.map((it, j) => (j === i ? { ...it, breakdown: [...it.breakdown, { name: 'New component', length: 1, width: 1, qty: 1, unitPrice: 0 }] } : it)))}
-                    onRemoveCost={(i, pIdx) => setItems((p) => p.map((it, j) => (j === i ? { ...it, breakdown: it.breakdown.filter((_, k) => k !== pIdx) } : it)))}
-                    onDelete={(i) => setItems((p) => p.filter((_, j) => j !== i))}
+                    onToggleBreakdown={(i) => updateItem(i, (it) => ({ breakdownOpen: !it.breakdownOpen }))}
+                    onAddCost={(i) => updateItem(i, (it) => ({ breakdown: [...it.breakdown, { name: 'New component', length: 1, width: 1, qty: 1, unitPrice: 0 }] }))}
+                    onRemoveCost={(i, pIdx) => updateItem(i, (it) => ({ breakdown: it.breakdown.filter((_, k) => k !== pIdx) }))}
+                    onDelete={(i) => setItemRows((prev) => prev.filter((_, j) => j !== i))}
                   />
                 ))}
               </tbody>
             </table>
-            {!isReadOnly && (
-              <div style={{ marginTop: 'var(--space-2)' }}>
-                <Button variant="ghost" size="xs" leftIcon="plus" onClick={() => setItems((p) => [...p, normalizeItem(blankItem())])}>Add item</Button>
-              </div>
-            )}
           </div>
+          {!isReadOnly && (
+            <div className={styles.addItemRow}>
+              <Button variant="ghost" size="xs" leftIcon="plus" onClick={() => addItem(normalizeItem(blankItem()))}>Add item</Button>
+            </div>
+          )}
+
+          <BoqSidebar
+            meta={meta} totals={totals} readOnly={isReadOnly} setMetaField={setMetaField}
+            onMarginModeChange={onMarginModeChange} onDiscountTypeChange={onDiscountTypeChange}
+            onReset={onReset} onDuplicateLast={duplicateLast}
+          />
 
           <BoqNotesSection
             noteOptions={noteOptions} activeNotes={activeNotes} readOnly={isReadOnly}
@@ -208,12 +221,6 @@ export default function BoqEditor({
             onRemoveNote={(i) => setActiveNotes((p) => p.filter((_, idx) => idx !== i))}
           />
         </div>
-
-        <BoqSidebar
-          meta={meta} totals={totals} readOnly={isReadOnly} setMetaField={setMetaField}
-          onMarginModeChange={onMarginModeChange} onDiscountTypeChange={onDiscountTypeChange}
-          onReset={onReset} onDuplicateLast={duplicateLast}
-        />
       </div>
     </div>
   )

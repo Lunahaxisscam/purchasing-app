@@ -25,7 +25,7 @@ Panggil dengan `p_actor_type`, `p_actor_id`, `p_actor_label`, `p_request_key`, d
 
 | RPC | `p_payload` |
 | --- | --- |
-| `rpc_upsert_purchase_request` | `action: "create"` + `{request_ref, project_id?, notes?, items}`; `action: "edit"` + `{purchase_request_id, notes?, items?}`; `action: "cancel"` + `{purchase_request_id, reason?, notes?}`. Item: `{material_id, qty, notes?}`. Edit/batal hanya untuk PR `OPEN` tanpa pembelian terkait; `items` saat edit mengganti seluruh detail. Respons berisi header dan `purchase_request_items`. |
+| `rpc_upsert_purchase_request` | `action: "create"` + `{request_ref, project_id?, vendor_id?, notes?, items}`; `action: "edit"` + `{purchase_request_id, vendor_id?, notes?, items?}`; `action: "cancel"` + `{purchase_request_id, reason?, notes?}`. Item: `{material_id, qty, notes?}`. `vendor_id` menunjuk supplier aktif ketika diisi; `null` menghapus pilihan, dan saat edit field yang tidak dikirim tetap. Edit/batal hanya untuk PR `OPEN` tanpa pembelian terkait; `items` saat edit mengganti seluruh detail. Respons berisi header dan `purchase_request_items`. |
 | `rpc_create_purchase` | Kolom header pembelian dan `items: [{material_id, qty, unit_price, purchase_request_item_id?}]`. |
 | `rpc_void_purchase` | `{purchase_id, reason}`; alasan wajib, disimpan sebagai `void_reason` pada nota dan audit, serta pada catatan pembalikan stok gudang jika ada. |
 | `rpc_confirm_handover` | `{handover_id, proof_path?}`; bukti wajib ada saat konfirmasi. |

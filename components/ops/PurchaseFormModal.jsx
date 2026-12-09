@@ -23,6 +23,7 @@ const PAY_OPTIONS = [
 export default function PurchaseFormModal({
   open, onClose, onSubmit, saving, prLoading, form, setForm, formError,
   vendors, projects, materials, requests, matPrices, onUpdateForm, onUpdateItem, onSelectPr,
+  fixedProject,
 }) {
   const { itemsSubtotal, shipping, extra, grandTotal } = useMemo(() => {
     const sub = form.items.reduce((s, it) => s + (Number(it.qty || 0) * Number(it.unit_price || 0)), 0)
@@ -46,10 +47,12 @@ export default function PurchaseFormModal({
 
         <div style={gridStyle(170)}>
           <FormField label="Purchase Request (Opsional)" as="select" disabled={prLoading} value={form.purchase_request_id} onChange={(e) => onSelectPr(e.target.value)} options={[{ value: '', label: 'Tanpa PR (Pembelian Langsung)' }, ...requests.map((r) => ({ value: r.id, label: `${r.request_ref} (${r.status})` }))]} />
-          <FormField label="Alokasi" as="select" required disabled={Boolean(form.purchase_request_id)} value={form.allocation_type} onChange={(e) => onUpdateForm('allocation_type', e.target.value)} options={[{ value: 'project', label: 'Proyek' }, { value: 'warehouse_stock', label: 'Stok Gudang' }]} />
-          {form.allocation_type === 'project' && (
-            <FormField label="Proyek" as="select" required disabled={Boolean(form.purchase_request_id)} value={form.project_id} onChange={(e) => onUpdateForm('project_id', e.target.value)} options={[{ value: '', label: 'Pilih proyek aktif...' }, ...projects.map((p) => ({ value: p.id, label: p.code ? `[${p.code}] ${p.name}` : p.name }))]} />
-          )}
+          {fixedProject ? <FormField label="Proyek" value={fixedProject.name} readOnly /> : <>
+            <FormField label="Alokasi" as="select" required disabled={Boolean(form.purchase_request_id)} value={form.allocation_type} onChange={(e) => onUpdateForm('allocation_type', e.target.value)} options={[{ value: 'project', label: 'Proyek' }, { value: 'warehouse_stock', label: 'Stok Gudang' }]} />
+            {form.allocation_type === 'project' && (
+              <FormField label="Proyek" as="select" required disabled={Boolean(form.purchase_request_id)} value={form.project_id} onChange={(e) => onUpdateForm('project_id', e.target.value)} options={[{ value: '', label: 'Pilih proyek aktif...' }, ...projects.map((p) => ({ value: p.id, label: p.code ? `[${p.code}] ${p.name}` : p.name }))]} />
+            )}
+          </>}
         </div>
 
         {prLoading && <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>Memuat item dari Purchase Request...</div>}
@@ -60,7 +63,7 @@ export default function PurchaseFormModal({
           return (
             <div key={idx} style={{ ...gridStyle(125), alignItems: 'end' }}>
               <MaterialSelect label="Material" required disabled={Boolean(form.purchase_request_id)} materials={materials} value={it.material_id} onChange={(val) => onUpdateItem(idx, 'material_id', val)} />
-              <FormField label="Qty" type="number" min="0.01" max={it.max_qty || undefined} step="any" required hint={it.max_qty ? `Maks sisa: ${it.max_qty}` : undefined} value={it.qty} onChange={(e) => onUpdateItem(idx, 'qty', e.target.value)} />
+              <FormField label="Qty" type="number" min={fixedProject ? '0' : '0.01'} max={fixedProject ? undefined : (it.max_qty || undefined)} step="any" required hint={it.max_qty ? `Maks sisa: ${it.max_qty}` : undefined} value={it.qty} onChange={(e) => onUpdateItem(idx, 'qty', e.target.value)} />
               <FormField label="Harga Satuan (Rp)" type="number" min="0" step="any" required placeholder={priceHint || 'Isi harga riil'} hint={priceHint} value={it.unit_price} onChange={(e) => onUpdateItem(idx, 'unit_price', e.target.value)} />
               {form.items.length > 1 && <Button variant="ghost" size="sm" onClick={() => setForm((p) => ({ ...p, items: p.items.filter((_, i) => i !== idx) }))}>Hapus</Button>}
             </div>

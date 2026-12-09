@@ -3,6 +3,7 @@ import dynamic from 'next/dynamic'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { AppShell, Button, Card, Icon } from '../components/ui'
+import shellStyles from '../components/ui/AppShell.module.css'
 import { getSessionContext, signOut, subscribeAuthChange } from '../lib/v2/clientAuth'
 import CompanyFinancePanel from '../components/admin/CompanyFinancePanel'
 
@@ -26,7 +27,7 @@ const ADMIN_MODULES = [
   { id: 'project_finance', label: 'Project Finance', icon: 'project_finance' },
   { id: 'upah_kasbon', label: 'Upah & Kasbon', icon: 'upah_kasbon', summary: 'Daftar tukang, pencatatan upah kotor, kasbon, potongan, dan saldo per tukang.' },
   { id: 'boq', label: 'BOQ', icon: 'list', summary: 'Daftar dan penyusunan Bill of Quantities dalam format ringkas Rp (000) serta ekspor PDF.' },
-  { id: 'sales_invoice', label: 'Invoice Penjualan', icon: 'sales_invoice', summary: 'Invoice Noir & Kabineku: buat draf, terbitkan nomor, catat pembayaran, batal, dan unduh PDF.' },
+  { id: 'sales_invoice', label: 'Invoice Penjualan', icon: 'sales_invoice' },
   { id: 'crm', label: 'Customer CRM', icon: 'crm', summary: 'Master data customer yang terhubung ke proyek dan invoice penjualan.' },
   { id: 'settings', label: 'Settings & Token Bakpau', icon: 'settings', summary: 'Rotasi dan pencabutan token akses penuh Bakpau.' }
 ]
@@ -140,6 +141,7 @@ export default function AdminPage() {
     <>
       <Head><title>{activeModule.label} - Admin Purchasing</title></Head>
       <AppShell
+        desktopSidebar="collapsible"
         brand={{ mark: 'NL', name: 'NOIR LIVING', product: 'Admin Suite' }}
         sections={navSections}
         activeId={activeModule.id}
@@ -154,7 +156,12 @@ export default function AdminPage() {
         pageTitle={activeModule.label}
         pageSubtitle={activeModule.summary}
         pageActions={<Button variant="secondary" size="sm" onClick={() => router.push('/ops')}>Workspace Operasional</Button>}
-        sidebarFooter={<Button variant="secondary" size="sm" fullWidth onClick={() => router.push('/ops')}>Buka Operasional (/ops)</Button>}
+        sidebarFooter={(
+          <Button variant="secondary" size="sm" fullWidth className={shellStyles.workspaceButton} onClick={() => router.push('/ops')}>
+            <Icon name="workspace" size={16} className={shellStyles.workspaceIcon} />
+            <span className={shellStyles.railLabel}>Buka Operasional (/ops)</span>
+          </Button>
+        )}
       >
         <ActivePanel moduleMeta={activeModule} boqTab={boqTab} onBoqTabChange={setBoqTab} onNavigate={setActiveId} />
       </AppShell>
