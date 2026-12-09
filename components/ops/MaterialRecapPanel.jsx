@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Badge, Button, Card, DataTable, Modal } from '../ui'
+import { Badge, Button, Card, DataTable, Icon, Modal } from '../ui'
 import { apiFetch } from '../../lib/v2/clientAuth'
 import { cleanProjectName } from '../../lib/v2/uiHelpers'
 import { formatRpFull } from '../../lib/format/currency'
 import { MaterialRecapForm } from './MaterialRecapForms'
-import { isPositiveQty, recapQty, receiptStatus, remainingPurchaseItems } from './materialRecapValues'
+import { isPositiveQty, partitionPurchases, partitionRequestRows, recapQty, receiptStatus, remainingPurchaseItems } from './materialRecapValues'
 import styles from './MaterialRecapPanel.module.css'
 
 const path = '/api/v2/ops/material-recap'
@@ -17,7 +17,7 @@ const projectName = (project) => cleanProjectName(project.code, project.name)
 const stageTitle = { request: 'Purchase Request', purchase: 'Pembelian', handover: 'Serah Terima' }
 const statusBadge = ([status, label]) => <Badge status={status} label={label} />
 const requestBadge = (row) => statusBadge([row.status, labels[row.status]])
-const handoverBadge = (row) => statusBadge(row.confirmed_at ? ['CONFIRMED', 'Terkonfirmasi'] : ['DRAFT', 'Draf'])
+const handoverBadge = (row) => statusBadge(row.confirmed_at ? ['CONFIRMED', 'Sudah ke Tukang'] : ['DRAFT', 'Di-hold Admin / Gudang'])
 
 function Meta({ fields }) {
   return <dl className={styles.meta}>{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? '—'}</dd></div>)}</dl>
@@ -64,8 +64,11 @@ function DocumentDetail({ document, project, onClose, openDocument }) {
 }
 
 function History({ project, openDocument, openAction }) {
+  const [showDonePr, setShowDonePr] = useState(false)
+  const [showDonePur, setShowDonePur] = useState(false)
   const active = project.status === 'ACTIVE'
-  const requestRows = project.requests.flatMap((record) => record.items.length ? record.items.map((item) => ({ record, item, id: item.id })) : [{ record, item: {}, id: record.id }])
+  const prSplit = partitionRequestRows(project.requests)
+  const purSplit = partitionPurchases(project.purchases, project.handovers)
   const requestColumns = [
     { key: 'request_ref', label: 'No. PR', render: ({ record, item }) => <DocumentButton label={`Buka ${record.request_ref}${item.material_name ? `: ${item.material_name}` : ''}`} onClick={() => openDocument('request', record)}>{record.request_ref}</DocumentButton> },
     { key: 'date', label: 'Tanggal PR', render: ({ record }) => date(record.created_at) },
@@ -95,19 +98,27 @@ function History({ project, openDocument, openAction }) {
     { key: 'status', label: 'Status Dokumen', render: handoverBadge },
   ]
   return <>
-    <Card title="Purchase Request" subtitle={`${project.requests.reduce((sum, record) => sum + record.items.length, 0)} item PR`} titleAs="h3">
-      <DataTable ariaLabel="Riwayat Purchase Request" rows={requestRows} columns={requestColumns} emptyMessage="Belum ada Purchase Request."
+    <Card title="Purchase Request" subtitle={`${prSplit.active.length} item aktif`} titleAs="h3">
+      <DataTable ariaLabel="Riwayat Purchase Request" rows={prSplit.active} columns={requestColumns} emptyMessage="Tidak ada Purchase Request aktif."
         renderActions={active ? ({ record, item }) => <>
-          {['OPEN', 'PARTIAL'].includes(record.status) && isPositiveQty(item.qty_remaining) && <Button size="sm" onClick={() => openAction('purchase', record, item.id)}>Beli</Button>}
+          {['OPEN', 'PARTIAL'].includes(record.status) && isPositiveQty(item.qty_remaining) && (
+            <Button size="xs" className={styles.iconBtn} title="Beli" aria-label={`Beli ${item.material_name || record.request_ref}`} onClick={() => openAction('purchase', record, item.id)}><Icon name="receivings" size={14} /></Button>
+          )}
           {record.status === 'OPEN' && record.unlinked && (!record.items.length || record.items[0].id === item.id) && <>
-            <Button size="sm" variant="ghost" onClick={() => openAction('request', record)}>Edit PR</Button>
-            <Button size="sm" variant="ghost" onClick={() => openAction('cancel', record)}>Batalkan PR</Button>
+            <Button size="xs" variant="ghost" className={styles.iconBtn} title="Edit PR" aria-label={`Edit ${record.request_ref}`} onClick={() => openAction('request', record)}><Icon name="file" size={14} /></Button>
+            <Button size="xs" variant="ghost" className={styles.iconBtn} title="Batalkan PR" aria-label={`Batalkan ${record.request_ref}`} onClick={() => openAction('cancel', record)}><Icon name="close" size={14} /></Button>
           </>}
         </> : undefined} />
+      {prSplit.done.length > 0 && <div className={styles.doneToggle}><Button size="xs" variant="ghost" onClick={() => setShowDonePr((v) => !v)}>{showDonePr ? 'Sembunyikan' : 'Lihat'} riwayat selesai ({prSplit.done.length})</Button></div>}
+      {showDonePr && <DataTable ariaLabel="Riwayat PR selesai" rows={prSplit.done} columns={requestColumns} emptyMessage="" />}
     </Card>
-    <Card title="Pembelian" subtitle={`${project.purchases.length} nota. Status Terima hanya menghitung serah terima terkonfirmasi.`} titleAs="h3">
-      <DataTable ariaLabel="Riwayat Pembelian" rows={project.purchases} columns={purchaseColumns} emptyMessage="Belum ada nota pembelian."
-        renderActions={active ? (record) => remainingPurchaseItems(record).length ? <Button size="sm" onClick={() => openAction('handover', record)}>Buat draf</Button> : null : undefined} />
+    <Card title="Pembelian" subtitle={`${purSplit.active.length} nota belum diterima`} titleAs="h3">
+      <DataTable ariaLabel="Riwayat Pembelian" rows={purSplit.active} columns={purchaseColumns} emptyMessage="Tidak ada nota yang menunggu serah terima."
+        renderActions={active ? (record) => remainingPurchaseItems(record).length ? (
+          <Button size="xs" className={styles.iconBtn} title="Buat draf serah terima" aria-label={`Buat draf serah terima ${record.purchase_ref}`} onClick={() => openAction('handover', record)}><Icon name="handovers" size={14} /></Button>
+        ) : null : undefined} />
+      {purSplit.done.length > 0 && <div className={styles.doneToggle}><Button size="xs" variant="ghost" onClick={() => setShowDonePur((v) => !v)}>{showDonePur ? 'Sembunyikan' : 'Lihat'} riwayat selesai ({purSplit.done.length})</Button></div>}
+      {showDonePur && <DataTable ariaLabel="Riwayat Pembelian selesai" rows={purSplit.done} columns={purchaseColumns} emptyMessage="" />}
     </Card>
     <Card title="Serah Terima" subtitle={`${project.handovers.length} dokumen`} titleAs="h3">
       <DataTable ariaLabel="Riwayat Serah Terima" rows={project.handovers} columns={handoverColumns} emptyMessage="Belum ada dokumen serah terima." />
@@ -120,6 +131,7 @@ export default function MaterialRecapPanel() {
   const [cursor, setCursor] = useState(null)
   const [listRequest, setListRequest] = useState({ cursor: null })
   const [listStatus, setListStatus] = useState({ loading: true, error: '' })
+  const [projectTab, setProjectTab] = useState('active')
   const [selected, setSelected] = useState(null)
   const [detail, setDetail] = useState({ data: null, loading: false, error: '' })
   const [revision, setRevision] = useState(0)
@@ -171,21 +183,35 @@ export default function MaterialRecapPanel() {
   function openAction(kind, record, itemId) { setDialog({ kind, record, itemId, mode: 'write' }) }
   function onSaved(message) { setDialog(null); setNotice(message); refresh() }
   const project = detail.data
+  const activeProjects = projects.filter((entry) => entry.status === 'ACTIVE')
+  const pastProjects = projects.filter((entry) => entry.status !== 'ACTIVE')
+  const visibleProjects = projectTab === 'active' ? activeProjects : pastProjects
 
   if (!selected) return <section className={styles.stack} aria-labelledby="recap-project-list">
-    <h2 id="recap-project-list" tabIndex={-1} ref={listHeading}>Daftar proyek</h2>
+    <div className={styles.heading}>
+      <h2 id="recap-project-list" tabIndex={-1} ref={listHeading}>Daftar proyek</h2>
+      <div className={styles.actions} role="tablist" aria-label="Filter status proyek">
+        <Button role="tab" aria-selected={projectTab === 'active'} variant={projectTab === 'active' ? 'primary' : 'secondary'} size="sm" onClick={() => setProjectTab('active')}>
+          Proyek Aktif ({activeProjects.length})
+        </Button>
+        <Button role="tab" aria-selected={projectTab === 'past'} variant={projectTab === 'past' ? 'primary' : 'secondary'} size="sm" onClick={() => setProjectTab('past')}>
+          Past Project ({pastProjects.length})
+        </Button>
+      </div>
+    </div>
     {listStatus.error && <div className={styles.actions}><p role="alert" className={styles.error}>{listStatus.error}</p><Button onClick={() => loadPage(listRequest.cursor)}>Coba lagi</Button></div>}
-    <ul className={styles.projectGrid}>{projects.map((entry) => <li key={entry.id}>
-      <Card className={styles.projectCard}>
-        <p className={styles.muted}>{entry.code}</p>
-        <h3>{projectName(entry)}</h3>
-        <Meta fields={[[ 'Item PR', entry.pr_item_count ], [ 'Nota', entry.purchase_count ], [ 'Serah Terima', entry.handover_count ]]} />
-        <div className={styles.heading}><Badge status={entry.status} label={entry.status === 'ACTIVE' ? 'Aktif' : 'Selesai'} />
-          <Button aria-label={`Buka riwayat ${projectName(entry)}`} onClick={() => openProject(entry)}>Lihat riwayat</Button></div>
-      </Card>
+    <ul className={styles.projectGrid}>{visibleProjects.map((entry) => <li key={entry.id}>
+      <button type="button" className={styles.projectCardBtn} aria-label={`Buka riwayat ${projectName(entry)}`} onClick={() => openProject(entry)}>
+        <Card className={styles.projectCard}>
+          <p className={styles.muted}>{entry.code}</p>
+          <h3>{projectName(entry)}</h3>
+          <Meta fields={[['Item PR', entry.pr_item_count], ['Nota Beli', entry.purchase_count], ['Serah Terima', entry.handover_count]]} />
+          <div className={styles.heading}><Badge status={entry.status} label={entry.status === 'ACTIVE' ? 'Aktif' : 'Selesai'} /></div>
+        </Card>
+      </button>
     </li>)}</ul>
     {listStatus.loading && <p role="status">Memuat daftar proyek…</p>}
-    {!listStatus.loading && !listStatus.error && !projects.length && <p>Belum ada proyek.</p>}
+    {!listStatus.loading && !listStatus.error && !visibleProjects.length && <p>{projectTab === 'active' ? 'Belum ada proyek aktif.' : 'Belum ada past project.'}</p>}
     {cursor && !listStatus.loading && !listStatus.error && <div><Button onClick={() => loadPage(cursor)}>Muat proyek berikutnya</Button></div>}
   </section>
 

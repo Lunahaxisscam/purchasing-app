@@ -237,7 +237,7 @@ export function AppShell({
                   <>
                     <button
                       type="button"
-                      className={[styles.navToggle, sec.targetId && activeId === sec.targetId ? styles.navBtnActive : ''].filter(Boolean).join(' ')}
+                      className={[styles.navToggle, sec.targetId ? styles.navToggleItem : '', sec.targetId && activeId === sec.targetId ? styles.navBtnActive : ''].filter(Boolean).join(' ')}
                       aria-expanded={isOpen} aria-controls={panelId}
                       aria-current={sec.targetId && activeId === sec.targetId ? 'page' : undefined}
                       onClick={() => {
@@ -254,7 +254,7 @@ export function AppShell({
                         <span className={styles.railLabel}>{sec.label}</span>
                       </span>
                       <span className={styles.navToggleMeta}>
-                        <span>{count}</span>
+                        {!sec.targetId && <span>{count}</span>}
                         <Icon name={isOpen ? 'chevronDown' : 'chevronRight'} size={14} />
                       </span>
                     </button>

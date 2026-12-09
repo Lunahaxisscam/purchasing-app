@@ -39,3 +39,36 @@ export function recapQty(value) {
   const digits = fraction?.replace(/0+$/, '')
   return `${wholeQty.format(BigInt(whole))}${digits ? `,${digits}` : ''}`
 }
+
+export function partitionRequestRows(requests = []) {
+  const active = [], done = []
+  for (const record of requests) {
+    const list = record.items.length ? record.items.map((item) => ({ record, item, id: item.id })) : [{ record, item: {}, id: record.id }]
+    const target = record.status === 'OPEN' || record.status === 'PARTIAL' ? active : done
+    target.push(...list)
+  }
+  return { active, done }
+}
+
+export function partitionPurchases(purchases = [], handovers = []) {
+  const draftQty = new Map()
+  for (const h of handovers) {
+    if (h.confirmed_at) continue
+    for (const it of h.items || []) {
+      const k = it.project_purchase_item_id || `${it.purchase_id}:${it.material_id}`
+      draftQty.set(k, (draftQty.get(k) || 0) + Number(it.qty_handoff || 0))
+    }
+  }
+  const active = [], done = []
+  for (const p of purchases) {
+    if (p.voided_at) { done.push(p); continue }
+    if (!p.finalized_at || !p.items?.length) { active.push(p); continue }
+    const hasPending = p.items.some((it) => {
+      const k = it.id || `${p.id}:${it.material_id}`
+      const covered = Number(it.qty_received || 0) + (draftQty.get(k) || 0)
+      return isPositiveQty(it.qty_remaining) && covered < Number(it.qty_purchased || 0) - 1e-6
+    })
+    ;(hasPending ? active : done).push(p)
+  }
+  return { active, done }
+}
